@@ -20,6 +20,8 @@ import rdf from 'rdf-ext';
 export default {
   OIDC: {},
   DocumentAction: '',
+  // A dokieli app page, e.g., the dashboard, not a document
+  AppPage: false,
   DocumentModes: {},
   Button: {},
   DocumentURL: '',

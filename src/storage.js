@@ -15,7 +15,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import { get as idbGet, set as idbSet, del as idbDel, createStore as idbCreateStore } from 'idb-keyval';
+import { get as idbGet, set as idbSet, del as idbDel, entries as idbEntries, createStore as idbCreateStore } from 'idb-keyval';
 
 // Named database to avoid colliding with idb-keyval's default store.
 const DB_NAME = 'dokieli';
@@ -254,6 +254,8 @@ export async function removeDeviceStorageAsSignOut() {
 
   removeDeviceStorageItem('DO.Config.User');
   removeDeviceStorageItem('DO.Config.OIDC');
+  // The dashboard's last results
+  removeDeviceStorageItem('DO.Dashboard');
 
   // The message log is an activity trace; sign-out clears it like document items
   await clearMessageLog();
@@ -321,6 +323,20 @@ export function getDeviceStorageItem(key) {
   else {
     return get(key);
   }
+}
+
+// Local copies of documents, most recently updated first
+export async function getDeviceStorageDocuments() {
+  if (Config.WebExtensionEnabled) return [];
+
+  let items;
+  try { items = await idbEntries(store); }
+  catch { return []; }
+
+  return items
+    .map(([, value]) => value)
+    .filter(value => value?.type === 'OrderedCollection' && /^https?:/.test(value.id) && value.items?.length)
+    .sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
 }
 
 // Encrypted at rest whatever the key is for; keyAgreement keeps its original slot so existing devices still find their key

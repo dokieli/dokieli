@@ -417,6 +417,16 @@ function showInstallApp(node) {
   });
 }
 
+// The settings from the menu, for the settings page
+export function showSettings(node) {
+  if (!node) return;
+  showLanguages(node);
+  sanitizeInsertAdjacentHTML(node, 'beforeend', renderDocumentTheme());
+  showWebServicesConsent(node);
+  showKeysSettings(node);
+  showInstallApp(node);
+}
+
 function showKeysSettings(node) {
   if (document.getElementById('document-keys')) { return; }
 
@@ -1556,6 +1566,14 @@ export function updateContactsInfo(url, node, options) {
     .catch(error => { console.warn('dokieli: could not read contacts', error); });
 }
 
+// Adds foaf:knows to the user's profile
+export async function addUserKnows(contactIRI) {
+  if ((Config.User.Knows || []).includes(contactIRI)) return;
+  await Config.Storage.patchWithConneg(stripFragmentFromString(Config.User.IRI), { insert: `<${Config.User.IRI}> <${ns.foaf.knows.value}> <${contactIRI}> .\n` });
+  Config.User.Knows = (Config.User.Knows || []).concat(contactIRI);
+  updateDeviceStorageProfile(Config.User);
+}
+
 function initAddContact(addressBook) {
   var input = document.getElementById('share-resource-add-contact-input');
   var button = document.querySelector('#share-resource-add-contact button.add-contact');
@@ -1591,15 +1609,11 @@ function initAddContact(addressBook) {
 
         var contactIRI = subject.IRI;
 
-        if (!(Config.User.Knows || []).includes(contactIRI)) {
-          try {
-            await Config.Storage.patchWithConneg(stripFragmentFromString(Config.User.IRI), { insert: `<${Config.User.IRI}> <${ns.foaf.knows.value}> <${contactIRI}> .\n` });
-            Config.User.Knows = (Config.User.Knows || []).concat(contactIRI);
-            updateDeviceStorageProfile(Config.User);
-          }
-          catch (error) {
-            showStatus('save-failed', { error: [error?.status, error?.message].filter(Boolean).join(' ') });
-          }
+        try {
+          await addUserKnows(contactIRI);
+        }
+        catch (error) {
+          showStatus('save-failed', { error: [error?.status, error?.message].filter(Boolean).join(' ') });
         }
 
         button.disabled = false;
@@ -3483,6 +3497,12 @@ function showStorageDescription(s, id, storageUrl, checkAgain) {
 
 export async function openResource(iri, options) {
   options = options || {};
+
+  // App pages are not documents, so open it in a page of its own
+  if (Config.AppPage) {
+    window.location.assign('/?open=' + encodeURIComponent(iri));
+    return;
+  }
   // The page is already at the document's address, so there is no need to add it to the URL
   const keepLocation = options.keepLocation;
   // Over a stand-in page, ask for what the browser would have, so the server's own page (e.g. a folder listing) is shown
@@ -3689,6 +3709,12 @@ export function showNewDocument(e) {
 
     const formValues = getFormValues(form);
     // console.log(formValues)
+
+    // App pages are not documents, so start it in a page of its own
+    if (Config.AppPage) {
+      window.location.assign('new?template=' + encodeURIComponent((formValues[id] || 'new-document-article').replace('new-document-', '')));
+      return;
+    }
 
     switch (formValues[id]) {
       case 'new-document-article': default:
@@ -4501,6 +4527,10 @@ export async function saveAsDocument(e) {
     var filenameInputEl = saveAsDocument.querySelector('#' + id + '-filename');
     var baseUrlValue = (urlInputEl?.value || '').trim();
     var filenameValue = (filenameInputEl?.value || '').trim();
+    // Without an extension the saved file's type is unclear, so default to HTML
+    if (filenameValue && !filenameValue.endsWith('/') && !/\.[^./]+$/.test(filenameValue.split('/').pop())) {
+      filenameValue += '.html';
+    }
     var storageIRI = '';
     try {
       if (baseUrlValue) {

@@ -21,7 +21,7 @@ import { applyMarksFromTextQuote, applyMarkFromSelector } from '@dokieli/web-ann
 import { Icon } from './ui/icons.js'
 import { getButtonHTML } from './ui/buttons.js'
 import { getPathURL, isHttpOrHttpsProtocol, stripFragmentFromString, currentLocation, getFragmentFromString, forceTrailingSlash } from './uri.js';
-import { serializeDataToPreferredContentType, getGraphLanguage, getGraphLicense, getGraphRights, getGraphTypes, getGraphDate, getGraphImage, getResourceGraph, getResourceOnlyRDF, getAgentTypeIndex, getUserContacts, getAgentName, getSubjectInfo, getItemsList, parseAnnotationFromGraph, jsonldNodesFromData } from './graph.js';
+import { serializeDataToPreferredContentType, getGraphTitle, getGraphLanguage, getGraphLicense, getGraphRights, getGraphTypes, getGraphDate, getGraphImage, getResourceGraph, getResourceOnlyRDF, getAgentTypeIndex, getUserContacts, getAgentName, getSubjectInfo, getItemsList, parseAnnotationFromGraph, jsonldNodesFromData } from './graph.js';
 import { activityTypeToken, createNotification, discoverInbox, getAcceptPost, getInboxContents, postNotification, serializeNotificationToHTML } from '@dokieli/notifications';
 import { storageFetch } from './storage/backend.js';
 import Config from './config.js';
@@ -948,6 +948,223 @@ async function showAnnotationSources(agent, visibility, { instances, containers 
     collectionScans.set(container, state);
     offerActivities(container, state);
   }));
+}
+
+// Annotations about any document, read item by item, for pages that are not documents, e.g., the dashboard
+// TODO: Replace with SPARQL queries over the search index once it exists: much faster, and no client-side filtering
+async function getAnnotationNotes(iris, options = {}) {
+  const notes = [];
+  const onNote = noteData => { notes.push(noteData); };
+  const typeOf = (quads, types) => uniqueArray(quads
+    .filter(q => q.predicate.value === ns.rdf.type.value && types.includes(q.object.value))
+    .map(q => q.subject.value));
+
+  await Promise.allSettled(iris.map(async iri => {
+    const { graph: g } = await gatedGetResourceOnlyRDF(iri);
+    if (!g) return;
+    const quads = Array.from(g.dataset);
+    // Only annotations whose target is in this graph; a notification may type the annotation it announces without including it
+    const annotations = typeOf(quads, [ns.oa.Annotation.value])
+      .filter(iri => quads.some(q => q.subject.value === iri && q.predicate.value === ns.oa.hasTarget.value));
+
+    // A notification can announce an annotation that lives elsewhere
+    if (!annotations.length && options.followObjects) {
+      const activities = typeOf(quads, [ns.as.Announce.value, ns.as.Create.value, ns.as.Add.value]);
+      const objects = uniqueArray(quads
+        .filter(q => q.predicate.value === ns.as.object.value && activities.includes(q.subject.value) && q.object.termType === 'NamedNode')
+        .map(q => stripFragmentFromString(q.object.value)));
+      notes.push(...await getAnnotationNotes(objects));
+      return;
+    }
+
+    await Promise.allSettled(annotations.map(noteIRI => showAnnotation(noteIRI, g, { anyTarget: true, onNote })));
+  }));
+
+  return notes.sort((a, b) => (b.datetime || '').localeCompare(a.datetime || ''));
+}
+
+// What an annotation is about: a reply to another annotation, or a comment on a document, with the document and its title
+const documentTitles = new Map();
+
+async function getDocumentTitle(url) {
+  if (!documentTitles.has(url)) {
+    documentTitles.set(url, gatedGetResourceOnlyRDF(url)
+      .then(({ graph: g }) => g ? getGraphTitle(g.node(rdf.namedNode(url))) : undefined)
+      .catch(() => undefined));
+  }
+  return documentTitles.get(url);
+}
+
+async function getNoteContext(note) {
+  const target = note.target || {};
+  let kind = 'comment';
+  let documentURL = target.source;
+  let parent;
+
+  if (!documentURL && /^https?:/.test(target.iri || '')) {
+    try {
+      const { graph: g } = await gatedGetResourceOnlyRDF(stripFragmentFromString(target.iri));
+      const isAnnotation = g && Array.from(g.dataset).some(q => q.subject.value === target.iri && q.predicate.value === ns.rdf.type.value && q.object.value === ns.oa.Annotation.value);
+      if (isAnnotation) {
+        kind = 'reply';
+        await showAnnotation(target.iri, g, { anyTarget: true, onNote: noteData => { parent = noteData; } });
+        documentURL = parent?.target?.source || parent?.target?.iri;
+      }
+    }
+    catch (e) {
+      console.log(target.iri + ': annotation target is unreachable', e);
+    }
+  }
+
+  documentURL = stripFragmentFromString(documentURL || target.iri || '');
+  const title = /^https?:/.test(documentURL) ? await getDocumentTitle(documentURL) : undefined;
+  return { kind, document: documentURL, title, parent };
+}
+
+async function addNoteContexts(notes) {
+  await Promise.allSettled(notes.map(async note => { note.context = await getNoteContext(note); }));
+  return notes;
+}
+
+// The user's most recently modified documents, from the container listings in their storage: Solid servers give each contained resource its media type and dcterms:modified
+// TODO: Replace with a SPARQL query over the search index once it exists
+const HTMLMediaTypes = ['text/html', 'application/xhtml+xml'].map(type => `http://www.w3.org/ns/iana/media-types/${type}#Resource`);
+const StatModified = 'http://www.w3.org/ns/posix/stat#mtime';
+
+export async function getUserRecentDocuments(limit = 4, { maxContainers = 30, concurrency = 4 } = {}) {
+  const root = Config.User.Storage?.[0];
+  if (!root) return [];
+
+  const skip = new Set([...(Config.User.Inbox || []), ...(Config.User.Outbox || [])].map(forceTrailingSlash));
+  const queue = [{ url: forceTrailingSlash(root), modified: '' }];
+  const seen = new Set();
+  const documents = new Map();
+  const modifiedOf = node => node.out(ns.dcterms.modified).values[0] || (node.out(rdf.namedNode(StatModified)).values[0] ? new Date(node.out(rdf.namedNode(StatModified)).values[0] * 1000).toISOString() : '');
+
+  const readContainer = async url => {
+    let g;
+    try {
+      ({ graph: g } = await gatedGetResourceOnlyRDF(url));
+    }
+    catch (e) {
+      return;
+    }
+    if (!g) return;
+
+    const container = g.node(rdf.namedNode(url));
+    container.out(ns.ldp.contains).values.forEach(child => {
+      const node = g.node(rdf.namedNode(child));
+      const types = getGraphTypes(node);
+      const modified = modifiedOf(node);
+
+      if (child.endsWith('/') || types.includes(ns.ldp.Container.value) || types.includes(ns.ldp.BasicContainer.value)) {
+        if (!skip.has(forceTrailingSlash(child))) queue.push({ url: forceTrailingSlash(child), modified });
+      }
+      else if (types.some(type => HTMLMediaTypes.includes(type))) {
+        documents.set(child, { iri: child, modified });
+      }
+    });
+  };
+
+  // A few containers at a time, most recently modified first, so recent documents are found early
+  while (queue.length && seen.size < maxContainers) {
+    queue.sort((a, b) => b.modified.localeCompare(a.modified));
+    const batch = [];
+    while (queue.length && batch.length < concurrency && seen.size < maxContainers) {
+      const { url } = queue.shift();
+      if (seen.has(url)) continue;
+      seen.add(url);
+      batch.push(url);
+    }
+    await Promise.allSettled(batch.map(readContainer));
+  }
+
+  const recent = [...documents.values()].sort((a, b) => b.modified.localeCompare(a.modified)).slice(0, limit);
+
+  await Promise.allSettled(recent.map(async doc => {
+    try {
+      const { graph: g } = await gatedGetResourceOnlyRDF(doc.iri);
+      if (!g) return;
+      const node = g.node(rdf.namedNode(doc.iri));
+      doc.title = getGraphTitle(node);
+      doc.publicationStatus = Array.from(g.dataset).find(q => q.predicate.value === ns.pso.withStatus.value)?.object.value;
+    }
+    catch (e) {
+      console.log(doc.iri + ': document is unreachable', e);
+    }
+  }));
+
+  return recent;
+}
+
+// Annotations sent to the user's inbox by others, newest first
+export async function getUserInboxNotes(limit = Config.CollectionItemsLimit) {
+  const inbox = Config.User.Inbox?.[0];
+  if (!inbox) return [];
+
+  let items;
+  try {
+    items = await withReadRetry(() => getItemsList(inbox));
+  }
+  catch (e) {
+    return [];
+  }
+
+  const notes = await getAnnotationNotes(items.slice(0, limit), { followObjects: true });
+  return addNoteContexts(notes.filter(note => note.creator?.iri !== Config.User.IRI));
+}
+
+// The user's own annotations and replies from the stores and indexes in their type indexes, newest first
+export async function getUserAnnotationNotes(limit = Config.CollectionItemsLimit) {
+  const user = Config.User;
+  if (!user.IRI) return [];
+
+  if (!Object.values(user.TypeIndex || {}).some(v => v && Object.keys(v).length) && user.Graph) {
+    try {
+      user.TypeIndex = { ...user.TypeIndex, ...await getAgentTypeIndex(user.Graph) };
+    }
+    catch (e) {
+      return [];
+    }
+  }
+
+  const instances = [];
+  const containers = [];
+  Object.values(user.TypeIndex || {}).forEach(registrations => {
+    Object.values(registrations || {}).forEach(registration => {
+      if (registration[ns.solid.forClass.value] !== ns.oa.Annotation.value) return;
+      if (registration[ns.solid.instance.value]) instances.push(registration[ns.solid.instance.value]);
+      if (registration[ns.solid.instanceContainer.value]) containers.push(registration[ns.solid.instanceContainer.value]);
+    });
+  });
+
+  let iris = [];
+
+  // The index has no dates, so take the latest entries it gained
+  for (const indexIRI of uniqueArray(instances)) {
+    try {
+      const { graph: g } = await gatedGetResourceOnlyRDF(indexIRI);
+      if (g) iris.push(...getAnnotationIndexEntries(g).map(entry => stripFragmentFromString(entry.iri)));
+    }
+    catch (e) {
+      console.log(indexIRI + ': annotation index is unreachable', e);
+    }
+  }
+
+  if (!iris.length) {
+    for (const container of uniqueArray(containers)) {
+      try {
+        iris.push(...await withReadRetry(() => getItemsList(container)));
+      }
+      catch (e) {
+        console.log(container + ': annotation store is unreachable', e);
+      }
+    }
+  }
+
+  iris = uniqueArray(iris).filter(iri => !instances.includes(iri)).slice(-limit);
+  const notes = await getAnnotationNotes(iris);
+  return addNoteContexts(notes.filter(note => !note.creator?.iri || note.creator.iri === user.IRI));
 }
 
 export function getNotifications(url) {
@@ -2121,7 +2338,8 @@ async function showAnnotationUncached(noteIRI, g, options) {
       return noteIRI;
     }
 
-    if (targetOrSource && !(targetOrSource.startsWith(documentURL) || 'targetInPreferredIRI' in options || 'targetInSameAs' in options)){
+    // anyTarget is for pages that are not the annotated document, e.g., the dashboard
+    if (!options.anyTarget && targetOrSource && !(targetOrSource.startsWith(documentURL) || 'targetInPreferredIRI' in options || 'targetInSameAs' in options)){
       return;
     }
     // console.log(source);
@@ -2182,7 +2400,7 @@ async function showAnnotationUncached(noteIRI, g, options) {
     // console.log(prefix + exact + suffix);
     var selectorIndex = containerNodeTextContent.indexOf((prefix || '') + (exact || '') + (suffix || ''));
     // console.log(selectorIndex);
-    if (selectorIndex >= 0) {
+    if (selectorIndex >= 0 && !options.anyTarget) {
       selector =  {
         "prefix": prefix,
         "exact": exact,
@@ -2320,8 +2538,15 @@ async function showAnnotationUncached(noteIRI, g, options) {
       if (options.nanopub) {
         noteData["nanopub"] = options.nanopub;
       }
+      // Off the annotated document, show the quoted text with the note
+      if (options.anyTarget) {
+        // A blank node target has no address of its own, so link the document it is part of
+        if (source && !isHttpOrHttpsProtocol(targetIRI)) noteData.target.iri = source;
+        else if (source) noteData.target.source = source;
+        if (exact) noteData.target.selector = { type: 'TextQuoteSelector', exact, prefix, suffix };
+      }
       // console.log(noteData)
-      await addNoteToNotifications(noteData);
+      await (options.onNote || addNoteToNotifications)(noteData);
     }
   }
   //TODO: Refactor
