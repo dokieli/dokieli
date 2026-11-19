@@ -58,8 +58,18 @@ export async function init (url) {
   if (contentNode) {
     initButtons();
     initIcons();
-    initDocumentMenu();
+    // App pages have their own controls instead of the document menu
+    Config.AppPage = document.body.classList.contains('do-app');
+
+    if (!Config.AppPage) {
+      initDocumentMenu();
+    }
     initDocumentDoEvents();
+
+    if (Config.AppPage) {
+      await initAppPage(url);
+      return;
+    }
     
     emitDocEvent('loading');
     
@@ -95,6 +105,20 @@ export async function init (url) {
     monitorNetworkStatus();
     initPrint();
   }
+}
+
+// No editor, local copies or sync: the page is not a document
+async function initAppPage(url) {
+  emitDocEvent('loading');
+  setDocumentURL(url);
+  initUser();
+  initEvents();
+
+  const { initApp } = await import(/* webpackChunkName: "dashboard" */ './dashboard.js');
+  initApp();
+
+  emitDocEvent('ready', { url: Config.DocumentURL });
+  monitorNetworkStatus();
 }
 
 async function initStorageBackend() {

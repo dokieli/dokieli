@@ -92,6 +92,10 @@ export function eventButtonSignOut() {
       if (userInfo) {
         await userInfoSignOut(userInfo);
       }
+      var dashboardUserInfo = document.getElementById('dashboard-user-info');
+      if (dashboardUserInfo) {
+        await userInfoSignOut(dashboardUserInfo);
+      }
     }
   });
 }
