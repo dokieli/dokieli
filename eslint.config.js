@@ -21,7 +21,7 @@ export default [
 
   // License header only in src and tests
   {
-    files: ['src/**/*.js', 'src/**/*.ts', 'tests/**/*.js', 'tests/**/*.ts'],
+    files: ['src/**/*.js', 'src/**/*.ts', 'app/**/*.js', 'tests/**/*.js', 'tests/**/*.ts'],
     plugins: {
       'license-header': licenseHeader,
     },

@@ -27,8 +27,8 @@ import Config from "./config.js";
 import { i18n } from "./i18n.js";
 import { sanitizeInsertAdjacentHTML } from "./utils/sanitization.js";
 import { getDocumentStorageURL } from "./uri.js";
-import { restoreYjsContent, addYjsVersion, getYjsVersions } from "./editor/editor.js";
 import { mayEditNow } from "./collab.js";
+import { lazyImport } from "./utils/lazy.js";
 
 // False only when the user cannot write the document, checked after sign-in since the cached WAC-Allow may predate it
 async function mayKeepUnsavedEdits(documentURL) {
@@ -42,6 +42,9 @@ async function mayKeepUnsavedEdits(documentURL) {
     return true;
   }
 }
+
+// Only reached with an open editor, which has already loaded it
+const loadEditor = () => lazyImport(() => import(/* webpackChunkName: "editor" */ "./editor/editor.js"));
 
 let autoSaveRemoteNoticeShown = false;
 
@@ -697,8 +700,10 @@ export function showResourceReviewChanges(localContent, remoteContent, response,
         if (button.classList.contains('version-restore')) {
           const versionItem = reviewOptions.versionItem;
           if (Config.Editor['collab']) {
-            restoreYjsContent(versionItem.content, versionItem.updated || versionItem.id);
-            autoSave(Config.DocumentURL, { method: 'IndexedDB' });
+            loadEditor().then(({ restoreYjsContent }) => {
+              restoreYjsContent(versionItem.content, versionItem.updated || versionItem.id);
+              autoSave(Config.DocumentURL, { method: 'IndexedDB' });
+            });
           } else {
             const tmpl = document.implementation.createHTMLDocument('');
             tmpl.documentElement.setHTMLUnsafe(versionItem.content);
@@ -845,6 +850,7 @@ export async function autoSave(key, options) {
       Config.AutoSave.Items[key][options.method].digestSRI = hash;
 
       if (Config.Editor['collab']) {
+        const { addYjsVersion } = await loadEditor();
         addYjsVersion({
           content: data,
           updated: datetime,

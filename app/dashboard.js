@@ -15,15 +15,14 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import Config from './config.js';
-import { i18n } from './i18n.js';
-import { showUserSigninSignout } from './auth.js';
-import { getDeviceStorageDocuments, getDeviceStorageItem, setDeviceStorageItem } from './storage.js';
-import { getUserInboxNotes, getUserAnnotationNotes, getUserRecentDocuments } from './activity.js';
-import { createNoteDataHTML, getItemVisibility, getResourceImageHTML } from './doc.js';
-import { addUserKnows, showSettings } from './dialog.js';
-import { removeChildren } from './utils/html.js';
-import { htmlEncode, sanitizeInsertAdjacentHTML } from './utils/sanitization.js';
+import Config from '../src/config.js';
+import { i18n } from '../src/i18n.js';
+import { getDeviceStorageDocuments, getDeviceStorageItem, setDeviceStorageItem } from '../src/storage.js';
+import { getUserInboxNotes, getUserAnnotationNotes, getUserRecentDocuments } from '../src/activity.js';
+import { createNoteDataHTML, getItemVisibility, getResourceImageHTML } from '../src/doc.js';
+import { addUserKnows } from '../src/profile.js';
+import { removeChildren } from '../src/utils/html.js';
+import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
 
 const ns = Config.ns;
 const RecentDocumentsLimit = 4;
@@ -31,21 +30,7 @@ const NotesLimit = 10;
 let recentDocumentsToken = 0;
 let authReady = false;
 
-// App pages share the header; the dashboard and settings have their own content
-export function initApp() {
-  sanitizeInsertAdjacentHTML(document.getElementById('dashboard-actions'), 'afterbegin', `<li>${Config.Button.Menu.New}</li><li>${Config.Button.Menu.Notifications}</li>`);
-  showDashboardUserInfo();
-  document.addEventListener('dokieli:auth-ready', showDashboardUserInfo);
-
-  if (document.body.id === 'settings') {
-    showSettings(document.querySelector('main > article > div'));
-  }
-  else {
-    initDashboard();
-  }
-}
-
-function initDashboard() {
+export function initDashboard() {
   document.getElementById('for-you')?.addEventListener('click', e => {
     const button = e.target.closest('button.add-contact');
     if (button) addContact(button);
@@ -86,7 +71,7 @@ function showDocumentActions() {
 }
 
 function showGreeting() {
-  const h1 = document.querySelector('#dashboard main h1');
+  const h1 = document.querySelector('#dashboard h1');
   if (!h1) return;
   const hour = new Date().getHours();
   const part = (hour < 12) ? 'morning' : (hour < 18) ? 'afternoon' : 'evening';
@@ -102,13 +87,6 @@ function showGreeting() {
     h1.removeAttribute('data-i18n-name');
   }
   h1.textContent = i18n.t(`${key}.textContent`, { name, interpolation: { escapeValue: false } });
-}
-
-export function showDashboardUserInfo() {
-  const node = document.getElementById('dashboard-user-info');
-  if (!node) return;
-  removeChildren(node);
-  showUserSigninSignout(node);
 }
 
 async function showRecentDocuments() {

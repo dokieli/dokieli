@@ -18,7 +18,8 @@ const STATIC_ASSETS = new Set([
   '/media/css/basic.css',
   '/media/css/dokieli.css',
   '/media/images/logo.png',
-  '/scripts/dokieli.js'
+  '/scripts/dokieli.js',
+  '/scripts/app.js'
 ]);
 
 // Network-first, cache only as an offline fallback.

@@ -107,3 +107,19 @@ export function showUserNameInput(editButton) {
     }
   });
 }
+
+// Adds foaf:knows to the user's profile
+export async function addUserKnows(contactIRI) {
+  if ((Config.User.Knows || []).includes(contactIRI)) return;
+  await Config.Storage.patchWithConneg(stripFragmentFromString(Config.User.IRI), { insert: `<${Config.User.IRI}> <${Config.ns.foaf.knows.value}> <${contactIRI}> .\n` });
+  Config.User.Knows = (Config.User.Knows || []).concat(contactIRI);
+  updateDeviceStorageProfile(Config.User);
+}
+
+// Removes foaf:knows from the user's profile
+export async function removeUserKnows(contactIRI) {
+  await Config.Storage.patchWithConneg(stripFragmentFromString(Config.User.IRI), { delete: `<${Config.User.IRI}> <${Config.ns.foaf.knows.value}> <${contactIRI}> .\n` });
+  Config.User.Knows = (Config.User.Knows || []).filter(iri => iri !== contactIRI);
+  if (Config.User.Contacts) delete Config.User.Contacts[contactIRI];
+  updateDeviceStorageProfile(Config.User);
+}
