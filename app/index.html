@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" xml:lang="en" xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta charset="utf-8" />
+    <title>dokieli</title>
+    <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport" />
+    <link href="../media/css/basic.css" media="all" rel="stylesheet" title="Basic" />
+    <link href="../media/css/dokieli.css" media="all" rel="stylesheet" />
+    <script defer="" src="../scripts/app.js"></script>
+  </head>
+  <body about="" class="do-site do-app" id="app" prefix="ac: https://www.w3.org/ns/ac# acl: http://www.w3.org/ns/auth/acl# as: https://www.w3.org/ns/activitystreams# bibo: http://purl.org/ontology/bibo/ cert: http://www.w3.org/ns/auth/cert# cito: http://purl.org/spar/cito/ csvw: http://www.w3.org/ns/csvw# dbp: http://dbpedia.org/property/ dbr: http://dbpedia.org/resource/ dcat: http://www.w3.org/ns/dcat# dcterms: http://purl.org/dc/terms/ dctypes: http://purl.org/dc/dcmitype/ deo: http://purl.org/spar/deo/ dio: https://w3id.org/dio# doap: http://usefulinc.com/ns/doap# doco: http://purl.org/spar/doco/ dpv: https://w3id.org/dpv# earl: http://www.w3.org/ns/earl# fabio: http://purl.org/spar/fabio/ foaf: http://xmlns.com/foaf/0.1/ hydra: http://www.w3.org/ns/hydra/core# ldp: http://www.w3.org/ns/ldp# mem: http://mementoweb.org/ns# oa: http://www.w3.org/ns/oa# odrl: http://www.w3.org/ns/odrl/2/ opmw: http://www.opmw.org/ontology/ owl: http://www.w3.org/2002/07/owl# prov: http://www.w3.org/ns/prov# qb: http://purl.org/linked-data/cube# rdf: http://www.w3.org/1999/02/22-rdf-syntax-ns# rdfa: http://www.w3.org/ns/rdfa# rdfs: http://www.w3.org/2000/01/rdf-schema# rel: https://www.w3.org/ns/iana/link-relations/relation# risk: https://w3id.org/dpv/risk# rsa: http://www.w3.org/ns/auth/rsa# schema: http://schema.org/ sio: http://semanticscience.org/resource/ sioc: http://rdfs.org/sioc/ns# skos: http://www.w3.org/2004/02/skos/core# solid: http://www.w3.org/ns/solid/terms# spec: http://www.w3.org/ns/spec# void: http://rdfs.org/ns/void# wgs: http://www.w3.org/2003/01/geo/wgs84_pos# ws: http://www.w3.org/ns/pim/space# xsd: http://www.w3.org/2001/XMLSchema#" typeof="schema:CreativeWork prov:Entity">
+    <header>
+      <address><a href="/"><img alt="dokieli logo" height="64" src="../media/images/logo.png" width="64" /> <span>dokieli</span></a></address>
+      <form id="dashboard-search" role="search">
+        <label for="dashboard-search-input">Search</label>
+        <svg aria-hidden="true" class="fas fa-magnifying-glass" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="M208 32A176 176 0 1 1 208 384A176 176 0 1 1 208 32ZM208 84A124 124 0 1 0 208 332A124 124 0 1 0 208 84ZM295.7 340.9L447.4 492.6L492.6 447.4L340.9 295.7Z"/></svg>
+        <input disabled="disabled" id="dashboard-search-input" placeholder="Search your documents, annotations and contacts (placeholder)" type="search" />
+      </form>
+      <ul id="dashboard-actions"></ul>
+      <section id="dashboard-user-info"></section>
+    </header>
+    <main>
+      <nav aria-label="Dashboard" id="dashboard-nav">
+        <ul>
+          <li><a aria-current="page" href="../dashboard"><svg aria-hidden="true" class="fas fa-house" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640"><path d="M304 70.1C313.1 61.9 326.9 61.9 336 70.1L568 278.1C577.9 286.9 578.7 302.1 569.8 312C560.9 321.9 545.8 322.7 535.9 313.8L527.9 306.6L527.9 511.9C527.9 547.2 499.2 575.9 463.9 575.9L175.9 575.9C140.6 575.9 111.9 547.2 111.9 511.9L111.9 306.6L103.9 313.8C94 322.6 78.9 321.8 70 312C61.1 302.2 62 287 71.8 278.1L304 70.1zM320 120.2L160 263.7L160 512C160 520.8 167.2 528 176 528L224 528L224 424C224 384.2 256.2 352 296 352L344 352C383.8 352 416 384.2 416 424L416 528L464 528C472.8 528 480 520.8 480 512L480 263.7L320 120.3zM272 528L368 528L368 424C368 410.7 357.3 400 344 400L296 400C282.7 400 272 410.7 272 424L272 528z"/></svg> Home</a></li>
+          <li><a title="Placeholder"><svg aria-hidden="true" class="fas fa-file" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path d="M64 0C28.7 0 0 28.7 0 64L0 448c0 35.3 28.7 64 64 64l256 0c35.3 0 64-28.7 64-64l0-277.5c0-17-6.7-33.3-18.7-45.3L258.7 18.7C246.7 6.7 230.5 0 213.5 0L64 0zM325.5 176L232 176c-13.3 0-24-10.7-24-24L208 58.5 325.5 176z"/></svg> Documents</a></li>
+          <li><a title="Placeholder"><svg aria-hidden="true" class="fas fa-highlighter" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><path d="M315 315l158.4-215L444.1 70.6 229 229 315 315zm-187 5s0 0 0 0l0-71.7c0-15.3 7.2-29.6 19.5-38.6L420.6 8.4C428 2.9 437 0 446.2 0c11.4 0 22.4 4.5 30.5 12.6l54.8 54.8c8.1 8.1 12.6 19 12.6 30.5c0 9.2-2.9 18.2-8.4 25.6L334.4 396.5c-9 12.3-23.4 19.5-38.6 19.5L224 416l-25.4 25.4c-12.5 12.5-32.8 12.5-45.3 0l-50.7-50.7c-12.5-12.5-12.5-32.8 0-45.3L128 320zM7 466.3l63-63 70.6 70.6-31 31c-4.5 4.5-10.6 7-17 7L24 512c-13.3 0-24-10.7-24-24l0-4.7c0-6.4 2.5-12.5 7-17z"/></svg> Annotations</a></li>
+          <li><a title="Placeholder"><svg aria-hidden="true" class="fas fa-bolt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><path d="M296 160H180.6l42.6-129.8C227.2 15 215.7 0 200 0H56C44 0 33.8 8.9 32.2 20.8l-32 240C-1.7 275.2 9.5 288 24 288h118.7L96.6 482.5c-3.6 15.2 8 29.5 23.3 29.5 8.4 0 16.4-4.4 20.8-12l176-304c9.3-15.9-2.2-36-20.7-36z"/></svg> Activities</a></li>
+          <li><a href="../contacts"><svg aria-hidden="true" class="far fa-address-book" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><path d="M436 160c6.6 0 12-5.4 12-12v-40c0-6.6-5.4-12-12-12h-20V48c0-26.5-21.5-48-48-48H48C21.5 0 0 21.5 0 48v416c0 26.5 21.5 48 48 48h320c26.5 0 48-21.5 48-48v-48h20c6.6 0 12-5.4 12-12v-40c0-6.6-5.4-12-12-12h-20v-64h20c6.6 0 12-5.4 12-12v-40c0-6.6-5.4-12-12-12h-20v-64h20zm-68 304H48V48h320v416zM208 256c35.3 0 64-28.7 64-64s-28.7-64-64-64-64 28.7-64 64 28.7 64 64 64zm-89.6 128h179.2c12.4 0 22.4-8.6 22.4-19.2v-19.2c0-31.8-30.1-57.6-67.2-57.6-10.8 0-18.7 8-44.8 8-26.9 0-33.4-8-44.8-8-37.1 0-67.2 25.8-67.2 57.6v19.2c0 10.6 10 19.2 22.4 19.2z"/></svg> Contacts</a></li>
+          <li><a title="Placeholder"><svg aria-hidden="true" class="fas fa-image" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="M464 448H48c-26.51 0-48-21.49-48-48V112c0-26.51 21.49-48 48-48h416c26.51 0 48 21.49 48 48v288c0 26.51-21.49 48-48 48zM112 120c-30.928 0-56 25.072-56 56s25.072 56 56 56 56-25.072 56-56-25.072-56-56-56zM64 384h384V272l-87.515-87.515c-4.686-4.686-12.284-4.686-16.971 0L208 320l-55.515-55.515c-4.686-4.686-12.284-4.686-16.971 0L64 336v48z"/></svg> Media</a></li>
+        </ul>
+        <ul>
+          <li><a title="Placeholder"><svg aria-hidden="true" class="fas fa-database" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><path d="M448 73.143v45.714C448 159.143 347.667 192 224 192S0 159.143 0 118.857V73.143C0 32.857 100.333 0 224 0s224 32.857 224 73.143zM448 176v102.857C448 319.143 347.667 352 224 352S0 319.143 0 278.857V176c48.125 33.143 136.208 48.572 224 48.572S399.874 209.143 448 176zm0 160v102.857C448 479.143 347.667 512 224 512S0 479.143 0 438.857V336c48.125 33.143 136.208 48.572 224 48.572S399.874 369.143 448 336z"/></svg> Storage</a></li>
+          <li><a href="../settings"><svg aria-hidden="true" class="fas fa-gear" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="M256.0 66.0 L302.0 24.5 L346.3 38.0 L361.6 98.0 L390.4 121.6 L452.2 124.9 L474.0 165.7 L442.3 218.9 L446.0 256.0 L487.5 302.0 L474.0 346.3 L414.0 361.6 L390.4 390.4 L387.1 452.2 L346.3 474.0 L293.1 442.3 L256.0 446.0 L210.0 487.5 L165.7 474.0 L150.4 414.0 L121.6 390.4 L59.8 387.1 L38.0 346.3 L69.7 293.1 L66.0 256.0 L24.5 210.0 L38.0 165.7 L98.0 150.4 L121.6 121.6 L124.9 59.8 L165.7 38.0 L218.9 69.7ZM256 178A78 78 0 1 0 256 334A78 78 0 1 0 256 178Z"/></svg> Settings</a></li>
+        </ul>
+      </nav>
+      <article about="" id="dashboard">
+        <h1 property="schema:name">Dashboard</h1>
+        <div datatype="rdf:HTML" property="schema:description">
+          <p id="summary" property="schema:summary">Everything you write and annotate, in one place.</p>
+          <ul id="dashboard-document-actions"></ul>
+          <section id="continue-writing" inlist="" rel="schema:hasPart" resource="#continue-writing">
+            <h2 property="schema:name">Continue writing</h2>
+            <div datatype="rdf:HTML" property="schema:description">
+              <p data-i18n="dashboard.continue-writing.signed-out">Sign in to see your recent documents.</p>
+              <ul></ul>
+            </div>
+          </section>
+          <section id="for-you" inlist="" rel="schema:hasPart" resource="#for-you">
+            <h2 property="schema:name">For you</h2>
+            <div datatype="rdf:HTML" property="schema:description">
+              <p data-i18n="dashboard.for-you.signed-out">Sign in to see comments and replies sent to you.</p>
+              <ul class="activities"></ul>
+              <p><a data-i18n="dashboard.for-you.all.a" title="Placeholder">See all activities</a></p>
+            </div>
+          </section>
+          <section id="recent-annotations" inlist="" rel="schema:hasPart" resource="#recent-annotations">
+            <h2 property="schema:name">Your recent annotations</h2>
+            <div datatype="rdf:HTML" property="schema:description">
+              <p data-i18n="dashboard.recent-annotations.signed-out">Sign in to see your annotations.</p>
+              <ul class="activities"></ul>
+            </div>
+          </section>
+        </div>
+      </article>
+      <article about="" hidden="" id="contacts">
+        <h1 data-i18n="contacts.h1" property="schema:name">Contacts</h1>
+        <div datatype="rdf:HTML" property="schema:description">
+          <p id="contacts-add">
+            <label data-i18n="dialog.share-resource-add-contact.label" for="contacts-add-input">Add a contact</label>
+            <input data-i18n="dialog.share-resource-add-contact.input" dir="ltr" id="contacts-add-input" name="contacts-add-input" placeholder="WebID" type="url" value="" />
+            <button class="add-contact" data-i18n="dialog.share-resource-add-contact.button" type="button">Add</button>
+          </p>
+          <section id="contacts-list" inlist="" rel="schema:hasPart" resource="#contacts-list">
+            <h2 data-i18n="contacts.list.h2" property="schema:name">Your contacts</h2>
+            <div datatype="rdf:HTML" property="schema:description">
+              <p id="contacts-search">
+                <label data-i18n="contacts.search.label" for="contacts-search-input">Search contacts</label>
+                <input data-i18n="contacts.search.input" id="contacts-search-input" name="contacts-search-input" placeholder="Name or WebID" type="search" value="" />
+              </p>
+              <p data-i18n="contacts.signed-out">Sign in to see your contacts.</p>
+              <ul class="contacts"></ul>
+            </div>
+          </section>
+        </div>
+      </article>
+      <article about="" hidden="" id="settings">
+        <h1 data-i18n="menu.tabs.settings" property="schema:name">Settings</h1>
+        <div datatype="rdf:HTML" property="schema:description"></div>
+      </article>
+    </main>
+  </body>
+</html>

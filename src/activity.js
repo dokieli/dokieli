@@ -36,7 +36,7 @@ import { updateDeviceStorageProfile } from './storage.js';
 import { setPublicRead, setContainerACL, ensureSettingsDocument } from './wac.js';
 import { isJWE } from './crypto.js';
 import { isUnlocked, decryptWithSession } from './keystore.js';
-import { setupResourceBrowser, attachBrowseStoragePopup } from './dialog.js';
+import { lazyImport } from './utils/lazy.js';
 import { queryNanopubAnnotations } from './nanopub-query.js';
 
 var deleteListenerAttached = false;
@@ -590,12 +590,14 @@ function showAnnotationStoreDialog(storageIRI, visibility) {
 }
 
 // With options.visibility, also asks whether the location is public or private and resolves { url, visibility }
-export function showLocationDialog(kind, containerIRI, mode, options = {}) {
+export async function showLocationDialog(kind, containerIRI, mode, options = {}) {
   const id = `${kind}-dialog`;
   const prefix = `dialog.${kind}`;
   document.getElementById(id)?.remove();
 
   const canChoose = mode !== 'publish';
+  // The storage browser belongs to the document menu, so it loads only when needed
+  const { setupResourceBrowser, attachBrowseStoragePopup } = canChoose ? await lazyImport(() => import(/* webpackChunkName: "dialog" */ './dialog.js')) : {};
   const submitKey = canChoose ? 'add' : 'publish';
   const locationId = `${id}-location`;
   const locationAction = 'read';

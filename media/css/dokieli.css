@@ -4726,6 +4726,7 @@ display:none;
 margin-bottom:1em;
 }
 #document-menu section button,
+#document-menu section a.app-dashboard,
 #document-menu #document-theme li label {
 color:var(--do-color-fg) !important;
 background-color:var(--do-color-bg) !important;
@@ -4739,6 +4740,8 @@ border-radius: 0.25em;
 
 #document-menu section button:not([disabled]):not([aria-disabled="true"]):hover,
 #document-menu section button:not([disabled]):not([aria-disabled="true"]):focus,
+#document-menu section a.app-dashboard:hover,
+#document-menu section a.app-dashboard:focus,
 #document-menu #document-theme li label:hover {
 cursor:pointer !important;
 color: var(--do-color-accent-strong) !important;
@@ -4826,7 +4829,8 @@ left: 0;
 
 #document-menu section button .fa,
 #document-menu section button svg.fas,
-#document-menu section button svg.far {
+#document-menu section button svg.far,
+#document-menu section a.app-dashboard svg {
 display:inline-block;
 flex-shrink: 0;
 width: 1.25em;
@@ -4979,6 +4983,10 @@ vertical-align:middle;
 #document-menu #document-do li {
 width: 100%;
 height: auto;
+}
+#document-menu section a.app-dashboard {
+text-decoration: none;
+border-bottom: 0;
 }
 #document-menu #user-info [hidden] {
 display: none !important;

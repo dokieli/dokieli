@@ -23,14 +23,12 @@ import { initButtons } from './ui/buttons.js'
 import { initOriginConsent } from './consent.js';
 import { setWebExtensionURL } from './util.js';
 import { getDeviceStorageItem, removeDeviceStorageItem, loadMessageLog } from './storage.js';
-const GIT_FORGE_HOSTS_KEY = 'DO.Config.GitForge.hosts';
-const HTTP_ORIGINS_KEY = 'DO.Config.Http.origins';
 import { syncLocalRemoteResource, monitorNetworkStatus, showResourceReviewChanges, enableLocalBackup, disableLocalBackup } from './sync.js';
-import { domSanitize, sanitizeInsertAdjacentHTML, sanitizeIRI, sanitizeObject } from './utils/sanitization.js';
+import { domSanitize, sanitizeInsertAdjacentHTML, sanitizeIRI } from './utils/sanitization.js';
 import { afterSetUserInfo, setUserInfo, processLoginInvocation } from './auth.js';
 import { showNotificationSources, showActivitiesSources, registerEncryptionUnlockHandler } from './activity.js';
-import { generateDataURI, getProxyableIRI, getUrlParams, isHttpOrHttpsProtocol, stripFragmentFromString, stripUrlSearchHash } from './uri.js';
-import { SolidStorage, GitForgeStorage, HttpStorage, initStorage } from './storage/backend.js';
+import { getProxyableIRI, getUrlParams, isHttpOrHttpsProtocol, stripFragmentFromString, stripUrlSearchHash } from './uri.js';
+import { initStorageBackend, initServiceWorker, initWebManifest, initInstallPrompt, initUser, initIcons } from './boot.js';
 import { initEditor } from './editor/initEditor.js';
 import { discoverCollabService, rediscoverCollabService } from './collab.js';
 import { showGraph, showVisualisationGraph } from './viz.js';
@@ -58,19 +56,9 @@ export async function init (url) {
   if (contentNode) {
     initButtons();
     initIcons();
-    // App pages have their own controls instead of the document menu
-    Config.AppPage = document.body.classList.contains('do-app');
-
-    if (!Config.AppPage) {
-      initDocumentMenu();
-    }
+    initDocumentMenu();
     initDocumentDoEvents();
 
-    if (Config.AppPage) {
-      await initAppPage(url);
-      return;
-    }
-    
     emitDocEvent('loading');
     
     setDocumentURL(url);
@@ -105,119 +93,6 @@ export async function init (url) {
     monitorNetworkStatus();
     initPrint();
   }
-}
-
-// No editor, local copies or sync: the page is not a document
-async function initAppPage(url) {
-  emitDocEvent('loading');
-  setDocumentURL(url);
-  initUser();
-  initEvents();
-
-  const { initApp } = await import(/* webpackChunkName: "dashboard" */ './dashboard.js');
-  initApp();
-
-  emitDocEvent('ready', { url: Config.DocumentURL });
-  monitorNetworkStatus();
-}
-
-async function initStorageBackend() {
-  if (Config.Storage) return;
-
-  const solid = new SolidStorage();
-  const gitforge = new GitForgeStorage();
-  const http = new HttpStorage();
-
-  gitforge.addHost('github.com', {
-    apiBase: 'https://api.github.com',
-    rawHost: 'raw.githubusercontent.com',
-    provider: 'github',
-  });
-
-  const persistedForge = await getDeviceStorageItem(GIT_FORGE_HOSTS_KEY);
-  if (persistedForge && typeof persistedForge === 'object') {
-    for (const [host, cfg] of Object.entries(persistedForge)) {
-      gitforge.addHost(host, cfg);
-    }
-  }
-
-  const persistedHttp = await getDeviceStorageItem(HTTP_ORIGINS_KEY);
-  if (persistedHttp && typeof persistedHttp === 'object') {
-    for (const [origin, cfg] of Object.entries(persistedHttp)) {
-      http.addOrigin(origin, cfg);
-    }
-  }
-
-  const router = initStorage({
-    default: solid,
-    backends: { solid, gitforge, http },
-  });
-
-  Object.defineProperty(Config, 'Storage', {
-    value: router,
-    writable: false,
-    configurable: false,
-    enumerable: true,
-  });
-}
-
-function initServiceWorker() {
-  if ('serviceWorker' in navigator && !Config.WebExtensionEnabled) {
-    fetch('/service-worker.js', { method: 'HEAD' })
-      .then(res => {
-        if (!res.ok) return;
-        return navigator.serviceWorker.register('/service-worker.js', { scope: '/' });
-      })
-      .then(registration => {
-        if (registration) console.log('Service Worker registered');
-      })
-      .catch(() => {
-        // SW not available on this domain, silently skip
-      });
-  }
-}
-
-// Same posture as initServiceWorker: probe the host, silently skip if absent
-function initWebManifest() {
-  if (Config.WebExtensionEnabled) return;
-  if (document.querySelector('link[rel="manifest"]')) return;
-
-  fetch('/app.webmanifest', { method: 'HEAD' })
-    .then(res => {
-      if (!res.ok) return;
-      const link = document.createElement('link');
-      link.rel = 'manifest';
-      link.href = '/app.webmanifest';
-      link.crossOrigin = 'use-credentials';
-      link.className = 'do';
-      document.head.appendChild(link);
-    })
-    .catch(() => {});
-}
-
-function initInstallPrompt() {
-  if (Config.WebExtensionEnabled) return;
-
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    Config.InstallPrompt = e;
-  });
-
-  window.addEventListener('appinstalled', () => {
-    Config.InstallPrompt = null;
-    document.getElementById('install-app')?.remove();
-  });
-}
-
-function initUser() {
-  getDeviceStorageItem('DO.Config.User').then(user => {
-    if (user && 'object' in user) {
-      // user.object.describes.Role = (Config.User.IRI && user.object.describes.Role) ? user.object.describes.Role : 'social';
-
-      // Restore user info only, do not fetch profile or TypeIndex here. Auth (restoreSession) runs in parallel and may not have completed yet, so any authenticated fetch here gets a 401. The dokieli:auth-ready event fires after initAuth completes and triggers setUserInfo + afterSetUserInfo with a live session.
-      Config.User = { Keys: { Encryption: { Enabled: false, KeyId: null }, Signing: { Enabled: false, KeyId: null } }, ...sanitizeObject(user.object.describes) };
-    }
-  })
 }
 
 export function initDeviceStorage() {
@@ -668,13 +543,6 @@ export function initSlideshow(options) {
     if (++attempts < 40) setTimeout(tryStart, 50);
   };
   tryStart();
-}
-
-function initIcons() {
-  Config['IconBase64'] = Config['IconBase64'] || {};
-  Config.IconBase64['.fas.fa-user-secret'] = generateDataURI('image/svg+xml', 'base64', Icon['.fas.fa-user-secret']);
-  Config.IconBase64['.fas.fa-globe'] = generateDataURI('image/svg+xml', 'base64', Icon['.fas.fa-globe']);
-  Config.IconBase64['.fas.fa-people-group'] = generateDataURI('image/svg+xml', 'base64', Icon['.fas.fa-people-group']);
 }
 
 //TODO: Review grapoi

@@ -47,6 +47,7 @@ import { showVisualisationGraph } from './viz.js';
 import { exportAsDocument, maybeAskPreferredLanguage, updateUILanguage } from './actions.js';
 import { parseMarkdown, htmlToMarkdown, fragmentFromString, removeSelectorFromNode, selectArticleNode, getNodeWithoutClasses } from "./utils/html.js";
 import { showUserSigninSignout, extensionFetch } from './auth.js';
+import { addUserKnows } from './profile.js';
 import { renderMenuTabs, initMenuTabsEvents, renderDocumentDo, renderDocumentTools, renderDocumentViews, renderDocumentTheme, renderLanguageSelector, renderAutoSave, renderAboutDokieli, renderWebServicesConsent } from './ui/menu.js';
 import { initSlideshow } from './init.js';
 import { initCV } from './ui/templates/cv.js';
@@ -1564,14 +1565,6 @@ export function updateContactsInfo(url, node, options) {
       }
     }))
     .catch(error => { console.warn('dokieli: could not read contacts', error); });
-}
-
-// Adds foaf:knows to the user's profile
-export async function addUserKnows(contactIRI) {
-  if ((Config.User.Knows || []).includes(contactIRI)) return;
-  await Config.Storage.patchWithConneg(stripFragmentFromString(Config.User.IRI), { insert: `<${Config.User.IRI}> <${ns.foaf.knows.value}> <${contactIRI}> .\n` });
-  Config.User.Knows = (Config.User.Knows || []).concat(contactIRI);
-  updateDeviceStorageProfile(Config.User);
 }
 
 function initAddContact(addressBook) {

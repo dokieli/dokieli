@@ -36,7 +36,7 @@ export function renderDocumentDo() {
     {
       id: 'menu-group-primary',
       className: 'menu-group-primary',
-      buttons: [Config.Button.Menu.New, Config.Button.Menu.Open, editToggle]
+      buttons: [Config.Button.Menu.Dashboard, Config.Button.Menu.New, Config.Button.Menu.Open, editToggle]
     },
     {
       id: 'menu-group-document',

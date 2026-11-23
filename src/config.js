@@ -42,6 +42,10 @@ export default {
   Nanopub: {
     UseTestRegistry: process.env.NANOPUB_TEST_REGISTRY === 'true'
   },
+  // Where the dokieli app lives; builds without APP_HOMEPAGE, e.g., embedded or extension, use dokie.li
+  App: {
+    Homepage: process.env.APP_HOMEPAGE || 'https://dokie.li/dashboard'
+  },
   Stylesheets: [],
   User: {
     IRI: null,

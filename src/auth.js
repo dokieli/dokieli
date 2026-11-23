@@ -32,7 +32,7 @@ import { SessionIDB } from '@uvdsl/solid-oidc-client-browser';
 import { i18n } from './i18n.js';
 import { showGeneralMessages, setPreferredLanguagesInfo } from './actions.js';
 import { sanitizeInsertAdjacentHTML, sanitizeIRI } from './utils/sanitization.js';
-import { updateCollabUserIdentity } from './editor/editor.js';
+import { lazyImport } from './utils/lazy.js';
 
 const ns = Config.ns;
 
@@ -932,7 +932,10 @@ export function setUserInfo (subjectIRI, options = {}) {
 
 //TODO: Review grapoi
 export function afterSetUserInfo() {
-  updateCollabUserIdentity();
+  // Only an open editor has a collaboration identity, and the app does not load the editor; Config.Editor is {} until then
+  if (typeof Config.Editor?.init === 'function') {
+    lazyImport(() => import(/* webpackChunkName: "editor" */ './editor/editor.js')).then(({ updateCollabUserIdentity }) => updateCollabUserIdentity());
+  }
 
   getResourceSupplementalInfo(Config.DocumentURL).then(resourceInfo => {
     updateButtons();
