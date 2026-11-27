@@ -20,14 +20,12 @@ import Config from './config.js';
 import { getResourceGraph } from './graph.js';
 import { i18n } from './i18n.js';
 import { escapeRDFLiteral } from './util.js';
-import { removeChildren } from './utils/html.js';
 import { showUserNameForm } from './ui/menu.js';
 import { domSanitize } from './utils/sanitization.js';
 import { updateDeviceStorageProfile } from './storage.js';
 import { patchResourceWithAcceptPatch } from './fetcher.js';
 import { stripFragmentFromString } from './uri.js';
 import { addMessageToLog, showActionMessage } from './doc.js';
-import { showUserSigninSignout } from './auth.js';
 
 // Writes foaf:name to the WebID profile, replacing any existing foaf:name. Other name properties are left as they are.
 export async function saveUserName(name) {
@@ -92,17 +90,13 @@ export async function saveUserNameWithMessage(name) {
   }
 }
 
-// Replaces the user's name in the menu with an input, saving it to the profile on confirm
-export function showUserNameInput(editButton) {
-  const userInfo = editButton.closest('#user-info');
-
+// Replaces the user's name with an input, saving it to the profile on confirm
+export function showUserNameInput(editButton, onSaved) {
   showUserNameForm(editButton, {
     name: Config.User.Name || '',
     save: async name => {
       if (!await saveUserNameWithMessage(name)) return false;
-      removeChildren(userInfo);
-      await showUserSigninSignout(userInfo);
-      userInfo.querySelector('button.edit-user-name')?.focus();
+      await onSaved?.();
       return true;
     }
   });
