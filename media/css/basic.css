@@ -1808,6 +1808,7 @@ body.do-site.do-app > header:first-of-type {
   background-color: var(--do-color-bg);
   color: var(--do-color-fg);
   border-bottom: 1px solid var(--do-color-border);
+  overflow: visible;
 }
 
 body.do-site.do-app > header address {
@@ -1869,7 +1870,7 @@ body.do-site.do-app > header address span {
   background-color: var(--do-color-bg);
   color: var(--do-color-fg);
   font-family: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 
 #dashboard-actions,
@@ -1900,7 +1901,7 @@ body.do-site.do-app > header address span {
   background-color: var(--do-color-bg);
   color: var(--do-color-fg);
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
@@ -1930,11 +1931,28 @@ body.do-site.do-app > header address span {
   border-color: var(--do-color-fg);
 }
 
+/* Disabled buttons are greyed as a whole, including the green one */
+#dashboard-actions button[disabled],
+#dashboard-document-actions button[disabled],
+#dashboard-user-info button[disabled] {
+  background-color: var(--do-color-bg-subtle) !important;
+  border-color: var(--do-color-border);
+  color: var(--do-color-fg-muted) !important;
+  cursor: default;
+}
+
+#dashboard-actions button[disabled] svg,
+#dashboard-document-actions button[disabled] svg,
+#dashboard-user-info button[disabled] svg {
+  fill: currentColor;
+  opacity: 0.6;
+}
+
 #dashboard-user-info {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 
 #dashboard-user-info > span {
@@ -1961,6 +1979,215 @@ body.do-site.do-app > header address span {
 #dashboard-user-info .edit-user-name {
   padding: 0 0.5rem;
   border-color: transparent;
+}
+
+#app-notifications {
+  position: relative;
+}
+
+#app-notifications > button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--do-color-fg-secondary);
+  cursor: pointer;
+}
+
+#app-notifications > button:hover,
+#app-notifications > button[aria-expanded="true"] {
+  background-color: var(--do-color-accent-bg);
+  color: var(--do-color-fg);
+}
+
+#app-notifications > button svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: currentColor;
+}
+
+#app-notifications > button > span {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+  min-width: 1.125rem;
+  padding: 0 0.25rem;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background-color: var(--do-color-accent-strong);
+  color: var(--do-color-bg);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+  text-align: center;
+}
+
+#app-notifications > button > span[hidden],
+#app-notifications > div[hidden],
+#app-notifications > div > p[hidden] {
+  display: none;
+}
+
+#app-notifications > div {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 10;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+  background-color: var(--do-color-bg);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.15);
+}
+
+#app-notifications h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+#app-notifications > div > p {
+  margin: 0;
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+}
+
+#app-notifications ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: block;
+}
+
+#app-notifications li {
+  display: block;
+  padding: 0.625rem 0 0.625rem 0.75rem;
+  border-left: 3px solid var(--do-color-border);
+  border-bottom: 1px solid var(--do-color-border);
+  font-size: 1rem;
+}
+
+#app-notifications li.success-message {
+  border-left-color: var(--do-color-accent-strong);
+}
+
+#app-notifications li.warning-message {
+  border-left-color: var(--do-color-warning);
+}
+
+#app-notifications li.error-message {
+  border-left-color: var(--do-color-error);
+}
+
+#app-notifications li.unread {
+  background-color: var(--do-color-bg-subtle);
+}
+
+/* dokieli.css makes li > p:first-child inline with !important */
+#app-notifications li p {
+  display: block !important;
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+#app-notifications li time,
+#app-notifications li span {
+  color: var(--do-color-fg-muted);
+  font-size: 1rem;
+}
+
+#app-notifications button.clear {
+  margin-top: 0.75rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+#app-notifications button.clear[disabled] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+#profile-details {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin-top: 1.25rem;
+  padding: 1.5rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+  background-color: var(--do-color-bg);
+}
+
+#profile-details > img {
+  border-radius: 50%;
+}
+
+#profile-details dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.5rem 1.25rem;
+  flex: 1;
+  margin: 0;
+}
+
+#profile-details dt {
+  margin: 0;
+  color: var(--do-color-fg-secondary);
+  font-weight: 600;
+}
+
+#profile-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+#profile-details .user-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#profile-details .user-name form {
+  display: flex;
+  gap: 0.375rem;
+}
+
+#profile-details .user-name button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  cursor: pointer;
+}
+
+#profile-details .user-name button svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+body.do-site.do-app #profile > div > p {
+  grid-column: 1 / -1;
+  color: var(--do-color-fg-secondary);
 }
 
 body.do-site.do-app > main {
@@ -1999,7 +2226,7 @@ body.do-site.do-app > main {
   border: 0;
   border-radius: 0.25rem;
   color: var(--do-color-fg-secondary);
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 
 #dashboard-nav svg {
@@ -2062,7 +2289,7 @@ body.do-site.do-app #summary {
   grid-column: 1;
   margin: 0;
   color: var(--do-color-fg-secondary);
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 
 #dashboard-document-actions {
@@ -2085,15 +2312,19 @@ body.do-site.do-app main h2 {
 body.do-site.do-app main > article > div > section > div > p {
   margin: 0;
   color: var(--do-color-fg-secondary);
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 
-#for-you > div > p:last-child {
+#continue-writing > div > p:last-child,
+#for-you > div > p:last-child,
+#recent-annotations > div > p:last-child {
   margin-top: 0.75rem;
   text-align: right;
 }
 
-#for-you > div > p:last-child a {
+#continue-writing > div > p:last-child a,
+#for-you > div > p:last-child a,
+#recent-annotations > div > p:last-child a {
   border: 0;
   color: var(--do-color-fg-secondary);
   font-weight: 600;
@@ -2108,7 +2339,8 @@ body.do-site.do-app main .placeholder {
   color: var(--do-color-fg-muted);
 }
 
-#continue-writing ul {
+#continue-writing ul,
+#documents-list ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14.375rem, 1fr));
   gap: 0.875rem;
@@ -2117,11 +2349,13 @@ body.do-site.do-app main .placeholder {
   list-style: none;
 }
 
-#continue-writing ul:empty {
+#continue-writing ul:empty,
+#documents-list ul:empty {
   display: none;
 }
 
-#continue-writing li {
+#continue-writing li,
+#documents-list li {
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
@@ -2133,7 +2367,8 @@ body.do-site.do-app main .placeholder {
   border-radius: 0.5rem;
 }
 
-#continue-writing li > span:first-child {
+#continue-writing li > span:first-child,
+#documents-list li > span:first-child {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -2142,11 +2377,12 @@ body.do-site.do-app main .placeholder {
   border-radius: 999px;
   background-color: var(--do-color-bg-subtle);
   color: var(--do-color-fg-secondary);
-  font-size: 0.8125rem;
+  font-size: 1rem;
   font-weight: 500;
 }
 
-#continue-writing li > span:first-child::before {
+#continue-writing li > span:first-child::before,
+#documents-list li > span:first-child::before {
   content: "";
   width: 0.4375rem;
   height: 0.4375rem;
@@ -2154,27 +2390,32 @@ body.do-site.do-app main .placeholder {
   background-color: currentColor;
 }
 
-#continue-writing li.unsaved-item > span:first-child {
+#continue-writing li.unsaved-item > span:first-child,
+#documents-list li.unsaved-item > span:first-child {
   background-color: var(--do-color-warning-bg);
   color: var(--do-color-warning);
 }
 
-#continue-writing li.published-item > span:first-child {
+#continue-writing li.published-item > span:first-child,
+#documents-list li.published-item > span:first-child {
   background-color: var(--do-color-accent-bg);
   color: var(--do-color-fg);
 }
 
-#continue-writing li.published-item > span:first-child::before {
+#continue-writing li.published-item > span:first-child::before,
+#documents-list li.published-item > span:first-child::before {
   background-color: var(--do-color-accent-strong);
 }
 
-#continue-writing li > span:last-child {
+#continue-writing li > span:last-child,
+#documents-list li > span:last-child {
   margin-top: auto;
   color: var(--do-color-fg-secondary);
-  font-size: 0.8125rem;
+  font-size: 1rem;
 }
 
-#continue-writing li a {
+#continue-writing li a,
+#documents-list li a {
   border: 0;
   color: var(--do-color-fg);
   font-size: 1.1875rem;
@@ -2183,7 +2424,8 @@ body.do-site.do-app main .placeholder {
   overflow-wrap: anywhere;
 }
 
-#continue-writing li a:hover {
+#continue-writing li a:hover,
+#documents-list li a:hover {
   text-decoration: underline;
 }
 
@@ -2224,7 +2466,7 @@ body.do-site.do-app ul.activities article {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.45;
 }
 
@@ -2259,12 +2501,12 @@ body.do-site.do-app ul.activities dl.author-name img {
 body.do-site.do-app ul.activities dl.created a {
   border: 0;
   color: var(--do-color-fg-secondary);
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 
 body.do-site.do-app ul.activities dl.target > dt {
   display: block;
-  font-size: 0.875rem;
+  font-size: 1rem;
   color: var(--do-color-fg-secondary);
 }
 
@@ -2293,7 +2535,7 @@ body.do-site.do-app ul.activities button.delete {
   display: none;
 }
 
-#for-you ul.activities > li {
+:is(#for-you, #activities-list) ul.activities > li {
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr);
   column-gap: 0.875rem;
@@ -2301,106 +2543,106 @@ body.do-site.do-app ul.activities button.delete {
   align-items: start;
 }
 
-#for-you ul.activities > li > img {
+:is(#for-you, #activities-list) ul.activities > li > img {
   grid-row: 1 / span 4;
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 50%;
 }
 
-#for-you ul.activities > li > :not(img) {
+:is(#for-you, #activities-list) ul.activities > li > :not(img) {
   grid-column: 2;
 }
 
-#for-you ul.activities > li > p:first-of-type {
+:is(#for-you, #activities-list) ul.activities > li > p:first-of-type {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   line-height: 1.45;
 }
 
-#for-you ul.activities > li > p:first-of-type a {
+:is(#for-you, #activities-list) ul.activities > li > p:first-of-type a {
   border: 0;
   color: var(--do-color-fg);
   font-weight: 700;
 }
 
-#for-you ul.activities > li > p:first-of-type time {
+:is(#for-you, #activities-list) ul.activities > li > p:first-of-type time {
   color: var(--do-color-fg-secondary);
 }
 
-#for-you ul.activities > li > p:first-of-type a[data-i18n="dashboard.source.a"] {
+:is(#for-you, #activities-list) ul.activities > li > p:first-of-type a[data-i18n="dashboard.source.a"] {
   color: var(--do-color-fg-secondary);
   font-weight: normal;
   text-decoration: underline;
 }
 
-#for-you ul.activities dl.author-name,
-#for-you ul.activities dl.created,
-#for-you ul.activities dl.target > dt,
-#for-you ul.activities dl.target [property="oa:prefix"],
-#for-you ul.activities dl.target [property="oa:suffix"] {
+:is(#for-you, #activities-list) ul.activities dl.author-name,
+:is(#for-you, #activities-list) ul.activities dl.created,
+:is(#for-you, #activities-list) ul.activities dl.target > dt,
+:is(#for-you, #activities-list) ul.activities dl.target [property="oa:prefix"],
+:is(#for-you, #activities-list) ul.activities dl.target [property="oa:suffix"] {
   display: none;
 }
 
-#for-you ul.activities dl.target blockquote {
+:is(#for-you, #activities-list) ul.activities dl.target blockquote {
   margin: 0;
   padding: 0;
   background-color: transparent;
 }
 
-#for-you ul.activities dl.target mark {
+:is(#for-you, #activities-list) ul.activities dl.target mark {
   background-color: transparent;
   color: var(--do-color-fg-secondary);
 }
 
-#for-you ul.activities dl.target mark::before {
+:is(#for-you, #activities-list) ul.activities dl.target mark::before {
   content: "\201C";
 }
 
-#for-you ul.activities dl.target mark::after {
+:is(#for-you, #activities-list) ul.activities dl.target mark::after {
   content: "\201D";
 }
 
-#for-you ul.activities > li > blockquote:not(:has(+ ul.annotation-responses)),
-#for-you ul.annotation-responses > li > blockquote {
+:is(#for-you, #activities-list) ul.activities > li > blockquote:not(:has(+ ul.annotation-responses)),
+:is(#for-you, #activities-list) ul.annotation-responses > li > blockquote {
   padding: 0.625rem 0.875rem;
   background-color: var(--do-color-bg-subtle);
   border-radius: 0.25rem;
 }
 
-#for-you ul.activities > li > blockquote:has(+ ul.annotation-responses) {
+:is(#for-you, #activities-list) ul.activities > li > blockquote:has(+ ul.annotation-responses) {
   padding-left: 0.625rem;
   border-left: 3px solid var(--do-color-border);
   color: var(--do-color-fg-secondary);
 }
 
-#for-you ul.annotation-responses {
+:is(#for-you, #activities-list) ul.annotation-responses {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-#for-you ul.annotation-responses > li {
+:is(#for-you, #activities-list) ul.annotation-responses > li {
   padding: 0;
   border: 0;
 }
 
-#for-you ul.activities blockquote section p {
-  font-size: 0.875rem;
+:is(#for-you, #activities-list) ul.activities blockquote section p {
+  font-size: 1rem;
   line-height: 1.5;
 }
 
-#for-you ul.activities > li > p:last-of-type:not(:first-of-type) {
+:is(#for-you, #activities-list) ul.activities > li > p:last-of-type:not(:first-of-type) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   margin: 0;
   color: var(--do-color-fg-secondary);
-  font-size: 0.8125rem;
+  font-size: 1rem;
 }
 
-#for-you button.add-contact {
+:is(#for-you, #activities-list) button.add-contact {
   min-height: 2.5rem;
   padding: 0 0.875rem;
   border: 1px solid var(--do-color-border);
@@ -2408,25 +2650,25 @@ body.do-site.do-app ul.activities button.delete {
   background-color: var(--do-color-bg);
   color: var(--do-color-fg);
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 500;
   cursor: pointer;
 }
 
-#for-you button.add-contact:hover {
+:is(#for-you, #activities-list) button.add-contact:hover {
   background-color: var(--do-color-accent-bg);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) #for-you ul.activities > li > img[src^="data:image/svg+xml"] {
+  :root:not([data-theme="light"]) :is(#for-you, #activities-list) ul.activities > li > img[src^="data:image/svg+xml"] {
     filter: invert(1);
   }
 }
-:root[data-theme="dark"] #for-you ul.activities > li > img[src^="data:image/svg+xml"] {
+:root[data-theme="dark"] :is(#for-you, #activities-list) ul.activities > li > img[src^="data:image/svg+xml"] {
   filter: invert(1);
 }
 
-#recent-annotations ul.activities {
+:is(#recent-annotations, #annotations-list) ul.activities {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
   gap: 0.875rem;
@@ -2434,7 +2676,7 @@ body.do-site.do-app ul.activities button.delete {
   border: 0;
 }
 
-#recent-annotations ul.activities > li {
+:is(#recent-annotations, #annotations-list) ul.activities > li {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -2444,23 +2686,23 @@ body.do-site.do-app ul.activities button.delete {
   border-radius: 0.5rem;
 }
 
-#recent-annotations ul.activities > li:last-child {
+:is(#recent-annotations, #annotations-list) ul.activities > li:last-child {
   border-bottom: 1px solid var(--do-color-border);
 }
 
-#recent-annotations ul.activities article {
+:is(#recent-annotations, #annotations-list) ul.activities article {
   flex-direction: column;
   align-items: stretch;
   gap: 0.5rem;
 }
 
-#recent-annotations ul.activities dl.author-name,
-#recent-annotations ul.activities dl.created,
-#recent-annotations ul.activities dl.target > dt {
+:is(#recent-annotations, #annotations-list) ul.activities dl.author-name,
+:is(#recent-annotations, #annotations-list) ul.activities dl.created,
+:is(#recent-annotations, #annotations-list) ul.activities dl.target > dt {
   display: none;
 }
 
-#recent-annotations ul.activities dl.target blockquote {
+:is(#recent-annotations, #annotations-list) ul.activities dl.target blockquote {
   margin: 0;
   padding: 0 0 0 0.625rem;
   background-color: transparent;
@@ -2468,41 +2710,41 @@ body.do-site.do-app ul.activities button.delete {
   border-radius: 0;
 }
 
-#recent-annotations ul.activities dl.target [property="oa:prefix"],
-#recent-annotations ul.activities dl.target [property="oa:suffix"] {
+:is(#recent-annotations, #annotations-list) ul.activities dl.target [property="oa:prefix"],
+:is(#recent-annotations, #annotations-list) ul.activities dl.target [property="oa:suffix"] {
   display: none;
 }
 
-#recent-annotations ul.activities dl.target mark {
+:is(#recent-annotations, #annotations-list) ul.activities dl.target mark {
   background-color: transparent;
   color: var(--do-color-fg-secondary);
 }
 
-#recent-annotations ul.activities dl.target mark::before {
+:is(#recent-annotations, #annotations-list) ul.activities dl.target mark::before {
   content: "\201C";
 }
 
-#recent-annotations ul.activities dl.target mark::after {
+:is(#recent-annotations, #annotations-list) ul.activities dl.target mark::after {
   content: "\201D";
 }
 
-#recent-annotations ul.activities section p {
-  font-size: 0.875rem;
+:is(#recent-annotations, #annotations-list) ul.activities section p {
+  font-size: 1rem;
 }
 
-#recent-annotations ul.activities > li > p {
+:is(#recent-annotations, #annotations-list) ul.activities > li > p {
   margin: auto 0 0;
   color: var(--do-color-fg-secondary);
-  font-size: 0.8125rem;
+  font-size: 1rem;
 }
 
-#recent-annotations ul.activities > li > p a {
+:is(#recent-annotations, #annotations-list) ul.activities > li > p a {
   border: 0;
   color: var(--do-color-fg-secondary);
   text-decoration: underline;
 }
 
-#recent-annotations ul.activities > li > p > span:not([data-i18n]) {
+:is(#recent-annotations, #annotations-list) ul.activities > li > p > span:not([data-i18n]) {
   padding: 0.0625rem 0.5rem;
   border-radius: 999px;
   background-color: var(--do-color-bg-subtle);
@@ -2511,7 +2753,8 @@ body.do-site.do-app ul.activities button.delete {
 }
 
 #contacts-add,
-#contacts-search {
+#contacts-search,
+#storage-browser {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2531,15 +2774,17 @@ body.do-site.do-app ul.activities button.delete {
 }
 
 #contacts-add label,
-#contacts-search label {
+#contacts-search label,
+#storage-browser label {
   width: 100%;
   color: var(--do-color-fg);
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 
 #contacts-add input,
-#contacts-search input {
+#contacts-search input,
+#storage-browser input {
   flex: 1;
   box-sizing: border-box;
   min-height: 2.75rem;
@@ -2549,10 +2794,12 @@ body.do-site.do-app ul.activities button.delete {
   background-color: var(--do-color-bg);
   color: var(--do-color-fg);
   font-family: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 
-#contacts-add button {
+#contacts-add button,
+#storage-browser button,
+#storage button.open {
   min-height: 2.75rem;
   padding: 0 1.25rem;
   border: 1px solid var(--do-color-border);
@@ -2565,11 +2812,31 @@ body.do-site.do-app ul.activities button.delete {
 #contacts-add [role="status"] {
   width: 100%;
   color: var(--do-color-fg-secondary);
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 
 #contacts-list {
   max-width: 44rem;
+}
+
+#storage > div > * {
+  grid-column: 1 / -1;
+  max-width: 44rem;
+}
+
+#storage-browser-listing {
+  margin-top: 0.75rem;
+  background-color: var(--do-color-bg);
+}
+
+#storage button.open {
+  margin-top: 0.75rem;
+  cursor: pointer;
+}
+
+#storage button[disabled] {
+  cursor: default;
+  opacity: 0.5;
 }
 
 #contacts-list ul.contacts {
@@ -2603,7 +2870,7 @@ body.do-site.do-app ul.activities button.delete {
   border-radius: 0.25rem;
   background-color: var(--do-color-bg);
   color: var(--do-color-fg);
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 
 #contacts-list ul.contacts button.remove-contact:hover {
@@ -2648,7 +2915,7 @@ body.do-site.do-app ul.activities button.delete {
 #contacts-list ul.contacts span {
   overflow: hidden;
   color: var(--do-color-fg-secondary);
-  font-size: 0.8125rem;
+  font-size: 1rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2692,7 +2959,7 @@ body.do-site.do-app ul.activities button.delete {
   background-color: var(--do-color-bg);
   color: var(--do-color-fg);
   font-family: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 
 #settings #document-theme ul {
@@ -2718,7 +2985,7 @@ body.do-site.do-app ul.activities button.delete {
   padding: 0 0.875rem;
   border: 1px solid var(--do-color-border);
   border-radius: 0.25rem;
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 500;
   cursor: pointer;
 }
@@ -2734,7 +3001,7 @@ body.do-site.do-app ul.activities button.delete {
 #settings #document-keys > div > p {
   padding: 0 !important;
   margin: 0 0 0.75rem;
-  font-size: 0.875rem !important;
+  font-size: 1rem !important;
 }
 
 #settings #web-services-consent ul {
@@ -2761,7 +3028,7 @@ body.do-site.do-app ul.activities button.delete {
   flex: 1;
   width: auto;
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 400;
 }
 
@@ -2774,7 +3041,7 @@ body.do-site.do-app ul.activities button.delete {
 
 #settings #document-keys h3 {
   padding: 0;
-  font-size: 0.9375rem;
+  font-size: 1rem;
 }
 
 #settings #document-keys .response-message:not(:empty) {
@@ -2792,7 +3059,7 @@ body.do-site.do-app ul.activities button.delete {
   background-color: var(--do-color-bg);
   color: var(--do-color-fg);
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: 1rem;
   font-weight: 500;
   cursor: pointer;
 }
@@ -2826,27 +3093,31 @@ body.do-site.do-app li.skeleton-item span {
   }
 }
 
-#continue-writing li.skeleton-item span:nth-child(1) {
+#continue-writing li.skeleton-item span:nth-child(1),
+#documents-list li.skeleton-item span:nth-child(1) {
   width: 6rem;
   height: 1.375rem;
   border-radius: 999px;
 }
 
-#continue-writing li.skeleton-item span:nth-child(1)::before {
+#continue-writing li.skeleton-item span:nth-child(1)::before,
+#documents-list li.skeleton-item span:nth-child(1)::before {
   display: none;
 }
 
-#continue-writing li.skeleton-item span:nth-child(2) {
+#continue-writing li.skeleton-item span:nth-child(2),
+#documents-list li.skeleton-item span:nth-child(2) {
   width: 80%;
   height: 1.25rem;
 }
 
-#continue-writing li.skeleton-item span:nth-child(3) {
+#continue-writing li.skeleton-item span:nth-child(3),
+#documents-list li.skeleton-item span:nth-child(3) {
   width: 60%;
   margin-top: auto;
 }
 
-#for-you ul.activities > li.skeleton-item span:nth-child(1) {
+:is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(1) {
   grid-column: 1;
   grid-row: 1 / span 2;
   width: 2.5rem;
@@ -2854,25 +3125,25 @@ body.do-site.do-app li.skeleton-item span {
   border-radius: 50%;
 }
 
-#for-you ul.activities > li.skeleton-item span:nth-child(2) {
+:is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(2) {
   grid-column: 2;
   width: 55%;
 }
 
-#for-you ul.activities > li.skeleton-item span:nth-child(3) {
+:is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(3) {
   grid-column: 2;
   height: 2.75rem;
 }
 
-#recent-annotations ul.activities > li.skeleton-item span:nth-child(1) {
+:is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(1) {
   width: 85%;
 }
 
-#recent-annotations ul.activities > li.skeleton-item span:nth-child(2) {
+:is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(2) {
   width: 70%;
 }
 
-#recent-annotations ul.activities > li.skeleton-item span:nth-child(3) {
+:is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(3) {
   width: 40%;
   height: 0.75rem;
 }

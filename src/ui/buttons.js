@@ -85,7 +85,6 @@ export function initButtons() {
       OhYeahService: getButtonHTML({ key: "info.ohyeah-service.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-oh-yeah-own-service` }),
       OhYeahSources: getButtonHTML({ key: "info.ohyeah-sources.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-oh-yeah-sources` }),
       GenerateFeeds: getButtonHTML({ key: "info.feed.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-generate-feed` }),
-      MessageLog: getButtonHTML({ key: "info.messages.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-message-log` }),
       NewDocument: getButtonHTML({ key: "info.new-document.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-new` }),
       OriginConsent: getButtonHTML({ key: "info.origin-consent.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#third-party-services` }),
       Notifications: getButtonHTML({ key: "info.notifications.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-notifications` }),
@@ -134,7 +133,6 @@ export function initButtons() {
       SignOut: getButtonHTML({ key: "menu.signout.button", button: "signout", buttonClass: "signout-user" }),
       Source: getButtonHTML({ key: "menu.source.button", button: "source", buttonClass: "resource-source" }),
       Memento: getButtonHTML({ key: "menu.memento.button", button: "memento", buttonClass: "resource-memento", buttonDisabled: true }),
-      MessageLog: getButtonHTML({ key: "menu.messages.button", button: "messages", buttonClass: "message-log" }),
       Print: getButtonHTML({ key: "menu.print.button", button: "print", buttonClass: "resource-print" }),
       Reply: getButtonHTML({ key: "menu.reply.button", button: "in-reply-to", buttonClass: "resource-reply" }),
       Version: getButtonHTML({ key: "menu.version.button", button: "version", buttonClass: "create-version", buttonDisabled: true }),
@@ -813,9 +811,11 @@ const buttonState = {
 };
 
 
+// The buttons that open a dialog, in the document menu and on workspace pages, not those inside dialogs
 export function setMenuButtonDisabled(buttonSelector, disabled = false) {
-  const button = document.querySelector(`#document-menu ${buttonSelector}`);
-  if (button) button.disabled = disabled;
+  document.querySelectorAll(`#document-menu ${buttonSelector}, body.do-app ${buttonSelector}:not(aside *)`).forEach(button => {
+    button.disabled = disabled;
+  });
 }
 
 export function buttonShouldBeEnabled(selector, context) {

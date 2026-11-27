@@ -15,19 +15,20 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// The dokieli app: pages that are not documents, e.g., the dashboard, contacts, settings; no document menu or editor
+// The dokieli app: pages that are not documents, e.g., the dashboard, contacts, profile, settings; no document menu or editor
 import Config from '../src/config.js';
 import { initStorageBackend, initServiceWorker, initWebManifest, initInstallPrompt, initUser, initIcons } from '../src/boot.js';
 import { initOriginConsent } from '../src/consent.js';
 import { loadMessageLog } from '../src/storage.js';
 import { setDocumentURL } from '../src/doc.js';
 import { monitorNetworkStatus } from '../src/sync.js';
-import { initButtons } from '../src/ui/buttons.js';
+import { initButtons, setMenuButtonDisabled } from '../src/ui/buttons.js';
 import { showUserSigninSignout } from '../src/auth.js';
-import { emitDocEvent, eventButtonClose, eventButtonInfo, eventButtonSignIn, eventButtonEditName, eventButtonSignOut } from '../src/events.js';
+import { emitDocEvent, eventButtonClose, eventButtonInfo, eventButtonSignIn, eventButtonSignOut } from '../src/events.js';
 import { lazyImport } from '../src/utils/lazy.js';
 import { removeChildren } from '../src/utils/html.js';
 import { sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
+import { initNotifications } from './notifications.js';
 
 // Dialogs shared with the document menu, e.g., new and open, load on first use
 const DialogButtons = '.resource-new, .resource-new-slide, .resource-open';
@@ -58,7 +59,6 @@ export async function initApp(url) {
   eventButtonClose();
   eventButtonInfo();
   eventButtonSignIn();
-  eventButtonEditName();
   eventButtonSignOut();
 
   // Replays the click once the dialogs have loaded
@@ -73,6 +73,7 @@ export async function initApp(url) {
   sanitizeInsertAdjacentHTML(document.getElementById('dashboard-actions'), 'afterbegin', `<li>${Config.Button.Menu.New}</li>`);
   showAppUserInfo();
   document.addEventListener('dokieli:auth-ready', showAppUserInfo);
+  initNotifications();
 
   // Views are articles in one page; the path picks one, e.g., /settings, and links switch without reloading
   document.addEventListener('click', e => {
@@ -86,6 +87,13 @@ export async function initApp(url) {
   });
   window.addEventListener('popstate', () => showView(getView(window.location.href) || 'dashboard'));
 
+  // Coming back to a page kept by the browser, e.g., after creating a document, the buttons are enabled unless their dialog is still open
+  window.addEventListener('pageshow', e => {
+    if (!e.persisted) return;
+    setMenuButtonDisabled('.resource-new', !!document.getElementById('new-document'));
+    setMenuButtonDisabled('.resource-open', !!document.getElementById('open-document'));
+  });
+
   await showView(getView(window.location.href) || 'dashboard');
 
   emitDocEvent('ready', { url: Config.DocumentURL });
@@ -97,9 +105,29 @@ const Views = {
     const { initDashboard } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
     initDashboard();
   },
+  documents: async () => {
+    const { initDocuments } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
+    initDocuments();
+  },
+  annotations: async () => {
+    const { initAnnotations } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
+    initAnnotations();
+  },
+  activities: async () => {
+    const { initActivities } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
+    initActivities();
+  },
   contacts: async () => {
     const { initContacts } = await lazyImport(() => import(/* webpackChunkName: "contacts" */ './contacts.js'));
     initContacts();
+  },
+  storage: async () => {
+    const { initStorage } = await lazyImport(() => import(/* webpackChunkName: "storage" */ './storage.js'));
+    initStorage();
+  },
+  profile: async () => {
+    const { initProfile } = await lazyImport(() => import(/* webpackChunkName: "profile" */ './profile.js'));
+    initProfile();
   },
   settings: async () => {
     const { showSettings } = await loadDialogs();

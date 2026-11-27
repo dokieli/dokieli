@@ -597,7 +597,7 @@ export async function showLocationDialog(kind, containerIRI, mode, options = {})
 
   const canChoose = mode !== 'publish';
   // The storage browser belongs to the document menu, so it loads only when needed
-  const { setupResourceBrowser, attachBrowseStoragePopup } = canChoose ? await lazyImport(() => import(/* webpackChunkName: "dialog" */ './dialog.js')) : {};
+  const { setupResourceBrowser, attachBrowseStoragePopup } = canChoose ? await lazyImport(() => import(/* webpackChunkName: "resource-browser" */ './ui/resourceBrowser.js')) : {};
   const submitKey = canChoose ? 'add' : 'publish';
   const locationId = `${id}-location`;
   const locationAction = 'read';

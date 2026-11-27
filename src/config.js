@@ -235,7 +235,6 @@ export default {
     'generate-feed',
     'graph-view',
     'memento-document',
-    'message-log',
     'new-document',
     'open-document',
     'reply-to-resource',

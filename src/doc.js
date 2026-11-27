@@ -622,7 +622,10 @@ export function addMessageToLog(message, log, options = {}) {
   log.unshift(m);
 
   // Only the main log persists across sessions
-  if (log === Config.MessageLog) saveMessageLog();
+  if (log === Config.MessageLog) {
+    saveMessageLog();
+    document.dispatchEvent(new CustomEvent('dokieli:message'));
+  }
 }
 
 export function handleActionMessage(resolved, rejected) {

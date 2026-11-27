@@ -48,7 +48,7 @@ export function renderDocumentDo() {
       id: 'menu-group-interactions',
       summaryKey: 'menu.group.interactions',
       open: true,
-      buttons: [Config.Button.Menu.Share, Config.Button.Menu.Reply, Config.Button.Menu.Notifications, Config.Button.Menu.MessageLog]
+      buttons: [Config.Button.Menu.Share, Config.Button.Menu.Reply, Config.Button.Menu.Notifications]
     },
     {
       id: 'menu-group-advanced',
@@ -189,6 +189,12 @@ export function renderAutoSave(options = {}) {
     </section>`;
 }
 
+// Settings that are not about this document or site, e.g., keys, are in the workspace
+export function renderAllSettings() {
+  const href = new URL('settings', Config.App.Homepage).href;
+  return `<p id="all-settings"><a data-i18n="menu.all-settings.a" href="${htmlEncode(href)}">${i18n.t('menu.all-settings.a.textContent')}</a></p>`;
+}
+
 // All known services plus any other origins the user decided on; checked only when allowed
 export function renderWebServicesConsent() {
   const knownOrigins = KNOWN_SERVICES.flatMap(service => service.origins);
@@ -254,8 +260,8 @@ export function renderMenuTabs(content = {}) {
 }
 
 export function showUserNameForm(editButton, { name = '', save }) {
-  const userInfo = editButton.closest('#user-info');
-  const nameLink = userInfo?.querySelector('a[rel="schema:url"]');
+  const userInfo = editButton.closest('#user-info, .user-name');
+  const nameLink = userInfo?.querySelector('a[rel="schema:url"], [property="schema:name"]');
 
   if (!nameLink || userInfo.querySelector('form.edit-user-name')) return;
 
@@ -329,7 +335,7 @@ export function renderMenuInner() {
   const tabs = renderMenuTabs({
     actions: renderDocumentDo(),
     tools: renderDocumentTools() + renderDocumentViews() + renderDocumentTheme(),
-    settings: renderLanguageSelector() + renderAutoSave({ disabled: true }) + renderWebServicesConsent()
+    settings: renderLanguageSelector() + renderAutoSave({ disabled: true }) + renderWebServicesConsent() + renderAllSettings()
   });
 
   return `<section id="user-info"></section>${tabs}${renderAboutDokieli()}`;

@@ -1,0 +1,113 @@
+/*!
+Copyright 2012-2026 Sarven Capadisli <https://csarven.ca/>
+Copyright 2023-2026 Virginia Balseiro <https://virginiabalseiro.com/>
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+// The bell in the header: dokieli's messages, e.g., saved, sent, failed, from this browser's documents and the workspace
+import Config from '../src/config.js';
+import { i18n } from '../src/i18n.js';
+import { loadMessageLog, clearMessageLog, getDeviceStorageItem, setDeviceStorageItem } from '../src/storage.js';
+import { removeChildren } from '../src/utils/html.js';
+import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
+import { getTimeHTML } from './time.js';
+
+const SeenKey = 'DO.MessageLogSeen';
+const ShownLimit = 20;
+let seen = '';
+
+export async function initNotifications() {
+  const node = document.getElementById('app-notifications');
+  if (!node) return;
+  const button = node.querySelector(':scope > button');
+  const panel = node.querySelector(':scope > div');
+
+  seen = (await getDeviceStorageItem(SeenKey).catch(() => '')) || '';
+  updateCount();
+
+  button.addEventListener('click', () => (panel.hidden ? open() : close()));
+  panel.querySelector('button.clear').addEventListener('click', async () => {
+    await clearMessageLog();
+    render();
+    updateCount();
+  });
+
+  // Outside clicks and Escape close it
+  document.addEventListener('click', e => {
+    if (!panel.hidden && !node.contains(e.target)) close();
+  });
+  node.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !panel.hidden) {
+      close();
+      button.focus();
+    }
+  });
+
+  // New messages from this page, and from documents in other tabs when coming back to this one
+  document.addEventListener('dokieli:message', () => (panel.hidden ? updateCount() : render()));
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible') return;
+    await reloadLog();
+    updateCount();
+  });
+
+  async function open() {
+    await reloadLog();
+    render();
+    panel.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    markSeen();
+  }
+
+  function close() {
+    panel.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+  }
+}
+
+async function reloadLog() {
+  Config.MessageLog.length = 0;
+  await loadMessageLog();
+}
+
+function render() {
+  const panel = document.querySelector('#app-notifications > div');
+  const list = panel.querySelector('ul');
+  const empty = panel.querySelector('p');
+  removeChildren(list);
+
+  const messages = Config.MessageLog.slice(0, ShownLimit);
+  empty.hidden = messages.length > 0;
+  panel.querySelector('button.clear').disabled = !messages.length;
+
+  const items = messages.map(m => {
+    const type = ['error', 'info', 'success', 'warning'].includes(m.type) ? m.type : 'info';
+    const unread = (m.dateTime || '') > seen ? ' unread' : '';
+    return `<li class="${type}-message${unread}"><p>${m.content}</p>${getTimeHTML(m.dateTime)} <span data-i18n="dialog.message-log.${type}.td">${htmlEncode(i18n.t(`dialog.message-log.${type}.td.textContent`))}</span></li>`;
+  });
+  sanitizeInsertAdjacentHTML(list, 'beforeend', items.join(''));
+}
+
+function updateCount() {
+  const count = Config.MessageLog.filter(m => (m.dateTime || '') > seen).length;
+  const badge = document.querySelector('#app-notifications > button > span');
+  badge.hidden = !count;
+  badge.textContent = count > 99 ? '99+' : String(count);
+}
+
+function markSeen() {
+  seen = Config.MessageLog[0]?.dateTime || seen;
+  setDeviceStorageItem(SeenKey, seen).catch(() => {});
+  updateCount();
+}

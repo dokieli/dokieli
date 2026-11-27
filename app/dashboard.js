@@ -23,43 +23,86 @@ import { createNoteDataHTML, getItemVisibility, getResourceImageHTML } from '../
 import { addUserKnows } from '../src/profile.js';
 import { removeChildren } from '../src/utils/html.js';
 import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
+import { getTimeHTML } from './time.js';
 
 const ns = Config.ns;
 const RecentDocumentsLimit = 4;
 const NotesLimit = 10;
-let recentDocumentsToken = 0;
+const ViewLimit = 50;
 let authReady = false;
 
-export function initDashboard() {
-  document.getElementById('for-you')?.addEventListener('click', e => {
-    const button = e.target.closest('button.add-contact');
-    if (button) addContact(button);
-  });
+// Note lists by section id: kind picks the layout and the status strings, limit how many are read
+const NoteLists = {
+  'for-you': { kind: 'for-you', limit: NotesLimit, skeletons: 3 },
+  'recent-annotations': { kind: 'recent-annotations', limit: NotesLimit, skeletons: 2 },
+  'activities-list': { kind: 'for-you', limit: ViewLimit, skeletons: 5 },
+  'annotations-list': { kind: 'recent-annotations', limit: ViewLimit, skeletons: 5 }
+};
 
+// Document lists by section id; the dashboard keeps its cached results under 'documents'
+const DocumentLists = {
+  'continue-writing': { limit: RecentDocumentsLimit, cacheKey: 'documents' },
+  'documents-list': { limit: ViewLimit, cacheKey: 'documents-list', maxContainers: 60 }
+};
+
+export function initDashboard() {
   showDocumentActions();
   showGreeting();
-  showRecentDocuments();
-  if (Config.Session?.isActive) showNotes();
-  else showCachedNotes();
+  initDocumentList('continue-writing');
+  initNoteLists(['for-you', 'recent-annotations']);
+  onAuthReady(showGreeting);
+}
 
-  const onAuthReady = () => {
-    authReady = true;
-    dashboardCache = undefined;
-    showGreeting();
-    showRecentDocuments();
-    showNotes();
-  };
-  // Signing in later fires the event again; the first sign-in may finish before this page's script loads
-  document.addEventListener('dokieli:auth-ready', onAuthReady);
-  Promise.resolve(Config.AuthReady).finally(() => { if (!authReady) onAuthReady(); });
+export function initActivities() {
+  initNoteLists(['activities-list']);
+}
+
+export function initAnnotations() {
+  initNoteLists(['annotations-list']);
+}
+
+export function initDocuments() {
+  initDocumentList('documents-list');
+}
+
+function initNoteLists(ids) {
+  ids.forEach(id => {
+    document.getElementById(id)?.addEventListener('click', e => {
+      const button = e.target.closest('button.add-contact');
+      if (button) addContact(button);
+    });
+  });
+  if (Config.Session?.isActive) showNotes(ids);
+  else showCachedNotes(ids);
+  onAuthReady(() => showNotes(ids));
+}
+
+function initDocumentList(id) {
+  showDocuments(id);
+  onAuthReady(() => showDocuments(id));
 
   // Coming back from a document, e.g., with the back button, shows its latest local copy
   window.addEventListener('pageshow', (e) => {
-    if (e.persisted) showRecentDocuments();
+    if (e.persisted) showDocuments(id);
   });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') showRecentDocuments();
+    if (document.visibilityState === 'visible') showDocuments(id);
   });
+}
+
+// Runs each view's refresh when signing in finishes; signing in later fires the event again, and the first sign-in may finish before this script loads
+const authRefreshers = [];
+function onAuthReady(refresh) {
+  authRefreshers.push(refresh);
+  if (authRefreshers.length > 1) return;
+  const handler = () => {
+    authReady = true;
+    dashboardCache = undefined;
+    noteRequests.clear();
+    authRefreshers.forEach(r => r());
+  };
+  document.addEventListener('dokieli:auth-ready', handler);
+  Promise.resolve(Config.AuthReady).finally(() => { if (!authReady) handler(); });
 }
 
 function showDocumentActions() {
@@ -89,19 +132,21 @@ function showGreeting() {
   h1.textContent = i18n.t(`${key}.textContent`, { name, interpolation: { escapeValue: false } });
 }
 
-async function showRecentDocuments() {
-  const list = document.querySelector('#continue-writing ul');
+const documentTokens = {};
+async function showDocuments(id) {
+  const { limit, cacheKey, maxContainers } = DocumentLists[id];
+  const list = document.querySelector(`#${id} ul`);
   if (!list) return;
 
   const here = window.location.origin + window.location.pathname;
-  const token = ++recentDocumentsToken;
-  const status = document.querySelector('#continue-writing div > p');
+  const token = documentTokens[id] = (documentTokens[id] || 0) + 1;
+  const status = document.querySelector(`#${id} div > p`);
   // A restored user is still signing in, so their storage is still to be read
   const pending = Config.User.IRI && !authReady;
   const readingStorage = !!(Config.Session?.isActive && Config.User.Storage?.length);
   if (readingStorage || pending) setStatus(status, 'dashboard.continue-writing.loading');
 
-  const collections = (await getDeviceStorageDocuments()).filter(collection => collection.id !== here).slice(0, RecentDocumentsLimit * 2);
+  const collections = (await getDeviceStorageDocuments()).filter(collection => collection.id !== here).slice(0, limit * 2);
   const locals = await Promise.all(collections.map(async collection => ({ collection, latest: await getDeviceStorageItem(collection.items[0]) })));
 
   // Documents in the user's storage, with this browser's local copies where there are any
@@ -115,28 +160,28 @@ async function showRecentDocuments() {
 
     const items = (await Promise.all([...entries.values()].map(getRecentDocument)))
       .sort((a, b) => (b.datetime || '').localeCompare(a.datetime || ''))
-      .slice(0, RecentDocumentsLimit);
+      .slice(0, limit);
 
     // A newer call may have started while this one was reading
-    if (token !== recentDocumentsToken) return false;
+    if (token !== documentTokens[id]) return false;
 
     removeChildren(list);
     if (items.length) {
       sanitizeInsertAdjacentHTML(list, 'beforeend', items.map(item => item.html).join(''));
     }
     else if (loading) {
-      showSkeletons(list, RecentDocumentsLimit);
+      showSkeletons(list, Math.min(limit, 5));
     }
     return items.length;
   };
 
   // Local copies and the last storage results show straight away, the storage's documents replace them when read
-  const cached = Config.User.IRI ? ((await getDashboardCache()).documents || []) : [];
+  const cached = Config.User.IRI ? ((await getDashboardCache())[cacheKey] || []) : [];
   let count = await render(cached, readingStorage || pending);
   if (count === false) return;
   if (readingStorage) {
-    const storageDocuments = await getStorageDocuments();
-    if (storageDocuments.length) setDashboardCache('documents', storageDocuments);
+    const storageDocuments = await getStorageDocuments(limit, maxContainers);
+    if (storageDocuments.length) setDashboardCache(cacheKey, storageDocuments);
     count = await render(storageDocuments.length ? storageDocuments : cached, false);
     if (count === false) return;
   }
@@ -152,56 +197,70 @@ async function showRecentDocuments() {
 }
 
 // Reading the storage takes a request per container, so a result is reused for a couple of minutes. Private containers need the session, and an empty result is not kept
-let storageDocumentsCache;
-function getStorageDocuments() {
+const storageDocumentsCache = new Map();
+function getStorageDocuments(limit, maxContainers) {
   if (!Config.Session?.isActive || !Config.User.Storage?.length) return Promise.resolve([]);
-  if (!storageDocumentsCache || Date.now() - storageDocumentsCache.at > 120000) {
+  const cached = storageDocumentsCache.get(limit);
+  if (!cached || Date.now() - cached.at > 120000) {
     const at = Date.now();
-    const promise = getUserRecentDocuments(RecentDocumentsLimit).catch(() => []);
-    storageDocumentsCache = { at, promise };
+    const promise = getUserRecentDocuments(limit, maxContainers ? { maxContainers } : undefined).catch(() => []);
+    storageDocumentsCache.set(limit, { at, promise });
     promise.then(documents => {
-      if (!documents.length && storageDocumentsCache?.at === at) storageDocumentsCache = undefined;
+      if (!documents.length && storageDocumentsCache.get(limit)?.at === at) storageDocumentsCache.delete(limit);
     });
   }
-  return storageDocumentsCache.promise;
+  return storageDocumentsCache.get(limit).promise;
 }
 
 // TODO: Both lists read items one by one; use SPARQL queries over the search index once it exists
 // For you has conversations: replies sent to the user and the user's own replies. Recent annotations has the user's annotations on documents
-function showNotes() {
+function showNotes(ids) {
   if (!Config.User.IRI) return;
   // Without a session the inbox and stores cannot be read, so the last results stay
   if (!Config.Session?.isActive) {
-    showCachedNotes({ loading: false });
+    showCachedNotes(ids, { loading: false });
     return;
   }
-  const own = getUserAnnotationNotes().catch(() => []);
-  const isReply = note => note.context?.kind === 'reply';
-  showNoteList('for-you', async () => {
-    const [inbox, mine] = await Promise.all([getUserInboxNotes(), own]);
+  ids.forEach(id => showNoteList(id, () => getNotes(NoteLists[id])));
+}
+
+// One request per kind of source and limit, shared by the lists shown until the next sign-in
+const noteRequests = new Map();
+function request(key, get) {
+  if (!noteRequests.has(key)) noteRequests.set(key, get());
+  return noteRequests.get(key);
+}
+
+const isReply = note => note.context?.kind === 'reply';
+
+async function getNotes({ kind, limit }) {
+  const own = request(`own:${limit}`, () => getUserAnnotationNotes(limit).catch(() => []));
+  if (kind === 'for-you') {
+    const [inbox, mine] = await Promise.all([request(`inbox:${limit}`, () => getUserInboxNotes(limit)), own]);
     return [...inbox, ...mine.filter(isReply)].sort((a, b) => (b.datetime || '').localeCompare(a.datetime || ''));
-  });
-  showNoteList('recent-annotations', async () => (await own).filter(note => !isReply(note)));
+  }
+  return (await own).filter(note => !isReply(note));
 }
 
 // Same markup as the notifications panel: li > blockquote[cite] > article
 async function showNoteList(id, getNotes) {
+  const { kind, limit, skeletons } = NoteLists[id];
   const section = document.getElementById(id);
   const status = section?.querySelector('div > p');
   const list = section?.querySelector('ul.activities');
   if (!list || section.dataset.loading) return;
 
   section.dataset.loading = 'true';
-  setStatus(status, `dashboard.${id}.loading`);
+  setStatus(status, `dashboard.${kind}.loading`);
 
   // The last results show while fresh ones load
   const cached = (await getDashboardCache())[id];
-  if (cached?.length && !hasItems(list)) renderNotes(list, id, cached);
-  if (!hasItems(list)) showSkeletons(list, id === 'for-you' ? 3 : 2);
+  if (cached?.length && !hasItems(list)) renderNotes(list, kind, cached);
+  if (!hasItems(list)) showSkeletons(list, skeletons);
 
   let notes;
   try {
-    notes = (await getNotes()).slice(0, NotesLimit);
+    notes = (await getNotes()).slice(0, limit);
   }
   catch (e) {
     console.warn('dokieli: could not load ' + id, e);
@@ -216,26 +275,27 @@ async function showNoteList(id, getNotes) {
   }
 
   setDashboardCache(id, notes);
-  renderNotes(list, id, notes);
+  renderNotes(list, kind, notes);
   if (notes.length) {
     status.hidden = true;
   }
   else {
-    setStatus(status, `dashboard.${id}.empty`);
+    setStatus(status, `dashboard.${kind}.empty`);
   }
 }
 
 // A restored user's last results, until signing in finishes and fresh ones load
-async function showCachedNotes({ loading = true } = {}) {
+async function showCachedNotes(ids, { loading = true } = {}) {
   if (!Config.User.IRI) return;
   const cache = await getDashboardCache();
-  ['for-you', 'recent-annotations'].forEach(id => {
+  ids.forEach(id => {
+    const { kind } = NoteLists[id];
     const section = document.getElementById(id);
     const list = section?.querySelector('ul.activities');
     const status = section?.querySelector('div > p');
     if (!list || !cache[id]?.length) return;
-    if (!hasItems(list)) renderNotes(list, id, cache[id]);
-    if (loading) setStatus(status, `dashboard.${id}.loading`);
+    if (!hasItems(list)) renderNotes(list, kind, cache[id]);
+    if (loading) setStatus(status, `dashboard.${kind}.loading`);
     else status.hidden = true;
   });
 }
@@ -250,7 +310,7 @@ function showSkeletons(list, count) {
   sanitizeInsertAdjacentHTML(list, 'beforeend', '<li aria-hidden="true" class="skeleton-item"><span></span><span></span><span></span></li>'.repeat(count));
 }
 
-function renderNotes(list, id, notes) {
+function renderNotes(list, kind, notes) {
   removeChildren(list);
   // Visibility classes as in the notifications panel; recent annotations also get a line with the site, visibility and tags
   const items = notes.map(note => {
@@ -262,7 +322,7 @@ function renderNotes(list, id, notes) {
     const threadHTML = parent
       ? `<blockquote cite="${htmlEncode(parent.iri)}">${createNoteDataHTML(parent)}</blockquote><ul class="annotation-responses"><li data-datetime="${htmlEncode(note.datetime || '')}">${noteHTML}</li></ul>`
       : noteHTML;
-    const content = (id === 'for-you')
+    const content = (kind === 'for-you')
       ? getNoteAvatarHTML(note) + getNoteSummaryHTML(note) + threadHTML + getAddContactHTML(note)
       : noteHTML + getNoteMetaHTML(note);
     return `<li${liClass} data-datetime="${htmlEncode(note.datetime || '')}">${content}</li>`;
@@ -324,10 +384,6 @@ function getNoteSummaryHTML(note) {
   return `<p>${[sentence, ...extras].join(' · ')}</p>`;
 }
 
-function getTimeHTML(datetime) {
-  return datetime ? `<time datetime="${htmlEncode(datetime)}" title="${htmlEncode(formatDateTime(datetime))}">${htmlEncode(formatRelativeTime(datetime))}</time>` : '';
-}
-
 // Link to the annotation itself
 function getNoteSourceHTML(note) {
   if (!/^https?:/.test(note.iri || '')) return '';
@@ -348,7 +404,7 @@ async function addContact(button) {
   button.disabled = true;
   try {
     await addUserKnows(iri);
-    document.querySelectorAll('#for-you button.add-contact').forEach(b => {
+    document.querySelectorAll('button.add-contact[data-contact]').forEach(b => {
       if (b.dataset.contact === iri) b.parentNode.remove();
     });
   }
@@ -435,26 +491,4 @@ async function wasEverSaved(collection, latest) {
   }
   savedCollections.set(collection.id, saved);
   return saved;
-}
-
-function formatRelativeTime(datetime) {
-  const seconds = (new Date(datetime) - Date.now()) / 1000;
-  const units = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]];
-  try {
-    const rtf = new Intl.RelativeTimeFormat(Config.User.UI?.Language || undefined, { numeric: 'auto' });
-    const [unit, size] = units.find(([, size]) => Math.abs(seconds) >= size) || ['second', 1];
-    return rtf.format(Math.round(seconds / size), unit);
-  }
-  catch {
-    return formatDateTime(datetime);
-  }
-}
-
-function formatDateTime(datetime) {
-  try {
-    return new Intl.DateTimeFormat(Config.User.UI?.Language || undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(datetime));
-  }
-  catch {
-    return datetime;
-  }
 }
