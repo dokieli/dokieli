@@ -1634,7 +1634,7 @@ function getNanopubCardHTML(np, quads, creator, graphs) {
   const detailsHTML = getNanopubDetailsHTML(others, graphs, labels);
 
   return `
-    <li class="ohyeah-card" rel="prov:hadMember" resource="${encodeAttribute(np.uri)}">
+    <li class="ohyeah-card" rel="oa:hasBody" resource="${encodeAttribute(np.uri)}">
       <p class="ohyeah-card-meta">
         ${getCreatorHTML(creator)}
         ${np.date ? `<time datetime="${encodeAttribute(np.date)}">${formatDate(np.date)}</time>` : ''}
@@ -1682,6 +1682,8 @@ async function showNanopubResults(section, lookup) {
 
   setSectionContent(section, getProgressHTML('panel.ohyeah.nanopub.progress'));
 
+  const checkedAt = new Date().toISOString();
+
   if (!(await requestOriginConsent(NANOPUB_QUERY_URLS[0], { reason: 'nanopub-search' }))) {
     setSectionContent(section, getMessageHTML('panel.ohyeah.nanopub.declined.p'));
     return;
@@ -1707,14 +1709,19 @@ async function showNanopubResults(section, lookup) {
     .filter(group => group.items.length);
 
   setSectionContent(section, `
-    <div id="${activityId}" rel="prov:activity" resource="#${activityId}" typeof="prov:Activity">
+    <div about="#${activityId}" id="${activityId}" typeof="prov:Activity">
       ${getSourceHTML('<a href="https://nanopub.net/" rel="prov:used" target="_blank">Nanopub network</a>')}
       ${getMoreNamesHTML(lookup)}
-      ${groups.map(group => `
-        <section class="ohyeah-group">
+      ${groups.map(group => {
+        const annotationId = generateAttributeId();
+        return `
+        <section class="ohyeah-group" rel="prov:generated" resource="#${annotationId}" typeof="oa:Annotation">
+          <span rel="oa:motivatedBy" resource="oa:linking"></span>
+          <span content="${encodeAttribute(checkedAt)}" datatype="xsd:dateTime" property="dcterms:created"></span>${getNameTargetsHTML(annotationId, group.name, checkedAt)}
           <h4 data-i18n="panel.ohyeah.nanopub.mentioning" data-i18n-name="${encodeAttribute(group.name)}">${i18n.t('panel.ohyeah.nanopub.mentioning.textContent', { name: group.name })}</h4>
           <ul class="ohyeah-cards">${group.items.map(np => getNanopubCardHTML(np, assertions.get(np.uri) || [], creators.get(np.uri), provenance.get(np.uri))).join('')}</ul>
-        </section>`).join('')}
+        </section>`;
+      }).join('')}
     </div>`);
 }
 
