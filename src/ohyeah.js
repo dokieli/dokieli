@@ -608,7 +608,7 @@ function getPanelHTML() {
             <h3 property="schema:name"><span data-i18n="panel.ohyeah.wikidata.h3">${i18n.t('panel.ohyeah.wikidata.h3.textContent')}</span> ${Config.Button.Info.OhYeahSources}</h3>
             <div class="results"></div>
           </section>
-          <section id="nanopub-results" rel="schema:hasPart" resource="#nanopub-results">
+          <section id="nanopub-results" prefix="np: http://www.nanopub.org/nschema#" rel="schema:hasPart" resource="#nanopub-results">
             <h3 property="schema:name"><span data-i18n="panel.ohyeah.nanopub.h3">${i18n.t('panel.ohyeah.nanopub.h3.textContent')}</span> ${Config.Button.Info.OhYeahSources}</h3>
             <div class="results"></div>
           </section>
@@ -1538,12 +1538,26 @@ function getReadableName(iri) {
   return name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase();
 }
 
-function getTermHTML(term, labels) {
+function getTermHTML(term, labels, options = {}) {
   if (term.termType === 'NamedNode') {
     const label = labels.get(term.value) || getFragmentOrLastPath(term.value) || term.value;
-    return `<a href="${encodeAttribute(term.value)}" rel="noopener" target="_blank" title="${encodeAttribute(term.value)}">${htmlEncode(label)}</a>`;
+    const rel = options.rel ? `${encodeAttribute(options.rel)} noopener` : 'noopener';
+    return `<a href="${encodeAttribute(term.value)}" rel="${rel}" target="_blank">${htmlEncode(label)}</a>`;
   }
   return htmlEncode(term.value);
+}
+
+const XSD_DATE_TYPES = ['http://www.w3.org/2001/XMLSchema#date', 'http://www.w3.org/2001/XMLSchema#dateTime', 'http://www.w3.org/2001/XMLSchema#dateTimeStamp'];
+
+function getLiteralHTML(object, predicate) {
+  const datatype = object.datatype?.value;
+  const language = object.language;
+  if (!language && XSD_DATE_TYPES.includes(datatype)) {
+    return `<time datatype="${encodeAttribute(datatype)}" datetime="${encodeAttribute(object.value)}" property="${encodeAttribute(predicate)}">${formatDate(object.value)}</time>`;
+  }
+  const datatypeAttribute = !language && datatype && !datatype.endsWith('#string') && !datatype.endsWith('#langString') ? ` datatype="${encodeAttribute(datatype)}"` : '';
+  const languageAttributes = language ? ` lang="${encodeAttribute(language)}" xml:lang="${encodeAttribute(language)}"` : '';
+  return `<span${datatypeAttribute}${languageAttributes} property="${encodeAttribute(predicate)}">${htmlEncode(object.value)}</span>`;
 }
 
 function getStatementsHTML(quads, labels) {
@@ -1554,14 +1568,29 @@ function getStatementsHTML(quads, labels) {
   });
 
   return [...subjects.entries()].map(([subject, list]) => {
-    const items = list.map(q => `<li><span class="ohyeah-predicate"${q.predicate.value === RDF_TYPE ? ' data-i18n="panel.ohyeah.nanopub.type"' : ''} title="${encodeAttribute(q.predicate.value)}">${htmlEncode(getReadableName(q.predicate.value))}</span> ${getTermHTML(q.object, labels)}</li>`).join('');
+    // RDFa only when the subject is named; otherwise statements would attach to the enclosing subject
+    const named = list[0].subject.termType === 'NamedNode';
+    const items = list.map(q => {
+      const object = q.object.termType === 'NamedNode'
+        ? getTermHTML(q.object, labels, named ? { rel: q.predicate.value } : {})
+        : q.object.termType === 'Literal' && named
+          ? getLiteralHTML(q.object, q.predicate.value)
+          : htmlEncode(q.object.value);
+      return `<dt${q.predicate.value === RDF_TYPE ? ' data-i18n="panel.ohyeah.nanopub.type"' : ''}>${htmlEncode(getReadableName(q.predicate.value))}</dt><dd>${object}</dd>`;
+    }).join('');
+    const about = named ? ` about="${encodeAttribute(subject)}"` : '';
 
     return `
-    <li>
-      <span class="ohyeah-subject" title="${encodeAttribute(subject)}">${htmlEncode(labels.get(subject) || getFragmentOrLastPath(subject) || subject)}</span>
-      <ul>${items}</ul>
-    </li>`;
+        <dl${about}>
+          <dt>${htmlEncode(labels.get(subject) || getFragmentOrLastPath(subject) || subject)}</dt>
+          <dd><dl>${items}</dl></dd>
+        </dl>`;
   }).join('');
+}
+
+function getGraphURI(quads) {
+  const graph = quads.find(q => q.graph?.termType === 'NamedNode')?.graph;
+  return graph ? graph.value : null;
 }
 
 function getCreatorHTML(creator) {
@@ -1570,18 +1599,21 @@ function getCreatorHTML(creator) {
   return `<a class="ohyeah-creator" href="${encodeAttribute(creator.creator)}" rel="noopener" target="_blank">${htmlEncode(name)}</a>`;
 }
 
-function getNanopubDetailsHTML(others, graphs, labels) {
-  const parts = [['assertion', others], ['provenance', graphs?.provenance || []], ['pubinfo', graphs?.pubinfo || []]]
-    .map(([part, quads]) => [part, quads.filter(q => !LABEL_PREDICATES.includes(q.predicate.value))])
+function getNanopubDetailsHTML(np, others, graphs, labels) {
+  const parts = [['assertion', others, 'np:hasAssertion'], ['provenance', graphs?.provenance || [], 'np:hasProvenance'], ['pubinfo', graphs?.pubinfo || [], 'np:hasPublicationInfo']]
+    .map(([part, quads, relation]) => [part, quads.filter(q => !LABEL_PREDICATES.includes(q.predicate.value)), relation])
     .filter(([, quads]) => quads.length);
   if (!parts.length) return '';
 
   return `
     <details>
       <summary data-i18n="panel.ohyeah.nanopub.details.summary">${i18n.t('panel.ohyeah.nanopub.details.summary.textContent')}</summary>
-      <dl class="ohyeah-nanopub-details">${parts.map(([part, quads]) => `
+      <dl class="ohyeah-nanopub-details" resource="${encodeAttribute(np.uri)}">${parts.map(([part, quads, relation]) => {
+        const graphURI = getGraphURI(quads);
+        return `
         <dt data-i18n="panel.ohyeah.nanopub.${part}.dt">${i18n.t(`panel.ohyeah.nanopub.${part}.dt.textContent`)}</dt>
-        <dd><ul class="ohyeah-statements">${getStatementsHTML(quads, labels)}</ul></dd>`).join('')}
+        <dd${graphURI ? ` rel="${relation}" resource="${encodeAttribute(graphURI)}"` : ''}>${getStatementsHTML(quads, labels)}</dd>`;
+      }).join('')}
       </dl>
     </details>`;
 }
@@ -1617,7 +1649,9 @@ function getNanopubCardHTML(np, quads, creator, graphs) {
   const contentQuad = findLiteral(quads, CONTENT_PREDICATES);
   const titleQuad = findLiteral(quads, TITLE_PREDICATES);
   const title = titleQuad?.object.value.trim() || (contentQuad ? '' : np.label || '');
-  const subject = (contentQuad || titleQuad)?.subject.value;
+  const subjectTerm = (contentQuad || titleQuad)?.subject;
+  const subject = subjectTerm?.value;
+  const subjectNamed = subjectTerm?.termType === 'NamedNode';
   const typeQuads = quads.filter(q => q.subject.value === subject && q.predicate.value === RDF_TYPE && q.object.termType === 'NamedNode');
   const stanceQuad = quads.find(q => q.predicate.value.startsWith(CITO) && STANCES.includes(q.predicate.value.slice(CITO.length)))
     || quads.find(q => q.predicate.value === IN_REPLY_TO);
@@ -1631,14 +1665,14 @@ function getNanopubCardHTML(np, quads, creator, graphs) {
 
   const titleHTML = title && title !== contentQuad?.object.value.trim() ? `<h4 class="ohyeah-card-title">${htmlEncode(title)}</h4>` : '';
   const contentHTML = contentQuad ? `<blockquote class="ohyeah-card-text">${getContentHTML(contentQuad.object)}</blockquote>` : '';
-  const detailsHTML = getNanopubDetailsHTML(others, graphs, labels);
+  const detailsHTML = getNanopubDetailsHTML(np, others, graphs, labels);
 
   return `
-    <li class="ohyeah-card" rel="oa:hasBody" resource="${encodeAttribute(np.uri)}">
+    <li class="ohyeah-card" rel="oa:hasBody" resource="${encodeAttribute(np.uri)}" typeof="np:Nanopublication">
       <p class="ohyeah-card-meta">
         ${getCreatorHTML(creator)}
         ${np.date ? `<time datetime="${encodeAttribute(np.date)}">${formatDate(np.date)}</time>` : ''}
-        ${typeQuads.map(q => `<span class="ohyeah-card-type" title="${encodeAttribute(q.object.value)}">${htmlEncode(labels.get(q.object.value) || getReadableName(q.object.value))}</span>`).join('')}
+        ${typeQuads.map(q => `<span${subjectNamed ? ` about="${encodeAttribute(subject)}"` : ''} class="ohyeah-card-type"${subjectNamed ? ` typeof="${encodeAttribute(q.object.value)}"` : ''}>${htmlEncode(labels.get(q.object.value) || getReadableName(q.object.value))}</span>`).join('')}
       </p>
       ${titleHTML}
       ${contextHTML}

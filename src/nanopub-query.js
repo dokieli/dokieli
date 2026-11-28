@@ -67,7 +67,7 @@ limit ${limit}`;
 
 export function buildAssertionTriplesQuery(nanopubIRIs) {
   return `${PREFIXES}
-select ?np ?s ?p ?o where {
+select ?np ?a ?s ?p ?o where {
   ${values('np', nanopubIRIs)}
   graph npa:graph { ?np np:hasAssertion ?a . }
   graph ?a { ?s ?p ?o . }
@@ -160,10 +160,10 @@ export async function findAssertionQuads(nanopubIRIs) {
 
   const bindings = await select(buildAssertionTriplesQuery(nanopubIRIs));
   bindings.forEach(b => {
-    const [s, p, o] = [b.s, b.p, b.o].map(termFromBinding);
+    const [s, p, o, graph] = [b.s, b.p, b.o, b.a].map(termFromBinding);
     if (!s || !p || !o) return;
     if (!quads.has(b.np.value)) quads.set(b.np.value, []);
-    quads.get(b.np.value).push(rdf.quad(s, p, o));
+    quads.get(b.np.value).push(rdf.quad(s, p, o, graph));
   });
 
   return quads;
@@ -198,7 +198,7 @@ export async function findProvenanceQuads(nanopubIRIs) {
   if (!nanopubIRIs.length) return graphs;
 
   const bindings = await select(`${PREFIXES}
-select ?np ?part ?s ?p ?o where {
+select ?np ?part ?g ?s ?p ?o where {
   ${values('np', nanopubIRIs)}
   { graph npa:graph { ?np np:hasProvenance ?g . } bind("provenance" as ?part) }
   union
@@ -207,10 +207,10 @@ select ?np ?part ?s ?p ?o where {
 }`);
 
   bindings.forEach(b => {
-    const [s, p, o] = [b.s, b.p, b.o].map(termFromBinding);
+    const [s, p, o, graph] = [b.s, b.p, b.o, b.g].map(termFromBinding);
     if (!s || !p || !o) return;
     if (!graphs.has(b.np.value)) graphs.set(b.np.value, { provenance: [], pubinfo: [] });
-    graphs.get(b.np.value)[b.part.value].push(rdf.quad(s, p, o));
+    graphs.get(b.np.value)[b.part.value].push(rdf.quad(s, p, o, graph));
   });
 
   return graphs;

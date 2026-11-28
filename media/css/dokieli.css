@@ -3636,38 +3636,23 @@ margin:0 0 0.5em 0;
 #document-ohyeah .ohyeah-creator {
 font-weight:bold;
 }
-#document-ohyeah .ohyeah-statements {
-margin:0.5em 0 0 0;
-padding:0;
-list-style-type:none;
-font-size:0.9em;
-overflow-wrap:anywhere;
-}
 #document-ohyeah .ohyeah-nanopub-details dt {
 margin-top:0.5em;
 font-weight:bold;
 }
-#document-ohyeah .ohyeah-nanopub-details dd {
-margin:0;
+#document-ohyeah .ohyeah-nanopub-details dd dd {
+margin-left:1em;
 }
-#document-ohyeah .ohyeah-statements li {
-display:block !important;
+#document-ohyeah .ohyeah-nanopub-details > dd {
+font-size:0.9em;
+overflow-wrap:anywhere;
 }
-#document-ohyeah .ohyeah-statements li:after {
-content:none;
-}
-#document-ohyeah .ohyeah-statements > li + li {
-margin-top:0.5em;
-}
-#document-ohyeah .ohyeah-statements ul {
-margin:0.25em 0 0 1em !important;
+#document-ohyeah .ohyeah-nanopub-details > dd dd > dl {
+margin-top:0.25em;
 padding:0;
-list-style-type:none;
 }
-#document-ohyeah .ohyeah-subject {
-font-weight:bold;
-}
-#document-ohyeah .ohyeah-predicate {
+#document-ohyeah .ohyeah-nanopub-details > dd dd dt {
+margin-top:0.25em;
 color:var(--do-color-fg-secondary);
 }
 #document-ohyeah .ohyeah-matches {
