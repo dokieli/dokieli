@@ -972,16 +972,16 @@ function getTargetDDHTML(targetId, source, selectorHTML, stateId, checkedAt) {
   return `
       <dd rel="oa:hasTarget" resource="#${targetId}" typeof="oa:SpecificResource">
         <dl class="source">
-          <dt>Source</dt>
+          <dt data-i18n="panel.ohyeah.target.source.dt">${i18n.t('panel.ohyeah.target.source.dt.textContent')}</dt>
           <dd><a href="${encodeAttribute(source)}" rel="oa:hasSource">${htmlEncode(source)}</a></dd>
         </dl>
         ${selectorHTML}
         <dl class="state">
-          <dt>State</dt>
+          <dt data-i18n="panel.ohyeah.target.state.dt">${i18n.t('panel.ohyeah.target.state.dt.textContent')}</dt>
           <dd><a href="#${stateId}" rel="oa:hasState" typeof="oa:TimeState">${htmlEncode(checkedAt)}</a></dd>
         </dl>
         <dl class="renderedvia">
-          <dt>Rendered via</dt>
+          <dt data-i18n="panel.ohyeah.target.renderedvia.dt">${i18n.t('panel.ohyeah.target.renderedvia.dt.textContent')}</dt>
           <dd><a href="${DOKIELI_IRI}" rel="oa:renderedVia">dokieli</a></dd>
         </dl>
       </dd>`;
@@ -994,10 +994,10 @@ function getTargetsHTML(annotationId, targets, checkedAt) {
 
   return `
     <dl class="targets">
-      <dt>Targets</dt>${items}
+      <dt data-i18n="panel.ohyeah.target.targets.dt">${i18n.t('panel.ohyeah.target.targets.dt.textContent')}</dt>${items}
     </dl>
     <dl class="timestate" about="#${stateId}" typeof="oa:TimeState">
-      <dt>Source date</dt>
+      <dt data-i18n="panel.ohyeah.target.sourcedate.dt">${i18n.t('panel.ohyeah.target.sourcedate.dt.textContent')}</dt>
       <dd><time content="${encodeAttribute(checkedAt)}" datatype="xsd:dateTime" property="oa:sourceDate">${htmlEncode(checkedAt)}</time></dd>
     </dl>`;
 }
