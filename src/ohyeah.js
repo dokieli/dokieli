@@ -22,7 +22,7 @@ import { getButtonHTML, getExperimentalBadgeHTML } from './ui/buttons.js';
 import { Icon } from './ui/icons.js';
 import { fragmentFromString, getNodeLanguage, selectArticleNode } from './utils/html.js';
 import { htmlEncode, domSanitize } from './utils/sanitization.js';
-import { generateAttributeId } from './util.js';
+import { generateAttributeId, getHash } from './util.js';
 import { getFragmentOrLastPath, isLocalhost } from './uri.js';
 import { requestOriginConsent } from './consent.js';
 import { searchWikidataEntities } from './services.js';
@@ -141,10 +141,14 @@ function getLanguageName(code) {
   }
 }
 
-function formatDate(value) {
+function formatDateTime(value, options = { dateStyle: 'medium', timeStyle: 'short' }) {
   const date = new Date(Array.isArray(value) ? value[0] : value);
-  if (isNaN(date)) return htmlEncode(value);
-  return htmlEncode(new Intl.DateTimeFormat(Config.User.UI.Language, { dateStyle: 'medium' }).format(date));
+  if (isNaN(date)) return String(value);
+  return new Intl.DateTimeFormat(Config.User.UI.Language, options).format(date);
+}
+
+function formatDate(value) {
+  return htmlEncode(formatDateTime(value, { dateStyle: 'medium' }));
 }
 
 // Text of the range with the text node behind each part, so offsets map back to the DOM
@@ -666,6 +670,7 @@ async function setOwnService(aside, value) {
   state.claimTargets = [];
   state.fallacyTargets = [];
   applyHighlights();
+  restoreCheckRuns(aside);
 }
 
 function initPanelEvents(aside) {
@@ -703,6 +708,7 @@ function initPanelEvents(aside) {
     aside.querySelector('#claimcheck-results .results').replaceChildren();
     state.claimTargets = [];
     applyHighlights();
+    restoreCheckRuns(aside);
   });
 
   aside.addEventListener('click', (e) => {
@@ -714,6 +720,14 @@ function initPanelEvents(aside) {
 
     if (e.target.closest('button.request-assessment')) {
       requestAssessment(e);
+      return;
+    }
+
+    const rerun = e.target.closest('button.check-rerun');
+    if (rerun) {
+      const section = rerun.closest('section');
+      if (section?.id === 'claimcheck-results') showClaimCheckResults(section, section.querySelector('button.claim-check'));
+      else if (section?.id === 'fallacycheck-results') showFallacyCheckResults(section, section.querySelector('button.fallacy-check'));
       return;
     }
 
@@ -812,6 +826,7 @@ async function openPanel(range, scope, textQuote) {
   fitSidePanelToTabs(aside);
   initializeNotificationsResize(aside, { widthProperty: WIDTH_PROPERTY, resizingClass: 'ohyeah-resizing' });
   initPanelEvents(aside);
+  restoreCheckRuns(aside);
 
   ['wikidata-results', 'nanopub-results'].forEach(id => setSectionContent(aside.querySelector(`#${id}`), getProgressHTML('panel.ohyeah.names.progress')));
 
@@ -1244,6 +1259,126 @@ function showPartError(section, error, errorKey) {
   section.querySelector('.results > div')?.insertAdjacentHTML('beforeend', domSanitize(partial + html));
 }
 
+const CHECK_RUN_STORAGE_PREFIX = 'DO.OhYeah.CheckRun';
+
+async function getTextHash() {
+  if (!state.textHash) {
+    try {
+      state.textHash = await getHash(state.text);
+    }
+    catch {
+      state.textHash = null;
+    }
+  }
+  return state.textHash;
+}
+
+function getCheckRunKey(type) {
+  return `${CHECK_RUN_STORAGE_PREFIX}:${type}:${state.scope}:${Config.DocumentURL}`;
+}
+
+// A stored run is reusable only when everything that shaped it is unchanged
+function getCheckRunContext(type) {
+  return {
+    serviceURL: getActiveServiceURL(),
+    language: state.language,
+    pilot: type === 'claim' ? JSON.stringify(getPilotRequestFields(state.language) || {}) : ''
+  };
+}
+
+async function saveCheckRun(type, data) {
+  const contentHash = await getTextHash();
+  if (!contentHash) return;
+  try {
+    await setDeviceStorageItem(getCheckRunKey(type), { ...getCheckRunContext(type), contentHash, ...data });
+  }
+  catch (e) {
+    console.warn('dokieli: could not store check results', e);
+  }
+}
+
+async function findCheckRun(type) {
+  const contentHash = await getTextHash();
+  if (!contentHash) return null;
+  try {
+    const entry = await getDeviceStorageItem(getCheckRunKey(type));
+    const context = getCheckRunContext(type);
+    if (!entry || entry.contentHash !== contentHash) return null;
+    if (entry.serviceURL !== context.serviceURL || entry.language !== context.language || entry.pilot !== context.pilot) return null;
+    return entry;
+  }
+  catch {
+    return null;
+  }
+}
+
+function getCachedNoticeHTML(checkedAt) {
+  const datetime = formatDateTime(checkedAt);
+  const buttonRerun = `<button aria-label="${i18n.t('panel.ohyeah.check.rerun.button.aria-label')}" class="check-rerun" data-i18n="panel.ohyeah.check.rerun.button" title="${i18n.t('panel.ohyeah.check.rerun.button.title')}">${Icon['.fas.fa-rotate']}</button>`;
+  return `<p class="ohyeah-notice ohyeah-cached"><span data-i18n="panel.ohyeah.check.cached" data-i18n-datetime="${encodeAttribute(datetime)}">${i18n.t('panel.ohyeah.check.cached.textContent', { datetime })}</span> ${buttonRerun}</p>`;
+}
+
+function showCachedNotice(section, checkedAt) {
+  section.querySelector('.results .ohyeah-parts-summary')
+    ?.insertAdjacentHTML('beforebegin', domSanitize(getCachedNoticeHTML(checkedAt)));
+}
+
+function showStoredClaimRun(section, entry) {
+  const numberFormat = new Intl.NumberFormat(Config.User.UI.Language, { style: 'percent', maximumFractionDigits: 0 });
+  const items = entry.items || [];
+
+  if (!entry.total) {
+    setSectionContent(section, getCachedNoticeHTML(entry.checkedAt) + getMessageHTML('panel.ohyeah.claimcheck.none.p'));
+    return;
+  }
+
+  state.claimTargets = items
+    .filter(item => String(item.label).toUpperCase() === 'CFS' && Number.isFinite(item.start))
+    .map(item => ({ start: item.start, end: item.end, ranges: getRangesForOffsets(state.segments, item.start, item.end) }));
+  applyHighlights();
+  addPointerListeners();
+
+  const checkWorthy = items.filter(item => String(item.label).toUpperCase() === 'CFS');
+  ensurePartResults(section, { url: entry.serviceURL, model: entry.model, listClass: 'claims', percent: '' });
+  appendPartCards(section, (state.scope === 'document' ? checkWorthy : items).map(item => getClaimHTML(item, numberFormat, entry.checkedAt)).join(''));
+  updatePartSummary(section, 'panel.ohyeah.claimcheck.summary.p', { count: checkWorthy.length, total: entry.total });
+  removePartProgress(section);
+  showCachedNotice(section, entry.checkedAt);
+}
+
+function showStoredFallacyRun(section, entry) {
+  const numberFormat = new Intl.NumberFormat(Config.User.UI.Language, { style: 'percent', maximumFractionDigits: 0 });
+  const items = entry.items || [];
+
+  if (!items.length) {
+    setSectionContent(section, getCachedNoticeHTML(entry.checkedAt) + getMessageHTML('panel.ohyeah.fallacycheck.none.p'));
+    return;
+  }
+
+  state.fallacyTargets = items
+    .filter(item => Number.isFinite(item.start))
+    .map(item => ({ start: item.start, end: item.end, ranges: getRangesForOffsets(state.segments, item.start, item.end) }));
+  applyHighlights();
+  addPointerListeners();
+
+  ensurePartResults(section, { url: entry.serviceURL, model: entry.model, listClass: 'fallacies', percent: '' });
+  appendPartCards(section, items.map(item => getFallacyHTML(item, numberFormat, entry.checkedAt)).join(''));
+  updatePartSummary(section, 'panel.ohyeah.fallacycheck.summary.p', { count: items.length, total: entry.total });
+  removePartProgress(section);
+  showCachedNotice(section, entry.checkedAt);
+}
+
+async function restoreCheckRuns(aside) {
+  const text = state.text;
+  const [claimRun, fallacyRun] = await Promise.all([findCheckRun('claim'), findCheckRun('fallacy')]);
+  if (state.text !== text || !aside.isConnected) return;
+
+  const claimSection = aside.querySelector('#claimcheck-results');
+  const fallacySection = aside.querySelector('#fallacycheck-results');
+  if (claimRun && !claimSection.querySelector('.results').children.length) showStoredClaimRun(claimSection, claimRun);
+  if (fallacyRun && !fallacySection.querySelector('.results').children.length) showStoredFallacyRun(fallacySection, fallacyRun);
+}
+
 async function showClaimCheckResults(section, button) {
   const url = getServiceURL('factcheck');
 
@@ -1267,6 +1402,8 @@ async function showClaimCheckResults(section, button) {
 
   let checkWorthy = 0;
   let total = 0;
+  let model = null;
+  const runItems = [];
 
   const { error } = await runCheckInParts({
     url,
@@ -1278,6 +1415,8 @@ async function showClaimCheckResults(section, button) {
 
       const sentences = Array.isArray(response?.sentences) ? response.sentences : [];
       locateSentences(sentences, part.start);
+      model ||= response?.model || null;
+      runItems.push(...sentences);
       state.claimTargets.push(...sentences
         .filter(item => String(item.label).toUpperCase() === 'CFS' && Number.isFinite(item.start))
         .map(item => ({ start: item.start, end: item.end, ranges: getRangesForOffsets(state.segments, item.start, item.end) })));
@@ -1310,6 +1449,8 @@ async function showClaimCheckResults(section, button) {
   if (!total) {
     setSectionContent(section, getMessageHTML('panel.ohyeah.claimcheck.none.p'));
   }
+
+  saveCheckRun('claim', { checkedAt, model, items: runItems, total });
 }
 
 function getFallacyLabel(code) {
@@ -1377,6 +1518,8 @@ async function showFallacyCheckResults(section, button) {
 
   let flagged = 0;
   let total = 0;
+  let model = null;
+  const runItems = [];
 
   const { error } = await runCheckInParts({
     url,
@@ -1387,6 +1530,8 @@ async function showFallacyCheckResults(section, button) {
 
       const sentences = Array.isArray(response?.sentences) ? response.sentences : [];
       locateSentences(sentences, part.start);
+      model ||= response?.model || null;
+      runItems.push(...sentences);
       state.fallacyTargets.push(...sentences
         .filter(item => Number.isFinite(item.start))
         .map(item => ({ start: item.start, end: item.end, ranges: getRangesForOffsets(state.segments, item.start, item.end) })));
@@ -1418,6 +1563,8 @@ async function showFallacyCheckResults(section, button) {
   if (!flagged) {
     setSectionContent(section, getMessageHTML('panel.ohyeah.fallacycheck.none.p'));
   }
+
+  saveCheckRun('fallacy', { checkedAt, model, items: runItems, total });
 }
 
 function getMoreNamesHTML(lookup) {
