@@ -1796,6 +1796,7 @@ async function showWhoisResults(section) {
 
   setSectionContent(section, getProgressHTML('panel.ohyeah.whois.progress'));
 
+  const checkedAt = new Date().toISOString();
   const { record, url, method, declined } = await findDomainRecord(domain);
 
   if (!record) {
@@ -1811,13 +1812,19 @@ async function showWhoisResults(section) {
 
   const sourceKey = method === 'rdap' ? 'panel.ohyeah.whois.source.rdap' : 'panel.ohyeah.whois.source.whois';
   const activityId = generateAttributeId();
+  const annotationId = generateAttributeId();
+  const origin = new URL(Config.DocumentURL).origin;
   setSectionContent(section, `
-    <div id="${activityId}" rel="prov:activity" resource="#${activityId}" typeof="prov:Activity">
+    <div about="#${activityId}" id="${activityId}" typeof="prov:Activity">
       ${getSourceHTML(`<span data-i18n="${sourceKey}">${i18n.t(`${sourceKey}.textContent`)}</span> (<a href="${encodeAttribute(url)}" rel="prov:used" target="_blank">${htmlEncode(new URL(url).host)}</a>)`)}
       ${rows.length ? `
-        <div class="ohyeah-card">
-          <h4 class="ohyeah-card-title">${htmlEncode(record.domain_name || domain)}</h4>
-          <dl class="ohyeah-facts">${rows.join('')}</dl>
+        <div class="ohyeah-card" rel="prov:generated" resource="#${annotationId}" typeof="oa:Annotation">
+          <span rel="oa:motivatedBy" resource="oa:describing"></span>
+          <span content="${encodeAttribute(checkedAt)}" datatype="xsd:dateTime" property="dcterms:created"></span>${getTargetsHTML(annotationId, [{ source: origin, selectorHTML: '' }], checkedAt)}
+          <div rel="oa:hasBody" resource="#${annotationId}-record">
+            <h4 class="ohyeah-card-title">${htmlEncode(record.domain_name || domain)}</h4>
+            <div about="#${annotationId}-record" datatype="rdf:HTML" property="schema:description"><dl class="ohyeah-facts">${rows.join('')}</dl></div>
+          </div>
         </div>` : getMessageHTML('panel.ohyeah.whois.none.p')}
     </div>`);
 }
