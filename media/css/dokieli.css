@@ -3565,6 +3565,13 @@ margin:0;
 padding:0;
 list-style-type:none;
 }
+/* Target markup stays in the data; the card shows the sentence itself */
+#document-ohyeah .ohyeah-card .targets,
+#document-ohyeah .ohyeah-card .timestate,
+#document-ohyeah .ohyeah-group .targets,
+#document-ohyeah .ohyeah-group .timestate {
+display:none;
+}
 #document-ohyeah .ohyeah-card {
 box-sizing:border-box;
 max-width:100%;

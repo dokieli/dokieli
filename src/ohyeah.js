@@ -36,7 +36,8 @@ import { replyToResource, hideDocumentMenu } from './dialog.js';
 import { extensionFetch } from './auth.js';
 import { fitSidePanelToTabs, initializeNotificationsResize, openSidePanel } from './activity.js';
 import { getDeviceStorageItem, setDeviceStorageItem, removeDeviceStorageItem } from './storage.js';
-import { selectionToTextQuote, setSelectionFromTextQuote } from './editor/utils/annotation.js';
+import { annotationIgnoreSelector, selectionToTextQuote, setSelectionFromTextQuote } from './editor/utils/annotation.js';
+import { rangeToSelectors, selectorToHTML } from '@dokieli/web-annotation';
 import { loadPilotCode, getPilotClaimLanguageHTML, getPilotHTML, initPilotForm, getPilotRequestFields, getPilotErrorKey } from './ohyeah-pilot.js';
 
 const ENTITY_GROUPS = ['people', 'organizations', 'places', 'names', 'acronyms'];
@@ -83,6 +84,7 @@ const BLOCK_SELECTOR = 'p, li, dt, dd, h1, h2, h3, h4, h5, h6, td, th, caption, 
 const SERVICE_STORAGE_KEY = 'DO.Config.OhYeah';
 const WIDTH_PROPERTY = '--dokieli-ohyeah-width';
 
+const DOKIELI_IRI = 'https://dokie.li/#i';
 const MODEL_URL = 'https://huggingface.co/Nithiwat/mdeberta-v3-base_claimbuster';
 const SENTENCE_MODEL_URL = 'https://huggingface.co/spacy/en_core_web_sm';
 const FALLACY_MODEL_URL = 'https://huggingface.co/MidhunKanadan/roberta-large-fallacy-classification';
@@ -935,7 +937,76 @@ function showClaimInText(start, end) {
   range?.startContainer.parentElement?.scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 
-function getClaimHTML(item, numberFormat) {
+function getCombinedRange(ranges) {
+  const range = document.createRange();
+  range.setStart(ranges[0].startContainer, ranges[0].startOffset);
+  range.setEnd(ranges[ranges.length - 1].endContainer, ranges[ranges.length - 1].endOffset);
+  return range;
+}
+
+function buildRangeSelector(range) {
+  const container = selectArticleNode(document);
+  if (!container) return null;
+
+  try {
+    const { selectors = [] } = rangeToSelectors(range, { container, selectorType: 'first', contextLength: Config.ContextLength, ignoreSelector: annotationIgnoreSelector }) || {};
+    return selectors[0] || null;
+  }
+  catch {
+    return null;
+  }
+}
+
+function getCheckSelector(item) {
+  if (!Number.isFinite(item.start)) return null;
+
+  const ranges = getRangesForOffsets(state.segments || [], item.start, item.end);
+  if (!ranges.length) return null;
+
+  return buildRangeSelector(getCombinedRange(ranges));
+}
+
+function getTargetDDHTML(targetId, source, selectorHTML, stateId, checkedAt) {
+  return `
+      <dd rel="oa:hasTarget" resource="#${targetId}" typeof="oa:SpecificResource">
+        <dl class="source">
+          <dt>Source</dt>
+          <dd><a href="${encodeAttribute(source)}" rel="oa:hasSource">${htmlEncode(source)}</a></dd>
+        </dl>
+        ${selectorHTML}
+        <dl class="state">
+          <dt>State</dt>
+          <dd><a href="#${stateId}" rel="oa:hasState" typeof="oa:TimeState">${htmlEncode(checkedAt)}</a></dd>
+        </dl>
+        <dl class="renderedvia">
+          <dt>Rendered via</dt>
+          <dd><a href="${DOKIELI_IRI}" rel="oa:renderedVia">dokieli</a></dd>
+        </dl>
+      </dd>`;
+}
+
+// One shared TimeState node; every target of the run references it
+function getTargetsHTML(annotationId, targets, checkedAt) {
+  const stateId = `${annotationId}-state`;
+  const items = targets.map((target, i) => getTargetDDHTML(`${annotationId}-target-${i + 1}`, target.source, target.selectorHTML, stateId, checkedAt)).join('');
+
+  return `
+    <dl class="targets">
+      <dt>Targets</dt>${items}
+    </dl>
+    <dl class="timestate" about="#${stateId}" typeof="oa:TimeState">
+      <dt>Source date</dt>
+      <dd><time content="${encodeAttribute(checkedAt)}" datatype="xsd:dateTime" property="oa:sourceDate">${htmlEncode(checkedAt)}</time></dd>
+    </dl>`;
+}
+
+function getCheckTargetHTML(annotationId, item, checkedAt) {
+  const selector = getCheckSelector(item) || { type: 'TextQuoteSelector', exact: item.sentence };
+  const selectorHTML = selectorToHTML(selector, { language: state.language });
+  return getTargetsHTML(annotationId, [{ source: Config.DocumentURL, selectorHTML }], checkedAt);
+}
+
+function getClaimHTML(item, numberFormat, checkedAt) {
   const annotationId = generateAttributeId();
   const code = String(item.label || '').toUpperCase();
   const confidence = Number(item.confidence);
@@ -951,12 +1022,7 @@ function getClaimHTML(item, numberFormat) {
   return `
     <li class="ohyeah-card claim-${htmlEncode(code.toLowerCase())}"${position} rel="prov:generated" resource="#${annotationId}" typeof="oa:Annotation">
       <span rel="oa:motivatedBy" resource="oa:classifying"></span>
-      <span rel="oa:hasTarget" resource="#${annotationId}-target">
-        <span rel="oa:hasSource" resource="${encodeAttribute(Config.DocumentURL)}"></span>
-        <span rel="oa:hasSelector" resource="#${annotationId}-selector" typeof="oa:TextQuoteSelector">
-          <span content="${encodeAttribute(item.sentence)}" property="oa:exact"></span>
-        </span>
-      </span>
+      <span content="${encodeAttribute(checkedAt)}" datatype="xsd:dateTime" property="dcterms:created"></span>${getCheckTargetHTML(annotationId, item, checkedAt)}
       <div rel="oa:hasBody" resource="#${annotationId}-review">
         <div about="#${annotationId}-review" typeof="schema:ClaimReview">
           <p class="ohyeah-card-meta" rel="schema:reviewRating" resource="#${annotationId}-rating" typeof="schema:Rating">
@@ -1113,7 +1179,7 @@ function ensurePartResults(section, { url, model, listClass, percent }) {
   const modelLink = model?.url ? `<a href="${encodeAttribute(model.url)}" rel="prov:wasAssociatedWith" target="_blank">${htmlEncode(model.id || model.url)}</a>` : '';
 
   setSectionContent(section, `
-    <div id="${activityId}" rel="prov:activity" resource="#${activityId}" typeof="prov:Activity">
+    <div about="#${activityId}" id="${activityId}" typeof="prov:Activity">
       ${getSourceHTML(`<a href="${encodeAttribute(url)}" rel="prov:used" target="_blank">${htmlEncode(url)}</a>${modelLink ? ` (${modelLink})` : ''}`)}
       <p class="ohyeah-parts-summary"></p>
       ${getPartProgressHTML(percent)}
@@ -1167,6 +1233,7 @@ async function showClaimCheckResults(section, button) {
   setSectionContent(section, getProgressHTML(state.scope === 'document' ? 'panel.ohyeah.claimcheck.progress-document' : 'panel.ohyeah.claimcheck.progress'));
 
   const text = state.text;
+  const checkedAt = new Date().toISOString();
   const numberFormat = new Intl.NumberFormat(Config.User.UI.Language, { style: 'percent', maximumFractionDigits: 0 });
   const pilotFields = getPilotRequestFields(state.language);
   const controller = newCheckAbortController();
@@ -1200,7 +1267,7 @@ async function showClaimCheckResults(section, button) {
 
       const percent = numberFormat.format(fraction);
       ensurePartResults(section, { url, model: response?.model, listClass: 'claims', percent });
-      appendPartCards(section, (state.scope === 'document' ? partCheckWorthy : sentences).map(item => getClaimHTML(item, numberFormat)).join(''));
+      appendPartCards(section, (state.scope === 'document' ? partCheckWorthy : sentences).map(item => getClaimHTML(item, numberFormat, checkedAt)).join(''));
       updatePartSummary(section, 'panel.ohyeah.claimcheck.summary.p', { count: checkWorthy, total });
       updatePartProgress(section, percent);
     }
@@ -1234,7 +1301,7 @@ function getFallacyLabelHTML(code) {
   return url ? `<a href="${encodeAttribute(url)}" rel="noopener" target="_blank">${label}</a>` : label;
 }
 
-function getFallacyHTML(item, numberFormat) {
+function getFallacyHTML(item, numberFormat, checkedAt) {
   const annotationId = generateAttributeId();
   const code = String(item.label || '').toLowerCase().replace(/[\s-]+/g, '_');
   const confidence = Number(item.confidence);
@@ -1251,12 +1318,7 @@ function getFallacyHTML(item, numberFormat) {
   return `
     <li class="ohyeah-card fallacy fallacy-${htmlEncode(code)}"${position} rel="prov:generated" resource="#${annotationId}" typeof="oa:Annotation">
       <span rel="oa:motivatedBy" resource="oa:classifying"></span>
-      <span rel="oa:hasTarget" resource="#${annotationId}-target">
-        <span rel="oa:hasSource" resource="${encodeAttribute(Config.DocumentURL)}"></span>
-        <span rel="oa:hasSelector" resource="#${annotationId}-selector" typeof="oa:TextQuoteSelector">
-          <span content="${encodeAttribute(item.sentence)}" property="oa:exact"></span>
-        </span>
-      </span>
+      <span content="${encodeAttribute(checkedAt)}" datatype="xsd:dateTime" property="dcterms:created"></span>${getCheckTargetHTML(annotationId, item, checkedAt)}
       <div rel="oa:hasBody" resource="#${annotationId}-review">
         <div about="#${annotationId}-review" typeof="schema:Review">
           <p class="ohyeah-card-meta" rel="schema:reviewRating" resource="#${annotationId}-rating" typeof="schema:Rating">
@@ -1282,6 +1344,7 @@ async function showFallacyCheckResults(section, button) {
   setSectionContent(section, getProgressHTML(state.scope === 'document' ? 'panel.ohyeah.fallacycheck.progress-document' : 'panel.ohyeah.fallacycheck.progress'));
 
   const text = state.text;
+  const checkedAt = new Date().toISOString();
   const numberFormat = new Intl.NumberFormat(Config.User.UI.Language, { style: 'percent', maximumFractionDigits: 0 });
   const controller = newCheckAbortController();
   const stale = () => state.text !== text || !section.isConnected;
@@ -1312,7 +1375,7 @@ async function showFallacyCheckResults(section, button) {
 
       const percent = numberFormat.format(fraction);
       ensurePartResults(section, { url, model: response?.model, listClass: 'fallacies', percent });
-      appendPartCards(section, sentences.map(item => getFallacyHTML(item, numberFormat)).join(''));
+      appendPartCards(section, sentences.map(item => getFallacyHTML(item, numberFormat, checkedAt)).join(''));
       updatePartSummary(section, 'panel.ohyeah.fallacycheck.summary.p', { count: flagged, total });
       updatePartProgress(section, percent);
     }
