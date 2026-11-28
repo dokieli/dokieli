@@ -1479,7 +1479,7 @@ function getCreatorHTML(creator) {
 }
 
 function getNanopubDetailsHTML(others, graphs, labels) {
-  const parts = [['other', others], ['provenance', graphs?.provenance || []], ['pubinfo', graphs?.pubinfo || []]]
+  const parts = [['assertion', others], ['provenance', graphs?.provenance || []], ['pubinfo', graphs?.pubinfo || []]]
     .map(([part, quads]) => [part, quads.filter(q => !LABEL_PREDICATES.includes(q.predicate.value))])
     .filter(([, quads]) => quads.length);
   if (!parts.length) return '';

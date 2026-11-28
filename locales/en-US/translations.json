@@ -1531,7 +1531,7 @@
   "panel.ohyeah.nanopub.stance.extends.textContent": "extends",
   "panel.ohyeah.nanopub.stance.qualifies.textContent": "qualifies",
   "panel.ohyeah.nanopub.stance.supports.textContent": "supports",
-  "panel.ohyeah.nanopub.other.dt.textContent": "Other data",
+  "panel.ohyeah.nanopub.assertion.dt.textContent": "Assertion",
   "panel.ohyeah.nanopub.provenance.dt.textContent": "Provenance",
   "panel.ohyeah.nanopub.pubinfo.dt.textContent": "Publication information",
   "panel.ohyeah.nanopub.h3.textContent": "Nanopublications",
