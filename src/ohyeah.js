@@ -204,6 +204,8 @@ function getMarks(entities, segments) {
   return ENTITY_GROUPS.flatMap(group => entities[group].map(entity => ({
     group,
     text: entity.text,
+    start: entity.start,
+    end: entity.end,
     ranges: getRangesForOffsets(segments, entity.start, entity.end)
   })));
 }
@@ -1006,6 +1008,27 @@ function getCheckTargetHTML(annotationId, item, checkedAt) {
   return getTargetsHTML(annotationId, [{ source: Config.DocumentURL, selectorHTML }], checkedAt);
 }
 
+function getNameTargetsHTML(annotationId, nameText, checkedAt) {
+  const key = nameText.toLowerCase();
+  const seen = new Set();
+  const marks = (state.marks || []).filter(mark => {
+    if (mark.text.toLowerCase() !== key || !mark.ranges.length) return false;
+    const position = `${mark.start}-${mark.end}`;
+    if (seen.has(position)) return false;
+    seen.add(position);
+    return true;
+  });
+
+  const targets = marks.length
+    ? marks.map(mark => {
+        const selector = buildRangeSelector(getCombinedRange(mark.ranges)) || { type: 'TextQuoteSelector', exact: mark.text };
+        return { source: Config.DocumentURL, selectorHTML: selectorToHTML(selector, { language: state.language }) };
+      })
+    : [{ source: Config.DocumentURL, selectorHTML: '' }];
+
+  return getTargetsHTML(annotationId, targets, checkedAt);
+}
+
 function getClaimHTML(item, numberFormat, checkedAt) {
   const annotationId = generateAttributeId();
   const code = String(item.label || '').toUpperCase();
@@ -1418,6 +1441,7 @@ async function showWikidataResults(section, lookup) {
 
   setSectionContent(section, getProgressHTML('panel.ohyeah.wikidata.progress'));
 
+  const checkedAt = new Date().toISOString();
   const results = await Promise.all(names.map(name =>
     searchWikidataEntities(name.text, { limit: WIKIDATA_RESULTS_PER_NAME }).then(matches => ({ ...name, matches }))
   ));
@@ -1426,25 +1450,30 @@ async function showWikidataResults(section, lookup) {
   const missing = results.filter(result => !result.matches.length);
   const activityId = generateAttributeId();
 
-  const cards = found.map(result => `
-    <li class="ohyeah-card" data-name="${encodeAttribute(result.text.toLowerCase())}">
+  const cards = found.map(result => {
+    const annotationId = generateAttributeId();
+    return `
+    <li class="ohyeah-card" data-name="${encodeAttribute(result.text.toLowerCase())}" rel="prov:generated" resource="#${annotationId}" typeof="oa:Annotation">
+      <span rel="oa:motivatedBy" resource="oa:linking"></span>
+      <span content="${encodeAttribute(checkedAt)}" datatype="xsd:dateTime" property="dcterms:created"></span>${getNameTargetsHTML(annotationId, result.text, checkedAt)}
       <p class="ohyeah-card-meta"><span class="ohyeah-entity entity-legend-${result.group}" data-i18n="panel.ohyeah.entity.${result.group}">${i18n.t(`panel.ohyeah.entity.${result.group}.textContent`)}</span></p>
       <h4 class="ohyeah-card-title">${htmlEncode(result.text)}</h4>
       <ul class="ohyeah-matches">
         ${result.matches.map(match => `
-          <li rel="prov:generated" resource="${encodeAttribute(match.uri)}">
+          <li rel="oa:hasBody" resource="${encodeAttribute(match.uri)}">
             <a href="${encodeAttribute(match.uri)}" rel="noopener" target="_blank"><span property="rdfs:label">${htmlEncode(match.label)}</span></a>
             ${match.description ? `<span class="ohyeah-description" property="schema:description">${htmlEncode(match.description)}</span>` : ''}
           </li>`).join('')}
       </ul>
-    </li>`).join('');
+    </li>`;
+  }).join('');
 
   const missingHTML = missing.length
     ? getMessageHTML('panel.ohyeah.wikidata.missing.p', { names: missing.map(result => result.text).join(', ') })
     : '';
 
   setSectionContent(section, found.length ? `
-    <div id="${activityId}" rel="prov:activity" resource="#${activityId}" typeof="prov:Activity">
+    <div about="#${activityId}" id="${activityId}" typeof="prov:Activity">
       ${getSourceHTML('<a href="https://www.wikidata.org/" rel="prov:used" target="_blank">Wikidata</a>')}
       ${getMoreNamesHTML(lookup)}
       <ul class="ohyeah-cards">${cards}</ul>
