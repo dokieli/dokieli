@@ -456,7 +456,7 @@ function getProgressHTML(key) {
 }
 
 function getPartProgressHTML(percent) {
-  return `<p class="progress"><span data-i18n="panel.ohyeah.check.progress-parts" data-i18n-percent="${encodeAttribute(percent)}">${i18n.t('panel.ohyeah.check.progress-parts.textContent', { percent })}</span> ${Icon['.fas.fa-circle-notch.fa-spin.fa-fw']}</p>`;
+  return `<p class="progress"><span data-i18n="panel.ohyeah.check.progress-parts">${i18n.t('panel.ohyeah.check.progress-parts.textContent')}</span> ${Icon['.fas.fa-circle-notch.fa-spin.fa-fw']} <span data-i18n="panel.ohyeah.check.progress-parts-percent" data-i18n-percent="${encodeAttribute(percent)}">${i18n.t('panel.ohyeah.check.progress-parts-percent.textContent', { percent })}</span></p>`;
 }
 
 function getSourceHTML(link) {
