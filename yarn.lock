@@ -354,12 +354,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@dokieli/web-annotation@npm:^1.2.0":
-  version: 1.2.0
-  resolution: "@dokieli/web-annotation@npm:1.2.0"
+"@dokieli/web-annotation@npm:^1.2.1":
+  version: 1.2.1
+  resolution: "@dokieli/web-annotation@npm:1.2.1"
   dependencies:
     jsonld: "npm:^9.0.0"
-  checksum: 10c0/750bafe44ede8104037b96fb6b3dce4ee35d756eeffa5e274dc5560ac0fa6c1c3dd4a0b72c351a81b1e9d37fed817c0d0276f5e603a6514143a9d2a23e92dcb8
+  checksum: 10c0/9ef171324e281e54777c38cb1dc548f4f910842198fc1bab4f35dc2b5adbe9babf3e76d9c214385dd28328a058a612dc4b99320271528f2f786c2c24c6e2a280
   languageName: node
   linkType: hard
 
@@ -2163,7 +2163,7 @@ __metadata:
     "@axe-core/playwright": "npm:^4.9.1"
     "@dokieli/notifications": "npm:^1.0.1"
     "@dokieli/web-access-control": "npm:^1.0.0"
-    "@dokieli/web-annotation": "npm:^1.2.0"
+    "@dokieli/web-annotation": "npm:^1.2.1"
     "@nanopub/nanopub-js": "npm:^0.5.0"
     "@playwright/test": "npm:^1.65.1"
     "@uvdsl/solid-oidc-client-browser": "npm:^0.2.3"
