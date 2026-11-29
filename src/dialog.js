@@ -27,7 +27,7 @@ import { removeNodesWithIds, createHTML, getDoctype, getFormValues } from './uti
 import { createAnnotation } from '@dokieli/web-annotation';
 import { accessModeAllowed, accessModePossiblyAllowed, isPublicRead } from './access.js';
 import { encryptContent } from './crypto.js';
-import { annotationVisibilityHTML, syncNotifyInboxDefault } from './editor/toolbar/toolbar.js';
+import { resourceVisibilityHTML, syncNotifyInboxDefault } from './editor/toolbar/toolbar.js';
 import { requestOriginConsent } from './consent.js';
 import { domSanitize, sanitizeInsertAdjacentHTML, sanitizeIRI, sanitizeObject, htmlEncode, sanitizeIRIs } from './utils/sanitization.js';
 import { escapeRDFLiteral, generateAttributeId, getDateTimeISO, getDefaultDocumentBasename } from './util.js';
@@ -1907,7 +1907,7 @@ export function replyToResource(e, iri, options = {}) {
   bli.placeholder = 'https://example.org/path/to/article'
   replyToResource.querySelector('#reply-to-resource-note').focus()
 
-  sanitizeInsertAdjacentHTML(replyToResource, 'beforeend', `${annotationVisibilityHTML('reply-to-resource', { isPublic: isPublicRead(Config.DocumentURL), encrypted: isUnlocked() })}<div class="editor-form-footer reply-controls">
+  sanitizeInsertAdjacentHTML(replyToResource, 'beforeend', `${resourceVisibilityHTML('reply-to-resource', { isPublic: isPublicRead(Config.DocumentURL), encrypted: isUnlocked() })}<div class="editor-form-footer reply-controls">
     <span class="editor-form-footer-controls">
       <button class="editor-form-icon-toggle editor-form-advanced-toggle" type="button" aria-expanded="false" aria-label="More options" title="More options">${Icon['.fas.fa-plus'] || '+'}<span class="editor-form-advanced-toggle-caret">${Icon['.fas.fa-caret-down']}</span></button>
     </span>

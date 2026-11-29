@@ -1140,7 +1140,7 @@ export function annotateFormControls(options) {
       <span class="annotation-location-selection">${locationHTML}</span>
       <span class="annotation-inbox-selection">${getAnnotationInboxLocationHTML(options.button)}</span>
       `)}
-      ${annotationVisibilityHTML(options.button, { isPublic: isPublicRead(Config.DocumentURL), encrypted: isUnlocked() })}
+      ${resourceVisibilityHTML(options.button, { isPublic: isPublicRead(Config.DocumentURL), encrypted: isUnlocked() })}
       ${formFooterHTML({ action: 'post' })}
     </fieldset>
   `
@@ -1210,10 +1210,10 @@ export function updateNanopubAccess(fieldset) {
     // The change event updates the toggle title and the notify default.
     if (access.checked !== wasChecked) access.checked = wasChecked;
     access.dispatchEvent(new Event('change', { bubbles: true }));
-    syncAnnotationVisibility(fieldset);
+    syncResourceVisibility(fieldset);
     return;
   }
-  syncAnnotationVisibility(fieldset);
+  syncResourceVisibility(fieldset);
 
   const warn = !!nanopub?.checked && others.length > 0 && !access.checked;
   const existing = fieldset.querySelector('.editor-form-nanopub-warning');
@@ -1250,15 +1250,15 @@ export function updateAnnotationStoreAccess(fieldset) {
   const more = selection.querySelector('.annotation-location-more');
   if (more) more.hidden = !more.querySelector('li:not([hidden])');
 
-  syncAnnotationVisibility(fieldset);
+  syncResourceVisibility(fieldset);
   updateAnnotateSubmitState(fieldset);
 }
 
 // Visibility and encryption menus over the checkboxes the form reads
-const ANNOTATION_MENUS = {
+const RESOURCE_VISIBILITY_MENUS = {
   access: {
     checkbox: 'editor-form-access',
-    keyBase: 'annotation-visibility',
+    keyBase: 'resource-visibility',
     options: [
       { value: 'public', icon: '.fas.fa-globe', checked: true },
       { value: 'private', icon: '.fas.fa-eye-slash', checked: false },
@@ -1266,7 +1266,7 @@ const ANNOTATION_MENUS = {
   },
   encrypt: {
     checkbox: 'editor-form-encrypt',
-    keyBase: 'annotation-encryption',
+    keyBase: 'resource-encryption',
     options: [
       { value: 'unencrypted', icon: '.fas.fa-lock-open', checked: false },
       { value: 'encrypted', icon: '.fas.fa-lock', checked: true },
@@ -1274,48 +1274,48 @@ const ANNOTATION_MENUS = {
   },
 };
 
-function annotationMenuOption(kind, checked) {
-  return ANNOTATION_MENUS[kind].options.find(option => option.checked === checked);
+function resourceVisibilityMenuOption(kind, checked) {
+  return RESOURCE_VISIBILITY_MENUS[kind].options.find(option => option.checked === checked);
 }
 
-function annotationMenuSummaryHTML(kind, option) {
-  return `${Icon[option.icon]}<span>${i18n.t(`${ANNOTATION_MENUS[kind].keyBase}.${option.value}.label.textContent`)}</span>${Icon['.fas.fa-caret-down']}`;
+function resourceVisibilityMenuSummaryHTML(kind, option) {
+  return `${Icon[option.icon]}<span>${i18n.t(`${RESOURCE_VISIBILITY_MENUS[kind].keyBase}.${option.value}.label.textContent`)}</span>${Icon['.fas.fa-caret-down']}`;
 }
 
-function annotationMenuHTML(prefix, kind, checked) {
-  const { keyBase, options } = ANNOTATION_MENUS[kind];
-  const current = annotationMenuOption(kind, checked);
+function resourceVisibilityMenuHTML(prefix, kind, checked) {
+  const { keyBase, options } = RESOURCE_VISIBILITY_MENUS[kind];
+  const current = resourceVisibilityMenuOption(kind, checked);
   const items = options.map(option => `<input${option === current ? ' checked=""' : ''} id="${prefix}-${kind}-menu-${option.value}" name="${prefix}-${kind}-menu" type="radio" value="${option.value}" /><label for="${prefix}-${kind}-menu-${option.value}">${Icon[option.icon]}<span class="editor-dropdown-item-text"><span class="editor-dropdown-item-label">${i18n.t(`${keyBase}.${option.value}.label.textContent`)}</span><span class="editor-dropdown-item-desc">${i18n.t(`${keyBase}.${option.value}.description.textContent`)}</span></span></label>`).join('');
-  return `<details class="annotation-menu" data-menu="${kind}">
-          <summary aria-label="${i18n.t(`${keyBase}.summary.aria-label`)}" title="${i18n.t(`${keyBase}.${current.value}.title`)}">${annotationMenuSummaryHTML(kind, current)}</summary>
+  return `<details class="resource-visibility-menu" data-menu="${kind}">
+          <summary aria-label="${i18n.t(`${keyBase}.summary.aria-label`)}" title="${i18n.t(`${keyBase}.${current.value}.title`)}">${resourceVisibilityMenuSummaryHTML(kind, current)}</summary>
           <fieldset><legend>${i18n.t(`${keyBase}.legend.textContent`)}</legend>${items}</fieldset>
         </details>`;
 }
 
-export function annotationVisibilityHTML(prefix, { isPublic = false, encrypted = false } = {}) {
-  return `<div class="annotation-visibility">
+export function resourceVisibilityHTML(prefix, { isPublic = false, encrypted = false } = {}) {
+  return `<div class="resource-visibility">
         <input${isPublic ? ' checked="checked"' : ''} class="editor-form-access" hidden="" id="${prefix}-access-public" name="${prefix}-access-public" type="checkbox" value="true" />
         <input${encrypted ? ' checked="checked"' : ''} class="editor-form-encrypt" hidden="" id="${prefix}-encrypt" name="${prefix}-encrypt" type="checkbox" value="true" />
-        ${annotationMenuHTML(prefix, 'access', isPublic)}
-        ${annotationMenuHTML(prefix, 'encrypt', encrypted)}
+        ${resourceVisibilityMenuHTML(prefix, 'access', isPublic)}
+        ${resourceVisibilityMenuHTML(prefix, 'encrypt', encrypted)}
       </div>`;
 }
 
 // Locked to public, the visibility menu only offers public
-export function syncAnnotationVisibility(container) {
-  container?.querySelectorAll('.annotation-visibility').forEach(controls => {
-    controls.querySelectorAll('.annotation-menu').forEach(menu => {
+export function syncResourceVisibility(container) {
+  container?.querySelectorAll('.resource-visibility').forEach(controls => {
+    controls.querySelectorAll('.resource-visibility-menu').forEach(menu => {
       const kind = menu.dataset.menu;
-      const checkbox = controls.querySelector(`.${ANNOTATION_MENUS[kind].checkbox}`);
-      const current = annotationMenuOption(kind, !!checkbox?.checked);
+      const checkbox = controls.querySelector(`.${RESOURCE_VISIBILITY_MENUS[kind].checkbox}`);
+      const current = resourceVisibilityMenuOption(kind, !!checkbox?.checked);
       const locked = kind === 'access' && checkbox?.getAttribute('aria-disabled') === 'true';
       menu.querySelectorAll('input[type="radio"]').forEach(option => {
         option.checked = option.value === current.value;
         option.disabled = locked && option.value !== current.value;
       });
       const summary = menu.querySelector('summary');
-      summary.replaceChildren(fragmentFromString(annotationMenuSummaryHTML(kind, current)));
-      summary.title = locked ? i18n.t('annotation-access.nanopub-only.title') : i18n.t(`${ANNOTATION_MENUS[kind].keyBase}.${current.value}.title`);
+      summary.replaceChildren(fragmentFromString(resourceVisibilityMenuSummaryHTML(kind, current)));
+      summary.title = locked ? i18n.t('annotation-access.nanopub-only.title') : i18n.t(`${RESOURCE_VISIBILITY_MENUS[kind].keyBase}.${current.value}.title`);
     });
   });
 }
@@ -1348,23 +1348,23 @@ export function setAnnotationEncryption(container, on) {
 
 if (typeof document !== 'undefined') {
   document.addEventListener('change', (e) => {
-    const option = e.target.closest?.('.annotation-menu input[type="radio"]');
+    const option = e.target.closest?.('.resource-visibility-menu input[type="radio"]');
     if (!option) return;
-    const controls = option.closest('.annotation-visibility');
-    if (option.closest('.annotation-menu').dataset.menu === 'encrypt') {
+    const controls = option.closest('.resource-visibility');
+    if (option.closest('.resource-visibility-menu').dataset.menu === 'encrypt') {
       setAnnotationEncryption(controls, option.value === 'encrypted');
     }
     else {
       setChecked(controls.querySelector('.editor-form-access'), option.value === 'public');
     }
-    syncAnnotationVisibility(controls.parentElement);
+    syncResourceVisibility(controls.parentElement);
   });
 
   // Close on a mouse pick or an outside click; arrow keys keep it open
   document.addEventListener('click', (e) => {
-    const menu = e.target.closest?.('.annotation-menu');
+    const menu = e.target.closest?.('.resource-visibility-menu');
     if (menu && e.target.matches('input[type="radio"]') && e.detail) menu.open = false;
-    document.querySelectorAll('.annotation-menu[open]').forEach(open => {
+    document.querySelectorAll('.resource-visibility-menu[open]').forEach(open => {
       if (!open.contains(e.target)) open.open = false;
     });
   });
@@ -1372,7 +1372,7 @@ if (typeof document !== 'undefined') {
   // Fit the menu in the room above it
   document.addEventListener('toggle', (e) => {
     const menu = e.target;
-    if (!menu.matches?.('.annotation-menu') || !menu.open) return;
+    if (!menu.matches?.('.resource-visibility-menu') || !menu.open) return;
     const list = menu.querySelector('fieldset');
     list.style.maxHeight = '';
     let clip = menu.parentElement;
@@ -1384,7 +1384,7 @@ if (typeof document !== 'undefined') {
 
   // Escape closes the menu, not the form
   document.addEventListener('keydown', (e) => {
-    const menu = e.target.closest?.('.annotation-menu[open]');
+    const menu = e.target.closest?.('.resource-visibility-menu[open]');
     if (menu && e.key === 'Escape') {
       e.stopPropagation();
       menu.open = false;
@@ -1418,7 +1418,7 @@ if (typeof document !== 'undefined') {
     if (accessOrEncrypt) {
       syncNotifyInboxDefault(accessOrEncrypt.closest('fieldset, [data-notify-scope]'));
       updateAnnotationStoreAccess(accessOrEncrypt.closest('fieldset'));
-      syncAnnotationVisibility(accessOrEncrypt.closest('.annotation-visibility')?.parentElement);
+      syncResourceVisibility(accessOrEncrypt.closest('.resource-visibility')?.parentElement);
     }
 
     if (cb || e.target.closest?.('.editor-form-access')) updateNanopubAccess(e.target.closest('fieldset'));
