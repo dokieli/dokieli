@@ -452,11 +452,11 @@ function getMessageHTML(key, options = {}, className = '', html = false) {
 }
 
 function getProgressHTML(key) {
-  return `<p class="progress"><span data-i18n="${key}">${i18n.t(`${key}.textContent`)}</span> ${Icon['.fas.fa-circle-notch.fa-spin.fa-fw']}</p>`;
+  return `<p class="do progress"><span data-i18n="${key}">${i18n.t(`${key}.textContent`)}</span> ${Icon['.fas.fa-circle-notch.fa-spin.fa-fw']}</p>`;
 }
 
 function getPartProgressHTML(percent) {
-  return `<p class="progress"><span data-i18n="panel.ohyeah.check.progress-parts">${i18n.t('panel.ohyeah.check.progress-parts.textContent')}</span> ${Icon['.fas.fa-circle-notch.fa-spin.fa-fw']} <span data-i18n="panel.ohyeah.check.progress-parts-percent" data-i18n-percent="${encodeAttribute(percent)}">${i18n.t('panel.ohyeah.check.progress-parts-percent.textContent', { percent })}</span></p>`;
+  return `<p class="do progress"><span data-i18n="panel.ohyeah.check.progress-parts">${i18n.t('panel.ohyeah.check.progress-parts.textContent')}</span> ${Icon['.fas.fa-circle-notch.fa-spin.fa-fw']} <span data-i18n="panel.ohyeah.check.progress-parts-percent" data-i18n-percent="${encodeAttribute(percent)}">${i18n.t('panel.ohyeah.check.progress-parts-percent.textContent', { percent })}</span></p>`;
 }
 
 function getSourceHTML(link) {
@@ -983,7 +983,7 @@ function getCheckSelector(item) {
   return buildRangeSelector(getCombinedRange(ranges));
 }
 
-function getTargetDDHTML(targetId, source, selectorHTML, stateId, checkedAt) {
+function getTargetDDHTML(targetId, source, selectorHTML, checkedAt) {
   return `
       <dd rel="oa:hasTarget" resource="#${targetId}" typeof="oa:SpecificResource">
         <dl class="source">
@@ -993,7 +993,7 @@ function getTargetDDHTML(targetId, source, selectorHTML, stateId, checkedAt) {
         ${selectorHTML}
         <dl class="state">
           <dt data-i18n="panel.ohyeah.target.state.dt">${i18n.t('panel.ohyeah.target.state.dt.textContent')}</dt>
-          <dd><a href="#${stateId}" rel="oa:hasState" typeof="oa:TimeState">${htmlEncode(checkedAt)}</a></dd>
+          <dd rel="oa:hasState" resource="#${targetId}-state" typeof="oa:TimeState"><time content="${encodeAttribute(checkedAt)}" datatype="xsd:dateTime" property="oa:sourceDate">${htmlEncode(checkedAt)}</time></dd>
         </dl>
         <dl class="renderedvia">
           <dt data-i18n="panel.ohyeah.target.renderedvia.dt">${i18n.t('panel.ohyeah.target.renderedvia.dt.textContent')}</dt>
@@ -1002,18 +1002,12 @@ function getTargetDDHTML(targetId, source, selectorHTML, stateId, checkedAt) {
       </dd>`;
 }
 
-// One shared TimeState node; every target of the run references it
 function getTargetsHTML(annotationId, targets, checkedAt) {
-  const stateId = `${annotationId}-state`;
-  const items = targets.map((target, i) => getTargetDDHTML(`${annotationId}-target-${i + 1}`, target.source, target.selectorHTML, stateId, checkedAt)).join('');
+  const items = targets.map((target, i) => getTargetDDHTML(`${annotationId}-target-${i + 1}`, target.source, target.selectorHTML, checkedAt)).join('');
 
   return `
     <dl class="targets">
       <dt data-i18n="panel.ohyeah.target.targets.dt">${i18n.t('panel.ohyeah.target.targets.dt.textContent')}</dt>${items}
-    </dl>
-    <dl class="timestate" about="#${stateId}" typeof="oa:TimeState">
-      <dt data-i18n="panel.ohyeah.target.sourcedate.dt">${i18n.t('panel.ohyeah.target.sourcedate.dt.textContent')}</dt>
-      <dd><time content="${encodeAttribute(checkedAt)}" datatype="xsd:dateTime" property="oa:sourceDate">${htmlEncode(checkedAt)}</time></dd>
     </dl>`;
 }
 
@@ -1053,7 +1047,7 @@ function getClaimHTML(item, numberFormat, checkedAt) {
 
   const explanationHTML = explanations.length ? `
     <details class="ohyeah-why">
-      <summary><span data-i18n="panel.ohyeah.claimcheck.explanation.summary">${i18n.t('panel.ohyeah.claimcheck.explanation.summary.textContent')}</span> ${Config.Button.Info.OhYeahRules}</summary>
+      <summary><span data-i18n="panel.ohyeah.claimcheck.explanation.summary">${i18n.t('panel.ohyeah.claimcheck.explanation.summary.textContent')}</span> <span class="do">${Config.Button.Info.OhYeahRules}</span></summary>
       <ul about="#${annotationId}-rating">${explanations.map(e => `<li property="schema:ratingExplanation">${htmlEncode(e)}</li>`).join('')}</ul>
     </details>` : '';
 
@@ -1219,8 +1213,8 @@ function ensurePartResults(section, { url, model, listClass, percent }) {
   setSectionContent(section, `
     <div about="#${activityId}" id="${activityId}" typeof="prov:Activity">
       ${getSourceHTML(`<a href="${encodeAttribute(url)}" rel="prov:used" target="_blank">${htmlEncode(url)}</a>${modelLink ? ` (${modelLink})` : ''}`)}
-      <p class="ohyeah-parts-summary"></p>
       ${getPartProgressHTML(percent)}
+      <p class="do ohyeah-parts-summary"></p>
       <ul class="ohyeah-cards ${listClass}"></ul>
     </div>`);
 }
@@ -1233,7 +1227,7 @@ function appendPartCards(section, cards) {
 
 function updatePartSummary(section, key, options) {
   section.querySelector('.results .ohyeah-parts-summary')
-    ?.replaceWith(fragmentFromString(domSanitize(getMessageHTML(key, options, 'ohyeah-parts-summary'))));
+    ?.replaceWith(fragmentFromString(domSanitize(getMessageHTML(key, options, 'do ohyeah-parts-summary'))));
 }
 
 function updatePartProgress(section, percent) {
@@ -1315,7 +1309,7 @@ async function findCheckRun(type) {
 function getCachedNoticeHTML(checkedAt) {
   const datetime = formatDateTime(checkedAt);
   const buttonRerun = `<button aria-label="${i18n.t('panel.ohyeah.check.rerun.button.aria-label')}" class="check-rerun" data-i18n="panel.ohyeah.check.rerun.button" title="${i18n.t('panel.ohyeah.check.rerun.button.title')}">${Icon['.fas.fa-rotate']}</button>`;
-  return `<p class="ohyeah-notice ohyeah-cached"><span data-i18n="panel.ohyeah.check.cached" data-i18n-datetime="${encodeAttribute(datetime)}">${i18n.t('panel.ohyeah.check.cached.textContent', { datetime })}</span> ${buttonRerun}</p>`;
+  return `<p class="do ohyeah-notice ohyeah-cached"><span data-i18n="panel.ohyeah.check.cached" data-i18n-datetime="${encodeAttribute(datetime)}">${i18n.t('panel.ohyeah.check.cached.textContent', { datetime })}</span> ${buttonRerun}</p>`;
 }
 
 function showCachedNotice(section, checkedAt) {

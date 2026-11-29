@@ -1572,7 +1572,6 @@
   "panel.ohyeah.source.dt.textContent": "Source",
   "panel.ohyeah.target.renderedvia.dt.textContent": "Rendered via",
   "panel.ohyeah.target.source.dt.textContent": "Source",
-  "panel.ohyeah.target.sourcedate.dt.textContent": "Source date",
   "panel.ohyeah.target.state.dt.textContent": "State",
   "panel.ohyeah.target.targets.dt.textContent": "Targets",
   "panel.ohyeah.tabs.nav.aria-label": "Oh yeah? sections",
