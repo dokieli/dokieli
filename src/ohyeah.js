@@ -1065,7 +1065,7 @@ function getClaimHTML(item, numberFormat, checkedAt) {
         <div about="#${annotationId}-review" typeof="schema:ClaimReview">
           <p class="ohyeah-card-meta" rel="schema:reviewRating" resource="#${annotationId}-rating" typeof="schema:Rating">
             <span class="ohyeah-claim-label"${state.scope === 'document' ? ' hidden=""' : ''}><span property="schema:name">${htmlEncode(getClaimLabel(code))}</span> <span class="ohyeah-code">(<span property="schema:alternateName">${htmlEncode(code)}</span>)</span></span>
-            <span data-i18n="panel.ohyeah.claimcheck.confidence" title="${i18n.t('panel.ohyeah.claimcheck.confidence.title')}">${i18n.t('panel.ohyeah.claimcheck.confidence.textContent')} <data datatype="xsd:decimal" property="schema:ratingValue" value="${Number.isFinite(confidence) ? confidence : ''}">${Number.isFinite(confidence) ? numberFormat.format(confidence) : ''}</data></span>
+            <span rel="schema:additionalProperty" resource="#${annotationId}-confidence" typeof="schema:PropertyValue"><span content="confidence" property="schema:name"></span><span data-i18n="panel.ohyeah.claimcheck.confidence" title="${i18n.t('panel.ohyeah.claimcheck.confidence.title')}">${i18n.t('panel.ohyeah.claimcheck.confidence.textContent')} <data datatype="xsd:decimal" property="schema:value" value="${Number.isFinite(confidence) ? confidence : ''}">${Number.isFinite(confidence) ? numberFormat.format(confidence) : ''}</data></span></span>
           </p>
           <blockquote class="ohyeah-card-text"><p property="schema:claimReviewed">${htmlEncode(item.sentence)}</p></blockquote>
           ${explanationHTML}
@@ -1487,7 +1487,7 @@ function getFallacyHTML(item, numberFormat, checkedAt) {
         <div about="#${annotationId}-review" typeof="schema:Review">
           <p class="ohyeah-card-meta" rel="schema:reviewRating" resource="#${annotationId}-rating" typeof="schema:Rating">
             <span class="ohyeah-claim-label">${getFallacyLabelHTML(code)}</span>
-            <span data-i18n="panel.ohyeah.claimcheck.confidence" title="${i18n.t('panel.ohyeah.claimcheck.confidence.title')}">${i18n.t('panel.ohyeah.claimcheck.confidence.textContent')} <data datatype="xsd:decimal" property="schema:ratingValue" value="${Number.isFinite(confidence) ? confidence : ''}">${Number.isFinite(confidence) ? numberFormat.format(confidence) : ''}</data></span>
+            <span rel="schema:additionalProperty" resource="#${annotationId}-confidence" typeof="schema:PropertyValue"><span content="confidence" property="schema:name"></span><span data-i18n="panel.ohyeah.claimcheck.confidence" title="${i18n.t('panel.ohyeah.claimcheck.confidence.title')}">${i18n.t('panel.ohyeah.claimcheck.confidence.textContent')} <data datatype="xsd:decimal" property="schema:value" value="${Number.isFinite(confidence) ? confidence : ''}">${Number.isFinite(confidence) ? numberFormat.format(confidence) : ''}</data></span></span>
           </p>
           <blockquote class="ohyeah-card-text"><p>${htmlEncode(item.sentence)}</p></blockquote>
           ${definitionHTML}
