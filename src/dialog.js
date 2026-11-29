@@ -3998,6 +3998,114 @@ export function toggleMarkdownMode(e) {
   }
 }
 
+// Generic "save a resource to storage" dialog. Callers pass a contextual title, a getPayload
+// that returns { data, contentType }, and onSaved(url). Reused by the oh-yeah results, the graph
+// diagram, and anywhere a serialized resource needs a location, name, and visibility before a PUT.
+export function saveResource(options = {}) {
+  const {
+    id: dialogId = 'save-resource',
+    title = i18n.t('dialog.save-resource.h2.textContent'),
+    defaultFilename = '',
+    defaultVisibility = 'public',
+    getPayload,
+    onSaved,
+    onClose
+  } = options;
+
+  if (document.getElementById(dialogId)) return;
+
+  const id = `${dialogId}-location`;
+  const action = 'write';
+  const buttonClose = getButtonHTML({ key: 'dialog.save-resource.close.button', button: 'close', buttonClass: 'close', iconSize: 'fa-2x' });
+
+  document.body.appendChild(fragmentFromString(`
+    <aside aria-labelledby="${dialogId}-label" class="do on" dir="${Config.User.UI.LanguageDir}" id="${dialogId}" lang="${Config.User.UI.Language}" rel="schema:hasPart" resource="#${dialogId}" xml:lang="${Config.User.UI.Language}">
+      <h2 id="${dialogId}-label" property="schema:name">${htmlEncode(title)}</h2>
+      ${buttonClose}
+      <div class="info"></div>
+      <form class="save-resource-form">
+        <fieldset id="${id}-fieldset"></fieldset>
+        ${resourceVisibilityHTML(dialogId, { isPublic: defaultVisibility === 'public', encrypted: false })}
+        <div class="dialog-form-footer">
+          <button class="cancel" data-i18n="dialog.save-resource.cancel.button" type="button">${i18n.t('dialog.save-resource.cancel.button.textContent')}</button>
+          <button class="save" data-i18n="dialog.save-resource.save.button" type="submit">${i18n.t('dialog.save-resource.save.button.textContent')}</button>
+        </div>
+        <p class="response-message" role="status"></p>
+      </form>
+    </aside>
+  `));
+
+  const aside = document.getElementById(dialogId);
+  const close = () => { aside.parentNode?.removeChild(aside); onClose?.(); };
+  const message = (html) => aside.querySelector('.response-message').replaceChildren(fragmentFromString(domSanitize(html)));
+
+  const fieldset = aside.querySelector('#' + id + '-fieldset');
+  setupResourceBrowser(fieldset, id, action, { defaultFilename });
+  attachBrowseStoragePopup(id, action);
+
+  aside.addEventListener('click', (e) => {
+    if (e.target.closest('button.close') || e.target.closest('button.cancel')) {
+      e.preventDefault();
+      close();
+    }
+  });
+
+  aside.querySelector('.save-resource-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const saveButton = aside.querySelector('button.save');
+
+    const baseUrlValue = (aside.querySelector('#' + id + '-input')?.value || '').trim();
+    const filenameValue = (aside.querySelector('#' + id + '-filename')?.value || '').trim();
+
+    let storageIRI = '';
+    try {
+      if (baseUrlValue) {
+        const baseHref = baseUrlValue.slice(-1) === '/' ? baseUrlValue : baseUrlValue + '/';
+        storageIRI = filenameValue ? new URL(filenameValue, baseHref).href : baseHref;
+      }
+    }
+    catch {
+      storageIRI = '';
+    }
+
+    if (!storageIRI || !/^https?:\/\/[^/]+\//.test(storageIRI) || storageIRI.slice(-1) === '/') {
+      message(`<span class="error" data-i18n="dialog.save-resource.error.missing-location">${i18n.t('dialog.save-resource.error.missing-location.textContent')}</span>`);
+      return;
+    }
+
+    const encrypted = !!aside.querySelector('.editor-form-encrypt')?.checked && isUnlocked();
+    const publicAccess = !!aside.querySelector('.editor-form-access')?.checked && !encrypted;
+
+    saveButton.disabled = true;
+    message(`<span data-i18n="dialog.save-resource.saving">${i18n.t('dialog.save-resource.saving.textContent')}</span>`);
+
+    try {
+      let { data, contentType = 'text/html' } = await getPayload();
+      if (encrypted) {
+        data = await encryptArticlePayload(data, storageIRI);
+      }
+
+      const response = await Config.Storage.put(storageIRI, data, contentType, null, { contentType });
+
+      if (publicAccess) {
+        await setPublicRead(storageIRI, true).catch(err => console.warn('dokieli: could not set public read for ' + storageIRI, err));
+      }
+
+      let url = response?.headers?.get?.('Location') || response?.url || storageIRI;
+      url = sanitizeIRI(url);
+      message(`<span class="success" data-i18n="dialog.save-resource.success">${i18n.t('dialog.save-resource.success.textContent')}</span> <a href="${url}" rel="noopener" target="_blank">${htmlEncode(url)}</a>`);
+      onSaved?.(url);
+    }
+    catch (error) {
+      console.warn('dokieli: could not save resource', error);
+      saveButton.disabled = false;
+      message(`<span class="error" data-i18n="dialog.save-resource.error.failed">${i18n.t('dialog.save-resource.error.failed.textContent')}</span>`);
+    }
+  });
+
+  return aside;
+}
+
 export async function saveAsDocument(e) {
   if (e) {
     e.target.closest('button').disabled = true;

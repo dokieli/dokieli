@@ -22,8 +22,8 @@ import { getButtonHTML, getExperimentalBadgeHTML } from './ui/buttons.js';
 import { Icon } from './ui/icons.js';
 import { fragmentFromString, getNodeLanguage, selectArticleNode } from './utils/html.js';
 import { htmlEncode, domSanitize } from './utils/sanitization.js';
-import { generateAttributeId, getHash } from './util.js';
-import { getFragmentOrLastPath, isLocalhost } from './uri.js';
+import { generateAttributeId, getDateTimeISO, getHash } from './util.js';
+import { getFragmentOrLastPath, getLastPathSegment, isLocalhost } from './uri.js';
 import { requestOriginConsent } from './consent.js';
 import { searchWikidataEntities } from './services.js';
 import { loadNanopubLibrary } from './nanopub.js';
@@ -32,7 +32,8 @@ import { extractEntitiesFromText, NAME_LANGUAGES } from './nlp.js';
 import { showVisualisationGraph } from './viz.js';
 import { getDocument } from './doc.js';
 import { RDAP_BOOTSTRAP_URL, lookupDomain } from './rdap.js';
-import { replyToResource, hideDocumentMenu } from './dialog.js';
+import { replyToResource, hideDocumentMenu, saveResource } from './dialog.js';
+import { isPublicRead } from './access.js';
 import { extensionFetch } from './auth.js';
 import { fitSidePanelToTabs, initializeNotificationsResize, openSidePanel } from './activity.js';
 import { getDeviceStorageItem, setDeviceStorageItem, removeDeviceStorageItem } from './storage.js';
@@ -743,6 +744,13 @@ function initPanelEvents(aside) {
       return;
     }
 
+    const saveResults = e.target.closest('button.ohyeah-save-results');
+    if (saveResults) {
+      const section = saveResults.closest('section');
+      saveCheckResults(section, section?.id === 'claimcheck-results' ? 'claim' : 'fallacy', saveResults);
+      return;
+    }
+
     const claim = e.target.closest('#claimcheck-results li[data-start], #fallacycheck-results li[data-start]');
     if (claim && !e.target.closest('a')) {
       showClaimInText(Number(claim.dataset.start), Number(claim.dataset.end));
@@ -1253,6 +1261,80 @@ function showPartError(section, error, errorKey) {
   section.querySelector('.results > div')?.insertAdjacentHTML('beforeend', domSanitize(partial + html));
 }
 
+// Prefixes the extracted activity needs to parse as RDFa once it leaves this document
+const ACTIVITY_PREFIXES = 'prov: http://www.w3.org/ns/prov# oa: http://www.w3.org/ns/oa# schema: http://schema.org/ dcterms: http://purl.org/dc/terms/ rdf: http://www.w3.org/1999/02/22-rdf-syntax-ns# xsd: http://www.w3.org/2001/XMLSchema#';
+
+function getCheckDocTitle(type) {
+  return i18n.t(`panel.ohyeah.${type === 'claim' ? 'claimcheck' : 'fallacycheck'}.h3.textContent`);
+}
+
+// The run's prov:Activity as a standalone resource; fragment IRIs resolve against the new URL
+function serializeActivity(section, docTitle) {
+  const activity = section.querySelector('.results [typeof~="prov:Activity"]');
+  if (!activity) return '';
+
+  const lang = encodeAttribute(Config.User.UI.Language);
+  const dir = encodeAttribute(Config.User.UI.LanguageDir);
+  const html = `<!DOCTYPE html>
+<html dir="${dir}" lang="${lang}" prefix="${ACTIVITY_PREFIXES}" xml:lang="${lang}">
+<head><meta charset="utf-8" /><title>${htmlEncode(docTitle)}</title></head>
+<body>${activity.outerHTML}</body>
+</html>`;
+
+  // getDocument drops .do nodes (transient/UI buttons) and normalizes, sanitizes, formats, like the document save paths
+  return getDocument(html, { ...Config.DOMProcessing, format: true, sanitize: true, normalize: true });
+}
+
+function getResultsActionsHTML() {
+  const button = getButtonHTML({ button: 'upload', key: 'panel.ohyeah.save-results.button', buttonClass: 'ohyeah-save-results', buttonType: 'button' });
+  return `<p class="do ohyeah-results-actions">${button}</p>`;
+}
+
+function addResultsActions(section) {
+  const activity = section.querySelector('.results [typeof~="prov:Activity"]');
+  if (!activity || activity.querySelector('.ohyeah-results-actions')) return;
+
+  const summary = activity.querySelector('.ohyeah-parts-summary');
+  const html = domSanitize(getResultsActionsHTML());
+  if (summary) summary.insertAdjacentHTML('beforebegin', html);
+  else activity.insertAdjacentHTML('beforeend', html);
+}
+
+// Sentences examined is the run's coverage; the flagged count is derivable from the annotations, so it is not stored
+function addActivityCoverage(section, total) {
+  const activity = section.querySelector('.results [typeof~="prov:Activity"]');
+  if (!activity || !Number.isFinite(total) || activity.querySelector('.ohyeah-coverage')) return;
+
+  const id = generateAttributeId();
+  const html = domSanitize(`
+    <dl class="ohyeah-coverage" rel="schema:additionalProperty" resource="#${id}" typeof="schema:PropertyValue">
+      <dt data-i18n="panel.ohyeah.coverage.examined.dt">${i18n.t('panel.ohyeah.coverage.examined.dt.textContent')}</dt>
+      <dd><span content="sentencesExamined" property="schema:name"></span><data datatype="xsd:nonNegativeInteger" property="schema:value" value="${total}">${total}</data></dd>
+    </dl>`);
+  const source = activity.querySelector('.query-source');
+  if (source) source.insertAdjacentHTML('afterend', html);
+  else activity.insertAdjacentHTML('afterbegin', html);
+}
+
+function saveCheckResults(section, type, button) {
+  const docTitle = getCheckDocTitle(type);
+  const basename = getLastPathSegment(Config.DocumentURL);
+  const kind = type === 'claim' ? 'claims' : 'fallacies';
+  const timestamp = getDateTimeISO().replace(/[^\w]+/ig, '');
+  const defaultFilename = `${basename}.${kind}.${timestamp}.html`;
+
+  const aside = saveResource({
+    id: `save-resource-${type}`,
+    title: i18n.t(`panel.ohyeah.${type === 'claim' ? 'claimcheck' : 'fallacycheck'}.save.h2.textContent`),
+    defaultFilename,
+    defaultVisibility: isPublicRead(Config.DocumentURL) ? 'public' : 'private',
+    getPayload: () => ({ data: serializeActivity(section, docTitle), contentType: 'text/html' }),
+    onClose: () => { if (button) button.disabled = false; }
+  });
+
+  if (aside && button) button.disabled = true;
+}
+
 const CHECK_RUN_STORAGE_PREFIX = 'DO.OhYeah.CheckRun';
 
 async function getTextHash() {
@@ -1337,6 +1419,8 @@ function showStoredClaimRun(section, entry) {
   appendPartCards(section, (state.scope === 'document' ? checkWorthy : items).map(item => getClaimHTML(item, numberFormat, entry.checkedAt)).join(''));
   updatePartSummary(section, 'panel.ohyeah.claimcheck.summary.p', { count: checkWorthy.length, total: entry.total });
   removePartProgress(section);
+  addResultsActions(section);
+  addActivityCoverage(section, entry.total);
   showCachedNotice(section, entry.checkedAt);
 }
 
@@ -1359,6 +1443,8 @@ function showStoredFallacyRun(section, entry) {
   appendPartCards(section, items.map(item => getFallacyHTML(item, numberFormat, entry.checkedAt)).join(''));
   updatePartSummary(section, 'panel.ohyeah.fallacycheck.summary.p', { count: items.length, total: entry.total });
   removePartProgress(section);
+  addResultsActions(section);
+  addActivityCoverage(section, entry.total);
   showCachedNotice(section, entry.checkedAt);
 }
 
@@ -1444,6 +1530,8 @@ async function showClaimCheckResults(section, button) {
     setSectionContent(section, getMessageHTML('panel.ohyeah.claimcheck.none.p'));
   }
 
+  addResultsActions(section);
+  addActivityCoverage(section, total);
   saveCheckRun('claim', { checkedAt, model, items: runItems, total });
 }
 
@@ -1558,6 +1646,8 @@ async function showFallacyCheckResults(section, button) {
     setSectionContent(section, getMessageHTML('panel.ohyeah.fallacycheck.none.p'));
   }
 
+  addResultsActions(section);
+  addActivityCoverage(section, total);
   saveCheckRun('fallacy', { checkedAt, model, items: runItems, total });
 }
 

@@ -3421,7 +3421,8 @@ color:var(--do-color-fg-secondary);
 }
 #document-ohyeah .ohyeah-actions button,
 #document-ohyeah button.claim-check,
-#document-ohyeah button.fallacy-check {
+#document-ohyeah button.fallacy-check,
+#document-ohyeah button.ohyeah-save-results {
 display:inline-flex;
 align-items:center;
 gap:0.5em;
@@ -3440,7 +3441,9 @@ cursor:pointer;
 #document-ohyeah button.claim-check:not([disabled]):hover,
 #document-ohyeah button.claim-check:not([disabled]):focus,
 #document-ohyeah button.fallacy-check:not([disabled]):hover,
-#document-ohyeah button.fallacy-check:not([disabled]):focus {
+#document-ohyeah button.fallacy-check:not([disabled]):focus,
+#document-ohyeah button.ohyeah-save-results:not([disabled]):hover,
+#document-ohyeah button.ohyeah-save-results:not([disabled]):focus {
 color:var(--do-color-accent-strong);
 background-color:var(--do-color-accent-bg);
 fill:var(--do-color-accent-strong);
@@ -3448,7 +3451,8 @@ transition:background-color 0.2s, color 0.2s, fill 0.2s;
 }
 #document-ohyeah .ohyeah-actions button[disabled],
 #document-ohyeah button.claim-check[disabled],
-#document-ohyeah button.fallacy-check[disabled] {
+#document-ohyeah button.fallacy-check[disabled],
+#document-ohyeah button.ohyeah-save-results[disabled] {
 opacity:0.6;
 cursor:default;
 }
@@ -3553,11 +3557,16 @@ margin:0;
 padding:0;
 list-style-type:none;
 }
+#document-ohyeah .ohyeah-results-actions {
+margin:0 0 0.5em 0;
+}
 /* Target markup stays in the data; the card shows the sentence itself */
 #document-ohyeah .ohyeah-card .targets,
-#document-ohyeah .ohyeah-card .timestate,
-#document-ohyeah .ohyeah-group .targets,
-#document-ohyeah .ohyeah-group .timestate {
+#document-ohyeah .ohyeah-group .targets {
+display:none;
+}
+/* Coverage count is data for the saved resource; the panel shows the running summary instead */
+#document-ohyeah .ohyeah-coverage {
 display:none;
 }
 #document-ohyeah .ohyeah-card {
