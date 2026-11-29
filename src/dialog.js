@@ -2177,7 +2177,7 @@ export function setupResourceBrowser(parent, id, action, options){
     : '';
 
   var urlLabel = (action === 'write' && Config.User?.GitForge) ? 'URL or repo URL' : 'URL';
-  sanitizeInsertAdjacentHTML(parent, 'beforeend', `<div id="${id}"${containersOnlyAttr}><label for="${id}-input">${urlLabel}</label> <input dir="ltr" id="${id}-input" name="${id}-input" placeholder="https://example.org/path/to/" required="" type="url" value="${defaultDirUrl}" /><button data-i18n="browser.browse-location.button" id="${id}-update" ${defaultDirUrl ? '' : 'disabled="disabled"'} title="${i18n.t('browser.browse-location.button.textContent')}">${i18n.t('browser.browse-location.button.textContent')}</button>${createContainerButton}${filenameField}</div>${createContainerDiv}<div id="${id}-listing"></div>`);
+  sanitizeInsertAdjacentHTML(parent, 'beforeend', `<div class="resource-browser" id="${id}"${containersOnlyAttr}><label for="${id}-input">${urlLabel}</label> <input dir="ltr" id="${id}-input" name="${id}-input" placeholder="https://example.org/path/to/" required="" type="url" value="${defaultDirUrl}" /><button data-i18n="browser.browse-location.button" id="${id}-update" ${defaultDirUrl ? '' : 'disabled="disabled"'} title="${i18n.t('browser.browse-location.button.textContent')}">${i18n.t('browser.browse-location.button.textContent')}</button>${createContainerButton}${filenameField}</div>${createContainerDiv}<div id="${id}-listing"></div>`);
 
   // var inputBox = document.getElementById(id);
   var createContainer = document.getElementById(id + '-create-container');
@@ -2759,7 +2759,7 @@ export function attachBrowseStoragePopup(id, action) {
           <label data-i18n="dialog.browse-storage.selected-path.label" for="browse-storage-selected-path">${i18n.t('dialog.browse-storage.selected-path.label.textContent')}</label>
           <input id="browse-storage-selected-path" readonly="readonly" type="text" value="${priorURL}" />
         </div>
-        <div class="browse-storage-actions">
+        <div class="dialog-form-footer">
           <button class="cancel" type="button" data-i18n="dialog.browse-storage.cancel.button">${i18n.t('dialog.browse-storage.cancel.button.textContent')}</button>
           <button class="create select-folder" type="button" data-i18n="dialog.browse-storage.select-folder.button">${i18n.t('dialog.browse-storage.select-folder.button.textContent')}</button>
         </div>
@@ -4306,7 +4306,7 @@ export async function saveAsDocument(e) {
 
       ${accessibilityReport}
 
-      <div class="save-as-actions">
+      <div class="dialog-form-footer">
         <button class="cancel" type="button" data-i18n="dialog.save-as-document.cancel.button">${i18n.t('dialog.save-as-document.cancel.button.textContent')}</button>
         <button class="create save-changes" type="submit" data-i18n="dialog.save-as-document.save-changes.button" title="${i18n.t('dialog.save-as-document.save-changes.button.title')}">${i18n.t('dialog.save-as-document.save-changes.button.textContent')}</button>
       </div>

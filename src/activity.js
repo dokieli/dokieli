@@ -616,8 +616,10 @@ export function showLocationDialog(kind, containerIRI, mode, options = {}) {
         ${chooseLocation}
         ${chooseVisibility}
       </div>
-      <button class="cancel" data-i18n="${prefix}.cancel.button" title="${i18n.t(`${prefix}.cancel.button.title`)}" type="button">${i18n.t(`${prefix}.cancel.button.textContent`)}</button>
-      <button class="submit" data-i18n="${prefix}.${submitKey}.button" title="${i18n.t(`${prefix}.${submitKey}.button.title`)}" type="button">${i18n.t(`${prefix}.${submitKey}.button.textContent`)}</button>
+      <div class="dialog-form-footer">
+        <button class="cancel" data-i18n="${prefix}.cancel.button" title="${i18n.t(`${prefix}.cancel.button.title`)}" type="button">${i18n.t(`${prefix}.cancel.button.textContent`)}</button>
+        <button class="submit" data-i18n="${prefix}.${submitKey}.button" title="${i18n.t(`${prefix}.${submitKey}.button.title`)}" type="button">${i18n.t(`${prefix}.${submitKey}.button.textContent`)}</button>
+      </div>
     </aside>
   `));
 

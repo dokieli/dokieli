@@ -1741,7 +1741,11 @@ margin-top:0;
 #save-as-document .save-as-tabs > div.selected {
 display:block;
 }
-#save-as-document fieldset#location-save-as-fieldset,
+.do fieldset:has(> .resource-browser) {
+border:none;
+padding:0;
+margin:0 0 1em 0;
+}
 #save-as-document fieldset.save-as-asset-handling {
 border:none;
 padding:0;
@@ -1753,42 +1757,43 @@ padding:0;
 margin-bottom:0.4em;
 color:var(--do-color-fg);
 }
-#save-as-document :is(#location-save-as, #location-inbox, #location-annotation-service) {
+/* Shared layout for setupResourceBrowser rows: label | URL input (fills) | Browse, filename on row 2 */
+.do .resource-browser {
 display:grid;
 grid-template-columns:auto 1fr auto;
 align-items:center;
 column-gap:0.75em;
 row-gap:0.5em;
 }
-#save-as-document :is(#location-save-as, #location-inbox, #location-annotation-service) > label[for$="-input"] {
+.do .resource-browser > label[for$="-input"] {
 grid-column:1;
 grid-row:1;
 margin:0;
 min-width:0 !important;
 }
-#save-as-document :is(#location-save-as, #location-inbox, #location-annotation-service) > input[id$="-input"] {
+.do .resource-browser > input[id$="-input"] {
 grid-column:2;
 grid-row:1;
 min-width:0;
 width:100%;
 box-sizing:border-box;
 }
-#save-as-document :is(#location-save-as, #location-inbox, #location-annotation-service) > button[id$="-update"] {
+.do .resource-browser > button[id$="-update"] {
 grid-column:3;
 grid-row:1;
 margin:0 !important;
 }
-#save-as-document #location-save-as > label[for$="-filename"] {
+.do .resource-browser > label[for$="-filename"] {
 grid-column:1;
 grid-row:2;
 margin:0;
 min-width:0 !important;
 }
-#save-as-document #location-save-as > #location-save-as-filename {
+.do .resource-browser > input[id$="-filename"] {
 grid-column:2 / -1;
 grid-row:2;
 min-width:0;
-width:100%;
+width:calc(100% - 0.5em);
 box-sizing:border-box;
 }
 #save-as-document .container-empty em {
@@ -1969,23 +1974,24 @@ padding-top:0.75em;
 cursor:pointer;
 font-weight:bold;
 }
-#save-as-document .save-as-actions {
+/* Shared footer for dialog forms: actions grouped to the right, cancel flat, primary default */
+.do .dialog-form-footer {
 display:flex;
 justify-content:flex-end;
 align-items:center;
 gap:0.5em;
 margin-top:1em;
 }
-#save-as-document .save-as-actions button {
+.do .dialog-form-footer button {
 margin:0 !important;
 }
-#save-as-document .save-as-actions button.cancel {
+.do .dialog-form-footer button.cancel {
 background-color:var(--do-color-bg) !important;
 color:var(--do-color-fg) !important;
 border:1px solid var(--do-color-border) !important;
 box-shadow:none !important;
 }
-#save-as-document .save-as-actions button.cancel:hover {
+.do .dialog-form-footer button.cancel:hover {
 border-color:var(--do-color-accent-hover) !important;
 }
 
@@ -2195,24 +2201,6 @@ background:var(--do-color-bg);
 border:1px solid var(--do-color-border);
 border-radius:0.25em;
 padding:0.4em 0.6em;
-}
-#browse-storage .browse-storage-actions {
-display:flex;
-justify-content:flex-end;
-align-items:center;
-gap:0.5em;
-}
-#browse-storage .browse-storage-actions button {
-margin:0 !important;
-}
-#browse-storage .browse-storage-actions button.cancel {
-background-color:var(--do-color-bg) !important;
-color:var(--do-color-fg) !important;
-border:1px solid var(--do-color-border) !important;
-box-shadow:none !important;
-}
-#browse-storage .browse-storage-actions button.cancel:hover {
-border-color:var(--do-color-accent-hover) !important;
 }
 
 #share-resource.do.on #share-resource-address-book {
