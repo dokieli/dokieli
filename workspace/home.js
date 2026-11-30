@@ -111,7 +111,8 @@ function showDocumentActions() {
   const node = document.getElementById('workspace-document-actions');
   if (!node) return;
   removeChildren(node);
-  sanitizeInsertAdjacentHTML(node, 'afterbegin', `<li>${Config.Button.Menu.Open}</li>`);
+  // Starting a new document next to opening one
+  sanitizeInsertAdjacentHTML(node, 'afterbegin', `<li>${Config.Button.Menu.New}</li><li>${Config.Button.Menu.Open}</li>`);
 }
 
 function showGreeting() {

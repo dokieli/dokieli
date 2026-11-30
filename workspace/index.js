@@ -27,7 +27,6 @@ import { showUserSigninSignout } from '../src/auth.js';
 import { emitDocEvent, eventButtonClose, eventButtonInfo, eventButtonSignIn, eventButtonSignOut } from '../src/events.js';
 import { lazyImport } from '../src/utils/lazy.js';
 import { removeChildren } from '../src/utils/html.js';
-import { sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
 import { initNotifications } from './notifications.js';
 import { initAccountMenu, showAccountMenu } from './account.js';
 
@@ -71,7 +70,6 @@ export async function initWorkspace(url) {
     loadDialogs().then(() => button.click());
   }, true);
 
-  sanitizeInsertAdjacentHTML(document.getElementById('workspace-actions'), 'afterbegin', `<li>${Config.Button.Menu.New}</li>`);
   showWorkspaceUserInfo();
   document.addEventListener('dokieli:auth-ready', showWorkspaceUserInfo);
   initNotifications();
