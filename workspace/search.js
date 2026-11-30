@@ -224,7 +224,7 @@ function getResultHTML(result) {
     meta = details ? `<dl>${details}</dl>` : '';
   }
   else {
-    meta = `<span>${htmlEncode(getPlace(href))}${result.datetime ? ` · ${getTimeHTML(result.datetime)}` : ''}</span>`;
+    meta = `<span>${htmlEncode(getPlace(href))}${result.datetime ? ` - ${getTimeHTML(result.datetime)}` : ''}</span>`;
   }
   return `<li class="${kind}-result"><span data-i18n="search.type.${kind}.label">${i18n.t(`search.type.${kind}.label.textContent`)}</span><a href="${htmlEncode(href)}">${htmlEncode(title)}</a>${summary}${tags}${meta}</li>`;
 }
