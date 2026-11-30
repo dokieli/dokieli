@@ -2587,8 +2587,8 @@ function downloadBlobAsFile(blob, filename) {
 export async function openResource(iri, options) {
   options = options || {};
 
-  // App pages are not documents, so open it in a page of its own
-  if (Config.AppPage) {
+  // Workspace pages are not documents, so open it in a page of its own
+  if (Config.WorkspacePage) {
     window.location.assign('/?open=' + encodeURIComponent(iri));
     return;
   }
@@ -2800,8 +2800,8 @@ export function showNewDocument(e) {
     const formValues = getFormValues(form);
     // console.log(formValues)
 
-    // App pages are not documents, so start it in a page of its own
-    if (Config.AppPage) {
+    // Workspace pages are not documents, so start it in a page of its own
+    if (Config.WorkspacePage) {
       window.location.assign('new?template=' + encodeURIComponent((formValues[id] || 'new-document-article').replace('new-document-', '')));
       return;
     }

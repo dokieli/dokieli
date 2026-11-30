@@ -975,7 +975,7 @@ async function showAnnotationSources(agent, visibility, { instances, containers 
   }));
 }
 
-// Annotations about any document, read item by item, for pages that are not documents, e.g., the dashboard
+// Annotations about any document, read item by item, for pages that are not documents, e.g., the workspace
 // TODO: Replace with SPARQL queries over the search index once it exists: much faster, and no client-side filtering
 async function getAnnotationNotes(iris, options = {}) {
   const notes = [];
@@ -2363,7 +2363,7 @@ async function showAnnotationUncached(noteIRI, g, options) {
       return noteIRI;
     }
 
-    // anyTarget is for pages that are not the annotated document, e.g., the dashboard
+    // anyTarget is for pages that are not the annotated document, e.g., the workspace
     if (!options.anyTarget && targetOrSource && !(targetOrSource.startsWith(documentURL) || 'targetInPreferredIRI' in options || 'targetInSameAs' in options)){
       return;
     }

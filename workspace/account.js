@@ -31,16 +31,16 @@ export function showAccountMenu(node) {
   const t = key => htmlEncode(i18n.t(key));
   const icon = key => Icon[key].replace('<svg ', '<svg aria-hidden="true" ');
   // The same icons as the sidebar's links to these views
-  const navIcon = view => document.querySelector(`#dashboard-nav a[href$="${view}"] svg`)?.outerHTML || '';
+  const navIcon = view => document.querySelector(`#workspace-nav a[href$="${view}"] svg`)?.outerHTML || '';
 
   sanitizeInsertAdjacentHTML(node, 'beforeend', `
-    <button aria-controls="${MenuId}" aria-expanded="false" class="account" data-i18n="app.account.button" title="${t('app.account.button.title')}" type="button">${image} <span>${htmlEncode(name)}</span> ${icon('.fas.fa-caret-down')}</button>
-    <div aria-label="${t('app.account.button.title')}" hidden="" id="${MenuId}" role="region">
+    <button aria-controls="${MenuId}" aria-expanded="false" class="account" data-i18n="workspace.account.button" title="${t('workspace.account.button.title')}" type="button">${image} <span>${htmlEncode(name)}</span> ${icon('.fas.fa-caret-down')}</button>
+    <div aria-label="${t('workspace.account.button.title')}" hidden="" id="${MenuId}" role="region">
       <p about="${htmlEncode(iri)}" typeof="schema:Person"><strong property="schema:name">${htmlEncode(name)}</strong></p>
-      <p class="webid"><a href="${htmlEncode(iri)}" rel="schema:url" title="${t('app.account.webid.a.title')}">${htmlEncode(iri)}</a> <button class="copy-webid" data-i18n="app.account.copy.button" title="${t('app.account.copy.button.title')}" type="button">${icon('.fas.fa-copy')}<span>${t('app.account.copy.button.textContent')}</span></button></p>
+      <p class="webid"><a href="${htmlEncode(iri)}" rel="schema:url" title="${t('workspace.account.webid.a.title')}">${htmlEncode(iri)}</a> <button class="copy-webid" data-i18n="workspace.account.copy.button" title="${t('workspace.account.copy.button.title')}" type="button">${icon('.fas.fa-copy')}<span>${t('workspace.account.copy.button.textContent')}</span></button></p>
       <ul>
-        <li><a data-i18n="app.account.profile.a" href="#profile">${navIcon('profile')} <span>${t('app.account.profile.a.textContent')}</span></a></li>
-        <li><a data-i18n="app.account.settings.a" href="#settings">${navIcon('settings')} <span>${t('app.account.settings.a.textContent')}</span></a></li>
+        <li><a data-i18n="workspace.account.profile.a" href="#profile">${navIcon('profile')} <span>${t('workspace.account.profile.a.textContent')}</span></a></li>
+        <li><a data-i18n="workspace.account.settings.a" href="#settings">${navIcon('settings')} <span>${t('workspace.account.settings.a.textContent')}</span></a></li>
         <li>${Config.Button.Menu.SignOut}</li>
       </ul>
     </div>`);
@@ -48,7 +48,7 @@ export function showAccountMenu(node) {
 
 // Once for the page: the menu opens from its button and closes on choosing something, clicking elsewhere or Escape
 export function initAccountMenu() {
-  const node = document.getElementById('dashboard-user-info');
+  const node = document.getElementById('workspace-user-info');
   if (!node) return;
   const menu = () => document.getElementById(MenuId);
   const button = () => node.querySelector('button.account');
@@ -68,8 +68,8 @@ export function initAccountMenu() {
       try {
         await navigator.clipboard.writeText(Config.User.IRI);
         const label = copy.querySelector('span');
-        label.textContent = i18n.t('app.account.copied.span.textContent');
-        setTimeout(() => { label.textContent = i18n.t('app.account.copy.button.textContent'); }, 1500);
+        label.textContent = i18n.t('workspace.account.copied.span.textContent');
+        setTimeout(() => { label.textContent = i18n.t('workspace.account.copy.button.textContent'); }, 1500);
       }
       catch (error) {
         console.warn('dokieli: could not copy the WebID', error);

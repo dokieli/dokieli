@@ -61,7 +61,7 @@ const DO = window.DO ?? {
       });
     },
 
-    // start is the entry's own init, e.g., the document menu or the app
+    // start is the entry's own init, e.g., the document menu or the workspace
     load: function(start) {
       initTheme();
 

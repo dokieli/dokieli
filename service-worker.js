@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dokieli-app-cache-v8';
+const CACHE_NAME = 'dokieli-app-cache-v9';
 
 const OFFLINE_SHELL = '/offline.html';
 
@@ -19,14 +19,15 @@ const STATIC_ASSETS = new Set([
   '/media/css/dokieli.css',
   '/media/images/logo.png',
   '/scripts/dokieli.js',
-  '/scripts/app.js'
+  '/scripts/workspace.js'
 ]);
 
 // Network-first, cache only as an offline fallback.
 const HTML_PAGES = new Set([
   '/',
   '/index.html',
-  '/docs'
+  '/docs',
+  '/workspace/'
 ]);
 
 self.addEventListener('install', (event) => {

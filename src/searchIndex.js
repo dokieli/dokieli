@@ -15,7 +15,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// An index of the user's documents for search and the dashboard, in their storage and readable by them only
+// An index of the user's documents for search and the workspace, in their storage and readable by them only
 import Config from './config.js';
 import { getTypeRegistrations, addTypeRegistration } from './activity.js';
 import rdf from 'rdf-ext';

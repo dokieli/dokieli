@@ -41,13 +41,13 @@ const NoteLists = {
   'annotations-list': { kind: 'recent-annotations', limit: ViewLimit, skeletons: 5 }
 };
 
-// Document lists by section id; the dashboard keeps its cached results under 'documents'
+// Document lists by section id; home keeps its cached results under 'documents'
 const DocumentLists = {
   'continue-writing': { limit: RecentDocumentsLimit, cacheKey: 'documents' },
   'documents-list': { limit: ViewLimit, cacheKey: 'documents-list', maxContainers: 60 }
 };
 
-export function initDashboard() {
+export function initHome() {
   showDocumentActions();
   showGreeting();
   initDocumentList('continue-writing');
@@ -99,7 +99,7 @@ function onAuthReady(refresh) {
   if (authRefreshers.length > 1) return;
   const handler = () => {
     authReady = true;
-    dashboardCache = undefined;
+    homeCache = undefined;
     noteRequests.clear();
     authRefreshers.forEach(r => r());
   };
@@ -108,19 +108,19 @@ function onAuthReady(refresh) {
 }
 
 function showDocumentActions() {
-  const node = document.getElementById('dashboard-document-actions');
+  const node = document.getElementById('workspace-document-actions');
   if (!node) return;
   removeChildren(node);
   sanitizeInsertAdjacentHTML(node, 'afterbegin', `<li>${Config.Button.Menu.Open}</li>`);
 }
 
 function showGreeting() {
-  const h1 = document.querySelector('#dashboard-view h1');
+  const h1 = document.querySelector('#home-view h1');
   if (!h1) return;
   const hour = new Date().getHours();
   const part = (hour < 12) ? 'morning' : (hour < 18) ? 'afternoon' : 'evening';
   const name = Config.User.Name;
-  const key = name ? `dashboard.greeting.${part}-name` : `dashboard.greeting.${part}`;
+  const key = name ? `workspace.greeting.${part}-name` : `workspace.greeting.${part}`;
 
   // The language switcher re-translates data-i18n, with data-i18n-name as the variable
   h1.setAttribute('data-i18n', key);
@@ -145,7 +145,7 @@ async function showDocuments(id) {
   // A restored user is still signing in, so their storage is still to be read
   const pending = Config.User.IRI && !authReady;
   const readingStorage = !!(Config.Session?.isActive && Config.User.Storage?.length);
-  if (readingStorage || pending) setStatus(status, 'dashboard.continue-writing.loading');
+  if (readingStorage || pending) setStatus(status, 'workspace.continue-writing.loading');
 
   const collections = (await getDeviceStorageDocuments()).filter(collection => collection.id !== here).slice(0, limit * 2);
   const locals = await Promise.all(collections.map(async collection => ({ collection, latest: await getDeviceStorageItem(collection.items[0]) })));
@@ -177,12 +177,12 @@ async function showDocuments(id) {
   };
 
   // Local copies and the last storage results show straight away, the storage's documents replace them when read
-  const cached = Config.User.IRI ? ((await getDashboardCache())[cacheKey] || []) : [];
+  const cached = Config.User.IRI ? ((await getHomeCache())[cacheKey] || []) : [];
   let count = await render(cached, readingStorage || pending);
   if (count === false) return;
   if (readingStorage) {
     const storageDocuments = await getStorageDocuments(limit, maxContainers);
-    if (storageDocuments.length) setDashboardCache(cacheKey, storageDocuments);
+    if (storageDocuments.length) setHomeCache(cacheKey, storageDocuments);
     count = await render(storageDocuments.length ? storageDocuments : cached, false);
     if (count === false) return;
   }
@@ -192,7 +192,7 @@ async function showDocuments(id) {
       status.hidden = true;
     }
     else {
-      setStatus(status, Config.User.IRI ? 'dashboard.continue-writing.empty' : 'dashboard.continue-writing.signed-out');
+      setStatus(status, Config.User.IRI ? 'workspace.continue-writing.empty' : 'workspace.continue-writing.signed-out');
     }
   }
 }
@@ -264,10 +264,10 @@ async function showNoteList(id, getNotes) {
   if (!list || section.dataset.loading) return;
 
   section.dataset.loading = 'true';
-  setStatus(status, `dashboard.${kind}.loading`);
+  setStatus(status, `workspace.${kind}.loading`);
 
   // The last results show while fresh ones load
-  const cached = (await getDashboardCache())[id];
+  const cached = (await getHomeCache())[id];
   if (cached?.length && !hasItems(list)) renderNotes(list, kind, cached);
   if (!hasItems(list)) showSkeletons(list, skeletons);
 
@@ -287,20 +287,20 @@ async function showNoteList(id, getNotes) {
     return;
   }
 
-  setDashboardCache(id, notes);
+  setHomeCache(id, notes);
   renderNotes(list, kind, notes);
   if (notes.length) {
     status.hidden = true;
   }
   else {
-    setStatus(status, `dashboard.${kind}.empty`);
+    setStatus(status, `workspace.${kind}.empty`);
   }
 }
 
 // A restored user's last results, until signing in finishes and fresh ones load
 async function showCachedNotes(ids, { loading = true } = {}) {
   if (!Config.User.IRI) return;
-  const cache = await getDashboardCache();
+  const cache = await getHomeCache();
   ids.forEach(id => {
     const { kind } = NoteLists[id];
     const section = document.getElementById(id);
@@ -308,7 +308,7 @@ async function showCachedNotes(ids, { loading = true } = {}) {
     const status = section?.querySelector('div > p');
     if (!list || !cache[id]?.length) return;
     if (!hasItems(list)) renderNotes(list, kind, cache[id]);
-    if (loading) setStatus(status, `dashboard.${kind}.loading`);
+    if (loading) setStatus(status, `workspace.${kind}.loading`);
     else status.hidden = true;
   });
 }
@@ -343,28 +343,28 @@ function renderNotes(list, kind, notes) {
   sanitizeInsertAdjacentHTML(list, 'beforeend', items.join(''));
 }
 
-// The last results of each list, for the signed-in user, so the dashboard shows something straight away. Cleared on sign-out
-const DashboardCacheKey = 'DO.Dashboard';
-let dashboardCache;
+// The last results of each list, for the signed-in user, so home shows something straight away. Cleared on sign-out
+const HomeCacheKey = 'DO.Workspace';
+let homeCache;
 
-async function getDashboardCache() {
-  if (!dashboardCache) {
-    dashboardCache = getDeviceStorageItem(DashboardCacheKey)
+async function getHomeCache() {
+  if (!homeCache) {
+    homeCache = getDeviceStorageItem(HomeCacheKey)
       .then(cache => (cache && cache.user && cache.user === Config.User.IRI) ? cache : { user: Config.User.IRI })
       .catch(() => ({ user: Config.User.IRI }));
   }
-  return dashboardCache;
+  return homeCache;
 }
 
-async function setDashboardCache(key, value) {
-  const cache = await getDashboardCache();
+async function setHomeCache(key, value) {
+  const cache = await getHomeCache();
   if (!Config.User.IRI || cache.user !== Config.User.IRI) return;
   cache[key] = value;
   try {
-    await setDeviceStorageItem(DashboardCacheKey, JSON.parse(JSON.stringify(cache)));
+    await setDeviceStorageItem(HomeCacheKey, JSON.parse(JSON.stringify(cache)));
   }
   catch (e) {
-    console.warn('dokieli: could not keep dashboard results', e);
+    console.warn('dokieli: could not keep workspace results', e);
   }
 }
 
@@ -392,7 +392,7 @@ function getNoteSummaryHTML(note) {
   }
   const parentName = htmlEncode(parentCreator.name || parentCreator.iri || i18n.t('annotation-responses.anonymous.textContent'));
   const parentHTML = parentCreator.iri ? `<a href="${htmlEncode(parentCreator.iri)}">${parentName}</a>` : parentName;
-  const sentence = i18n.t(`dashboard.for-you.${key}.p.innerHTML`, { name: nameHTML, parent: parentHTML, document: getNoteDocumentHTML(note), interpolation: { escapeValue: false } });
+  const sentence = i18n.t(`workspace.for-you.${key}.p.innerHTML`, { name: nameHTML, parent: parentHTML, document: getNoteDocumentHTML(note), interpolation: { escapeValue: false } });
   const extras = [getNoteTimeHTML(note), getNoteOpenHTML(note)].filter(Boolean);
   return `<p>${[sentence, ...extras].join(' · ')}</p>`;
 }
@@ -401,18 +401,18 @@ function getNoteSummaryHTML(note) {
 function getNoteTimeHTML(note) {
   const time = getTimeHTML(note.datetime);
   if (!time || !/^https?:/.test(note.iri || '')) return time;
-  return `<a href="${htmlEncode(note.iri)}" title="${htmlEncode(i18n.t('dashboard.note.a.title'))}">${time}</a>`;
+  return `<a href="${htmlEncode(note.iri)}" title="${htmlEncode(i18n.t('workspace.note.a.title'))}">${time}</a>`;
 }
 
 // Opens the document in dokieli with the notifications panel at this annotation, e.g., /?open=<document>&annotation=<IRI>
 function getNoteOpenHTML(note) {
   const documentURL = getNoteDocumentURL(note);
   if (!documentURL || !/^https?:/.test(note.iri || '')) return '';
-  const script = document.querySelector('script[src*="scripts/app.js"]');
+  const script = document.querySelector('script[src*="scripts/workspace.js"]');
   const url = new URL('../', script?.src || window.location.href);
   url.searchParams.set('open', documentURL);
   url.searchParams.set('annotation', note.iri);
-  const label = htmlEncode(i18n.t('dashboard.open-annotation.a.title'));
+  const label = htmlEncode(i18n.t('workspace.open-annotation.a.title'));
   return `<a aria-label="${label}" class="open-annotation" href="${htmlEncode(url.href)}" title="${label}">${Icon['.fas.fa-upright-from-square'].replace('<svg ', '<svg aria-hidden="true" ')}</a>`;
 }
 
@@ -422,7 +422,7 @@ function getAddContactHTML(note) {
   const iri = person?.iri;
   if (!iri || iri === Config.User.IRI || (Config.User.Knows || []).includes(iri)) return '';
   const name = person.name || iri;
-  return `<p><button class="add-contact" data-contact="${htmlEncode(iri)}" type="button">${htmlEncode(i18n.t('dashboard.for-you.add-contact.button.textContent', { name, interpolation: { escapeValue: false } }))}</button> <span>${htmlEncode(i18n.t('dashboard.for-you.add-contact.p.textContent', { name, interpolation: { escapeValue: false } }))}</span></p>`;
+  return `<p><button class="add-contact" data-contact="${htmlEncode(iri)}" type="button">${htmlEncode(i18n.t('workspace.for-you.add-contact.button.textContent', { name, interpolation: { escapeValue: false } }))}</button> <span>${htmlEncode(i18n.t('workspace.for-you.add-contact.p.textContent', { name, interpolation: { escapeValue: false } }))}</span></p>`;
 }
 
 async function addContact(button) {
@@ -444,14 +444,14 @@ function getNoteMetaHTML(note) {
   const parts = [];
   const documentHTML = getNoteDocumentHTML(note);
   if (documentHTML) {
-    parts.push(`<span data-i18n="dashboard.recent-annotations.on">${i18n.t('dashboard.recent-annotations.on.textContent')}</span> ${documentHTML}`);
+    parts.push(`<span data-i18n="workspace.recent-annotations.on">${i18n.t('workspace.recent-annotations.on.textContent')}</span> ${documentHTML}`);
   }
   const time = getNoteTimeHTML(note);
   if (time) parts.push(time);
   const open = getNoteOpenHTML(note);
   if (open) parts.push(open);
   if (note.visibility) {
-    parts.push(`<span data-i18n="dashboard.recent-annotations.${note.visibility}">${i18n.t(`dashboard.recent-annotations.${note.visibility}.textContent`)}</span>`);
+    parts.push(`<span data-i18n="workspace.recent-annotations.${note.visibility}">${i18n.t(`workspace.recent-annotations.${note.visibility}.textContent`)}</span>`);
   }
   const tags = (note.body || []).filter(b => (b.purpose === 'tagging' || b.purpose === ns.oa.tagging.value) && b.value).map(b => `<span>${htmlEncode(b.value)}</span>`);
   parts.push(...tags);
@@ -493,12 +493,12 @@ async function getRecentDocument(entry) {
   const saved = entry.saved || (collection && await wasEverSaved(collection, latest));
   const placeHTML = saved
     ? htmlEncode(new URL(entry.url).host)
-    : `<span data-i18n="dashboard.continue-writing.this-browser">${i18n.t('dashboard.continue-writing.this-browser.textContent')}</span>`;
+    : `<span data-i18n="workspace.continue-writing.this-browser">${i18n.t('workspace.continue-writing.this-browser.textContent')}</span>`;
   const time = datetime ? ` ${getTimeHTML(datetime)}` : '';
 
   return {
     datetime,
-    html: `<li class="${status}-item"><span data-i18n="dashboard.continue-writing.${status}">${i18n.t(`dashboard.continue-writing.${status}.textContent`)}</span><a href="${htmlEncode(entry.url)}">${htmlEncode(title)}</a><span>${placeHTML} · <span data-i18n="dashboard.continue-writing.${verb}">${i18n.t(`dashboard.continue-writing.${verb}.textContent`)}</span>${time}</span></li>`
+    html: `<li class="${status}-item"><span data-i18n="workspace.continue-writing.${status}">${i18n.t(`workspace.continue-writing.${status}.textContent`)}</span><a href="${htmlEncode(entry.url)}">${htmlEncode(title)}</a><span>${placeHTML} · <span data-i18n="workspace.continue-writing.${verb}">${i18n.t(`workspace.continue-writing.${verb}.textContent`)}</span>${time}</span></li>`
   };
 }
 

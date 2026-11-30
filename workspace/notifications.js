@@ -36,7 +36,7 @@ const TypeIcons = {
 let seen = '';
 
 export async function initNotifications() {
-  const node = document.getElementById('app-notifications');
+  const node = document.getElementById('workspace-notifications');
   if (!node) return;
   const button = node.querySelector(':scope > button');
   const panel = node.querySelector(':scope > div');
@@ -90,7 +90,7 @@ async function reloadLog() {
 }
 
 function render() {
-  const panel = document.querySelector('#app-notifications > div');
+  const panel = document.querySelector('#workspace-notifications > div');
   const list = panel.querySelector('ul');
   const empty = panel.querySelector('p');
   removeChildren(list);
@@ -102,7 +102,7 @@ function render() {
   const items = messages.map(m => {
     const type = ['error', 'info', 'success', 'warning'].includes(m.type) ? m.type : 'info';
     const unread = (m.dateTime || '') > seen ? ' unread' : '';
-    const name = htmlEncode(i18n.t(`app.notifications.${type}.aria-label`));
+    const name = htmlEncode(i18n.t(`workspace.notifications.${type}.aria-label`));
     const icon = `<span aria-label="${name}" class="message-type" role="img" title="${name}">${Icon[TypeIcons[type]].replace('<svg ', '<svg aria-hidden="true" ')}</span>`;
     return `<li class="${type}-message${unread}">${icon}<p>${m.content}</p>${getTimeHTML(m.dateTime)}</li>`;
   });
@@ -111,7 +111,7 @@ function render() {
 
 function updateCount() {
   const count = Config.MessageLog.filter(m => (m.dateTime || '') > seen).length;
-  const badge = document.querySelector('#app-notifications > button > span');
+  const badge = document.querySelector('#workspace-notifications > button > span');
   badge.hidden = !count;
   badge.textContent = count > 99 ? '99+' : String(count);
 }

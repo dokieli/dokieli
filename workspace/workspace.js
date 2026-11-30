@@ -15,10 +15,10 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// The dokieli app, e.g., the dashboard; the document menu and editor are not part of it
+// The dokieli workspace, e.g., home, documents, search; the document menu and editor are not part of it
 import DO, { startDokieli } from '../src/do.js';
-import { initApp } from './index.js';
+import { initWorkspace } from './index.js';
 
-startDokieli(() => initApp());
+startDokieli(() => initWorkspace());
 
 export default DO
