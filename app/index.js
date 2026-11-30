@@ -29,6 +29,7 @@ import { lazyImport } from '../src/utils/lazy.js';
 import { removeChildren } from '../src/utils/html.js';
 import { sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
 import { initNotifications } from './notifications.js';
+import { initAccountMenu, showAccountMenu } from './account.js';
 
 // Dialogs shared with the document menu, e.g., new and open, load on first use
 const DialogButtons = '.resource-new, .resource-new-slide, .resource-open';
@@ -74,18 +75,43 @@ export async function initApp(url) {
   showAppUserInfo();
   document.addEventListener('dokieli:auth-ready', showAppUserInfo);
   initNotifications();
+  initAccountMenu();
 
   // Views are articles in one page; the path picks one, e.g., /settings, and links switch without reloading
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href]');
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
     const view = getView(a.href);
-    if (!view) return;
+    if (!view) {
+      // Anything outside the workspace, e.g., a WebID, a document or an annotation, opens in a new tab; the logo goes home in this one
+      if (/^https?:$/.test(a.protocol) && !a.closest('header address') && !a.hasAttribute('download') && !isSamePageFragment(a)) {
+        e.preventDefault();
+        window.open(a.href, '_blank', 'noopener');
+      }
+      return;
+    }
     e.preventDefault();
     if (a.href !== window.location.href) history.pushState({}, '', a.href);
     showView(view);
   });
   window.addEventListener('popstate', () => showView(getView(window.location.href) || 'dashboard'));
+
+  // The header searches everything, and a view's own search form searches only that view, e.g., documents, or the folder shown in storage; both go to the search view, which reads the search from the address
+  document.addEventListener('submit', async e => {
+    const form = e.target.closest('#dashboard-search, form.view-search');
+    if (!form) return;
+    e.preventDefault();
+    const url = new URL('search', getAppBase());
+    const q = form.elements.q.value.trim();
+    if (q) url.searchParams.set('q', q);
+    if (form.dataset.type) url.searchParams.set('type', form.dataset.type);
+    const within = form.dataset.within && getContainerURL(document.getElementById(form.dataset.within)?.value);
+    if (within) url.searchParams.set('within', within);
+    if (url.href !== window.location.href) history.pushState({}, '', url);
+    const shown = shownViews.has('search');
+    await showView('search');
+    if (shown) document.dispatchEvent(new CustomEvent('dokieli:search'));
+  });
 
   // Coming back to a page kept by the browser, e.g., after creating a document, the buttons are enabled unless their dialog is still open
   window.addEventListener('pageshow', e => {
@@ -121,6 +147,10 @@ const Views = {
     const { initContacts } = await lazyImport(() => import(/* webpackChunkName: "contacts" */ './contacts.js'));
     initContacts();
   },
+  search: async () => {
+    const { initSearch } = await lazyImport(() => import(/* webpackChunkName: "search" */ './search.js'));
+    initSearch();
+  },
   storage: async () => {
     const { initStorage } = await lazyImport(() => import(/* webpackChunkName: "storage" */ './storage.js'));
     initStorage();
@@ -135,6 +165,27 @@ const Views = {
   }
 };
 const shownViews = new Set();
+
+// A link to somewhere on this page, e.g., #main
+function isSamePageFragment(a) {
+  const here = new URL(window.location.href);
+  return !!a.hash && a.origin === here.origin && a.pathname === here.pathname && a.search === here.search;
+}
+
+// The folder of a URL, e.g., the one a selected file is in
+function getContainerURL(value) {
+  try {
+    const u = new URL(value);
+    if (!/^https?:$/.test(u.protocol)) return;
+    u.hash = '';
+    u.search = '';
+    u.pathname = u.pathname.replace(/[^/]*$/, '');
+    return u.href;
+  }
+  catch (e) {
+    return;
+  }
+}
 
 // Where the app's views live: the directory above scripts/app.js, e.g., / for /scripts/app.js
 function getAppBase() {
@@ -153,8 +204,16 @@ function getView(url) {
   if (['app', 'app/index.html'].includes(path)) return 'dashboard';
 }
 
+let currentView;
 async function showView(view) {
   document.querySelectorAll('main > article[id]').forEach(article => { article.hidden = article.id !== view; });
+  // Styles can follow the view, e.g., the header search is not shown on the search view, which has its own
+  document.body.dataset.view = view;
+  // Views can reset what lasts only while they are shown
+  if (view !== currentView) {
+    currentView = view;
+    document.dispatchEvent(new CustomEvent('dokieli:view', { detail: { view } }));
+  }
 
   let label;
   document.querySelectorAll('#dashboard-nav a[href]').forEach(a => {
@@ -166,6 +225,8 @@ async function showView(view) {
       a.removeAttribute('aria-current');
     }
   });
+  // Views without a link in the sidebar, e.g., search, are named by their heading
+  label ||= document.querySelector(`#${view} > h1`)?.textContent.trim();
   document.title = label ? `${label} - dokieli` : 'dokieli';
 
   if (shownViews.has(view)) return;
@@ -173,9 +234,11 @@ async function showView(view) {
   await Views[view]();
 }
 
+// Signed in, the user's menu; signed out, the sign in button
 function showAppUserInfo() {
   const node = document.getElementById('dashboard-user-info');
   if (!node) return;
   removeChildren(node);
-  showUserSigninSignout(node);
+  if (Config.User.IRI) showAccountMenu(node);
+  else showUserSigninSignout(node);
 }

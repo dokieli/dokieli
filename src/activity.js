@@ -27,7 +27,7 @@ import { storageFetch } from './storage/backend.js';
 import Config from './config.js';
 import { domSanitize, sanitizeInsertAdjacentHTML, htmlEncode } from './utils/sanitization.js';
 import { formatHTMLString } from './utils/normalization.js';
-import { generateAttributeId, uniqueArray, findPreviousDateTime } from './util.js';
+import { generateAttributeId, uniqueArray, findPreviousDateTime, turtleString } from './util.js';
 import { fragmentFromString, getDocumentContentNode, selectArticleNode } from "./utils/html.js";
 import { getTextContentExcludingSups } from './editor/utils/annotation.js';
 import { i18n } from './i18n.js';
@@ -570,12 +570,16 @@ function typeRegistrationTriples(subject, forClass, predicate, object) {
     `  <${predicate}> <${object}> .\n`;
 }
 
-// Annotation instance containers or instances registered in the public or private type index
-function getAnnotationRegistrations(typeIndex, kind, predicate) {
+// Instance containers or instances of a class registered in the public or private type index
+export function getTypeRegistrations(typeIndex, kind, forClass, predicate) {
   const registrations = typeIndex?.[typeIndexKey(kind)] || {};
   return Object.values(registrations)
-    .filter(r => r[ns.solid.forClass.value] === ns.oa.Annotation.value && r[predicate])
+    .filter(r => r[ns.solid.forClass.value] === forClass && r[predicate])
     .map(r => r[predicate]);
+}
+
+function getAnnotationRegistrations(typeIndex, kind, predicate) {
+  return getTypeRegistrations(typeIndex, kind, ns.oa.Annotation.value, predicate);
 }
 
 export function getAnnotationRegistration(typeIndex, kind, predicate) {
@@ -683,7 +687,7 @@ async function ensurePreferencesFile() {
 }
 
 // Storage may have no type indexes yet; the public one is linked from the profile, the private one from the preferences document
-async function ensureTypeIndex(kind) {
+export async function ensureTypeIndex(kind) {
   const key = kind === 'public' ? 'PublicTypeIndex' : 'PrivateTypeIndex';
   const linked = Config.User[key]?.[0];
   const root = Config.User.Storage?.[0];
@@ -726,17 +730,17 @@ async function ensureTypeIndex(kind) {
   return { url, recreated };
 }
 
-async function addTypeRegistration(kind, predicate, object) {
+export async function addTypeRegistration(kind, predicate, object, forClass = ns.oa.Annotation.value) {
   const typeIndexIRI = (await ensureTypeIndex(kind))?.url;
   if (!typeIndexIRI) return;
   const registrationId = generateAttributeId();
-  await Config.Storage.patchWithConneg(typeIndexIRI, { insert: typeRegistrationTriples(`#${registrationId}`, ns.oa.Annotation.value, predicate, object) });
+  await Config.Storage.patchWithConneg(typeIndexIRI, { insert: typeRegistrationTriples(`#${registrationId}`, forClass, predicate, object) });
 
   Config.User.TypeIndex = Config.User.TypeIndex || {};
   const typeIndexType = typeIndexKey(kind);
   Config.User.TypeIndex[typeIndexType] = Config.User.TypeIndex[typeIndexType] || {};
   Config.User.TypeIndex[typeIndexType][`${typeIndexIRI}#${registrationId}`] = {
-    [ns.solid.forClass.value]: ns.oa.Annotation.value,
+    [ns.solid.forClass.value]: forClass,
     [predicate]: object
   };
   updateDeviceStorageProfile(Config.User);
@@ -791,10 +795,16 @@ function isSafeIRI(iri) {
   return typeof iri === 'string' && /^https?:\/\/[^\s<>"{}|\\^`]+$/.test(iri);
 }
 
+// Pointers with date, author, motivation and tags for search filters; the text stays in the annotation
 function annotationIndexTriples(items) {
-  return items.map(({ iri, target, context }) => {
-    const contextTriple = isSafeIRI(context) ? ` ;\n  <${ns.as.context.value}> <${context}>` : '';
-    return `<${iri}> a <${ns.oa.Annotation.value}> ;\n  <${ns.oa.hasTarget.value}> <${target}>${contextTriple} .\n`;
+  return items.map(({ iri, target, context, created, creator, motivation, tags }) => {
+    const statements = [`<${ns.oa.hasTarget.value}> <${target}>`];
+    if (isSafeIRI(context)) statements.push(`<${ns.as.context.value}> <${context}>`);
+    if (created && !isNaN(Date.parse(created))) statements.push(`<${ns.dcterms.created.value}> "${new Date(created).toISOString()}"^^<${ns.xsd.dateTime.value}>`);
+    if (isSafeIRI(creator)) statements.push(`<${ns.dcterms.creator.value}> <${creator}>`);
+    if (isSafeIRI(motivation)) statements.push(`<${ns.oa.motivatedBy.value}> <${motivation}>`);
+    (tags || []).filter(tag => tag?.trim()).forEach(tag => statements.push(`<${ns.schema.keywords.value}> ${turtleString(tag.trim())}`));
+    return `<${iri}> a <${ns.oa.Annotation.value}> ;\n  ${statements.join(' ;\n  ')} .\n`;
   }).join('');
 }
 
@@ -883,7 +893,20 @@ function getAnnotationIndexItems(iris) {
     return subjects.map(subject => {
       const s = g.node(rdf.namedNode(subject));
       const targetPtr = s.out(ns.oa.hasTarget);
-      return { iri: subject, target: targetPtr.out(ns.oa.hasSource).values[0] || targetPtr.values[0] };
+      const motivation = s.out(ns.oa.motivatedBy).values[0];
+      // Bodies are tags when the body or the annotation is for tagging
+      const tags = [...s.out(ns.oa.hasBody)]
+        .filter(body => body.out(ns.oa.hasPurpose).values[0] === ns.oa.tagging.value || motivation === ns.oa.tagging.value)
+        .map(body => body.out(ns.rdf.value).values[0])
+        .filter(value => value && !isJWE(value));
+      return {
+        iri: subject,
+        target: targetPtr.out(ns.oa.hasSource).values[0] || targetPtr.values[0],
+        created: s.out(ns.dcterms.created).values[0] || s.out(ns.as.published).values[0],
+        creator: s.out(ns.dcterms.creator).values[0] || s.out(ns.as.actor).values[0],
+        motivation,
+        tags
+      };
     });
   });
 }

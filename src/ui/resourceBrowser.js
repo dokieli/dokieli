@@ -233,9 +233,6 @@ export function attachBrowseStoragePopup(id, action) {
     createDivEl.style.display = 'none';
   }
 
-  var iconHome = `<span class="browse-nav-icon">${Icon['.fas.fa-house']}</span>`;
-  var iconBack = `<span class="browse-nav-icon">${Icon['.fas.fa-arrow-left']}</span>`;
-
   var browseBtn = document.getElementById(id + '-update');
   browseBtn?.addEventListener('click', () => {
     if (document.getElementById('browse-storage')) return;
@@ -248,11 +245,6 @@ export function attachBrowseStoragePopup(id, action) {
       <aside aria-labelledby="browse-storage-label" class="do on" dir="${Config.User.UI.LanguageDir}" id="browse-storage" lang="${Config.User.UI.Language}" xml:lang="${Config.User.UI.Language}">
         <h2 data-i18n="dialog.browse-storage.h2" id="browse-storage-label">${i18n.t('dialog.browse-storage.h2.textContent')}</h2>
         ${modalClose}
-        <div class="browse-storage-nav">
-          <button class="browse-nav-back" type="button" title="${i18n.t('dialog.browse-storage.back.button.title')}" aria-label="${i18n.t('dialog.browse-storage.back.button.title')}">${iconBack}</button>
-          <span class="browse-storage-breadcrumb"></span>
-          <span class="browse-storage-nav-actions"></span>
-        </div>
         <div class="browse-storage-body"></div>
         <div class="browse-storage-selected">
           <label data-i18n="dialog.browse-storage.selected-path.label" for="browse-storage-selected-path">${i18n.t('dialog.browse-storage.selected-path.label.textContent')}</label>
@@ -267,10 +259,15 @@ export function attachBrowseStoragePopup(id, action) {
 
     var browseModal = document.getElementById('browse-storage');
     var modalBody = browseModal.querySelector('.browse-storage-body');
-    var navActions = browseModal.querySelector('.browse-storage-nav-actions');
-    var breadcrumbEl = browseModal.querySelector('.browse-storage-breadcrumb');
     var selectedPathInput = browseModal.querySelector('#browse-storage-selected-path');
-    var backBtn = browseModal.querySelector('.browse-nav-back');
+    var browserNav = createBrowserNav(id, action);
+    modalBody.before(browserNav.nav);
+    var navActions = browserNav.actions;
+
+    var syncSelectedPath = () => {
+      selectedPathInput.value = urlInputEl?.value || '';
+    };
+    urlInputEl?.addEventListener('input', syncSelectedPath);
 
     if (listingEl) {
       listingEl.classList.remove('save-as-listing-detached');
@@ -288,99 +285,9 @@ export function attachBrowseStoragePopup(id, action) {
       navActions.appendChild(createBtnEl);
     }
 
-    var updateBreadcrumb = () => {
-      var cur = urlInputEl?.value || '';
-      var rootLabel = i18n.t('dialog.browse-storage.breadcrumb-root.textContent');
-      var crumbs = [];
-      try {
-        var u = new URL(cur);
-        crumbs.push({ label: rootLabel, url: u.origin + '/' });
-        var parts = u.pathname.split('/').filter(Boolean);
-        var accum = '';
-        parts.forEach((part) => {
-          accum += '/' + part;
-          crumbs.push({ label: decodeURIComponent(part), url: u.origin + accum + '/' });
-        });
-      } catch {
-        crumbs.push({ label: rootLabel, url: '' });
-      }
-      backBtn.disabled = crumbs.length <= 1;
-      while (breadcrumbEl.firstChild) breadcrumbEl.removeChild(breadcrumbEl.firstChild);
-      crumbs.forEach((crumb, idx) => {
-        var isLast = idx === crumbs.length - 1;
-        var isFirst = idx === 0;
-        if (idx > 0) {
-          var sep = document.createElement('span');
-          sep.className = 'browse-storage-breadcrumb-sep';
-          sep.textContent = '/';
-          breadcrumbEl.appendChild(sep);
-        }
-        var node;
-        if (isLast) {
-          node = document.createElement('span');
-          node.className = 'browse-storage-breadcrumb-current';
-        }
-        else {
-          node = document.createElement('a');
-          node.href = '#';
-          node.dataset.url = crumb.url;
-        }
-        if (isFirst) {
-          node.classList.add('browse-storage-breadcrumb-home');
-          node.innerHTML = iconHome;
-          var labelSpan = document.createElement('span');
-          labelSpan.textContent = crumb.label;
-          node.appendChild(labelSpan);
-        }
-        else {
-          node.textContent = crumb.label;
-        }
-        breadcrumbEl.appendChild(node);
-      });
-    };
-    updateBreadcrumb();
-
-    breadcrumbEl.addEventListener('click', (ev) => {
-      var link = ev.target.closest('a[data-url]');
-      if (!link) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      var targetURL = link.dataset.url;
-      if (!targetURL) return;
-      if (urlInputEl) {
-        urlInputEl.value = targetURL;
-        urlInputEl.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      triggerBrowse(targetURL, id, action);
-    });
-
-    var syncSelectedPath = () => {
-      selectedPathInput.value = urlInputEl?.value || '';
-      updateBreadcrumb();
-    };
-    urlInputEl?.addEventListener('input', syncSelectedPath);
-
-    backBtn.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      var cur = urlInputEl?.value || '';
-      try {
-        var u = new URL(cur);
-        var parts = u.pathname.split('/').filter(Boolean);
-        if (parts.length === 0) return;
-        parts.pop();
-        u.pathname = parts.length ? '/' + parts.join('/') + '/' : '/';
-        var parentURL = u.toString();
-        if (urlInputEl) {
-          urlInputEl.value = parentURL;
-          urlInputEl.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        triggerBrowse(parentURL, id, action);
-      } catch {}
-    });
-
     var detachAndRestore = () => {
       urlInputEl?.removeEventListener('input', syncSelectedPath);
+      browserNav.destroy();
       if (listingHome && listingEl) {
         listingEl.classList.add('save-as-listing-detached');
         listingEl.style.display = 'none';
@@ -417,6 +324,110 @@ export function attachBrowseStoragePopup(id, action) {
       }
     });
   });
+}
+
+// A back button and breadcrumbs that follow a resource browser's URL input, for the browse storage dialog and the storage page
+export function createBrowserNav(id, action) {
+  const urlInputEl = document.getElementById(id + '-input');
+  const iconHome = `<span class="browse-nav-icon">${Icon['.fas.fa-house']}</span>`;
+  const iconBack = `<span class="browse-nav-icon">${Icon['.fas.fa-arrow-left']}</span>`;
+  const nav = fragmentFromString(`<div class="browse-storage-nav">
+      <button class="browse-nav-back" type="button" title="${i18n.t('dialog.browse-storage.back.button.title')}" aria-label="${i18n.t('dialog.browse-storage.back.button.title')}">${iconBack}</button>
+      <span class="browse-storage-breadcrumb"></span>
+      <span class="browse-storage-nav-actions"></span>
+    </div>`).firstElementChild;
+  const breadcrumbEl = nav.querySelector('.browse-storage-breadcrumb');
+  const backBtn = nav.querySelector('.browse-nav-back');
+
+  const browseTo = url => {
+    if (urlInputEl) {
+      urlInputEl.value = url;
+      urlInputEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    triggerBrowse(url, id, action);
+  };
+
+  const updateBreadcrumb = () => {
+    const cur = urlInputEl?.value || '';
+    const rootLabel = i18n.t('dialog.browse-storage.breadcrumb-root.textContent');
+    const crumbs = [];
+    try {
+      const u = new URL(cur);
+      crumbs.push({ label: rootLabel, url: u.origin + '/' });
+      let accum = '';
+      u.pathname.split('/').filter(Boolean).forEach(part => {
+        accum += '/' + part;
+        crumbs.push({ label: decodeURIComponent(part), url: u.origin + accum + '/' });
+      });
+    }
+    catch {
+      crumbs.push({ label: rootLabel, url: '' });
+    }
+    backBtn.disabled = crumbs.length <= 1;
+    breadcrumbEl.replaceChildren();
+    crumbs.forEach((crumb, idx) => {
+      if (idx > 0) {
+        const sep = document.createElement('span');
+        sep.className = 'browse-storage-breadcrumb-sep';
+        sep.textContent = '/';
+        breadcrumbEl.appendChild(sep);
+      }
+      let node;
+      if (idx === crumbs.length - 1) {
+        node = document.createElement('span');
+        node.className = 'browse-storage-breadcrumb-current';
+      }
+      else {
+        node = document.createElement('a');
+        node.href = '#';
+        node.dataset.url = crumb.url;
+      }
+      if (idx === 0) {
+        node.classList.add('browse-storage-breadcrumb-home');
+        node.innerHTML = iconHome;
+        const labelSpan = document.createElement('span');
+        labelSpan.textContent = crumb.label;
+        node.appendChild(labelSpan);
+      }
+      else {
+        node.textContent = crumb.label;
+      }
+      breadcrumbEl.appendChild(node);
+    });
+  };
+  updateBreadcrumb();
+
+  breadcrumbEl.addEventListener('click', ev => {
+    const link = ev.target.closest('a[data-url]');
+    if (!link) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (link.dataset.url) browseTo(link.dataset.url);
+  });
+
+  backBtn.addEventListener('click', ev => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    try {
+      const u = new URL(urlInputEl?.value || '');
+      const parts = u.pathname.split('/').filter(Boolean);
+      if (!parts.length) return;
+      parts.pop();
+      u.pathname = parts.length ? '/' + parts.join('/') + '/' : '/';
+      browseTo(u.toString());
+    }
+    catch {
+      // Not a URL yet
+    }
+  });
+
+  urlInputEl?.addEventListener('input', updateBreadcrumb);
+
+  return {
+    nav,
+    actions: nav.querySelector('.browse-storage-nav-actions'),
+    destroy: () => urlInputEl?.removeEventListener('input', updateBreadcrumb)
+  };
 }
 
 function triggerBrowse(url, id, action){

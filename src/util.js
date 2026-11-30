@@ -97,6 +97,11 @@ export function escapeRDFLiteral(str) {
   return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+// A Turtle string literal on one line, quotes included
+export function turtleString(str) {
+  return `"${escapeRDFLiteral(String(str)).replace(/\n/g, '\\n').replace(/\r/g, '\\r')}"`;
+}
+
 export function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }

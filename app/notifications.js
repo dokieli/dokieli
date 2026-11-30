@@ -21,10 +21,18 @@ import { i18n } from '../src/i18n.js';
 import { loadMessageLog, clearMessageLog, getDeviceStorageItem, setDeviceStorageItem } from '../src/storage.js';
 import { removeChildren } from '../src/utils/html.js';
 import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
+import { Icon } from '../src/ui/icons.js';
 import { getTimeHTML } from './time.js';
 
 const SeenKey = 'DO.MessageLogSeen';
 const ShownLimit = 20;
+// The kind of message is shown by its icon, which is named for assistive technology
+const TypeIcons = {
+  info: '.fas.fa-circle-info',
+  success: '.fas.fa-check',
+  warning: '.fas.fa-triangle-exclamation',
+  error: '.fas.fa-circle-exclamation'
+};
 let seen = '';
 
 export async function initNotifications() {
@@ -94,7 +102,9 @@ function render() {
   const items = messages.map(m => {
     const type = ['error', 'info', 'success', 'warning'].includes(m.type) ? m.type : 'info';
     const unread = (m.dateTime || '') > seen ? ' unread' : '';
-    return `<li class="${type}-message${unread}"><p>${m.content}</p>${getTimeHTML(m.dateTime)} <span data-i18n="dialog.message-log.${type}.td">${htmlEncode(i18n.t(`dialog.message-log.${type}.td.textContent`))}</span></li>`;
+    const name = htmlEncode(i18n.t(`app.notifications.${type}.aria-label`));
+    const icon = `<span aria-label="${name}" class="message-type" role="img" title="${name}">${Icon[TypeIcons[type]].replace('<svg ', '<svg aria-hidden="true" ')}</span>`;
+    return `<li class="${type}-message${unread}">${icon}<p>${m.content}</p>${getTimeHTML(m.dateTime)}</li>`;
   });
   sanitizeInsertAdjacentHTML(list, 'beforeend', items.join(''));
 }

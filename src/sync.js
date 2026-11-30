@@ -519,6 +519,16 @@ export async function syncLocalRemoteResource(options = {}) {
   return;
 }
 
+// Only documents in the user's own storage are indexed, so the indexer loads for those alone
+function indexDocument(url, content, mediaType) {
+  if (!Config.Session?.isActive || !(Config.User.Storage || []).some(root => url.startsWith(root))) return;
+  // Encrypted documents keep their titles out of the index
+  if (Config.User.Keys?.Encryption?.Enabled && Config.User.Keys?.Encryption?.DocumentEncrypt) return;
+  lazyImport(() => import(/* webpackChunkName: "search-index" */ './searchIndex.js'))
+    .then(({ indexSavedDocument }) => indexSavedDocument(url, content, { format: mediaType }))
+    .catch(e => console.log('Could not add the document to the index:', e));
+}
+
 export async function pushLocalContentToRemote(localItem, headers) {
   const { id, content, mediaType } = localItem;
   // console.log(localItem, headers)
@@ -535,6 +545,7 @@ export async function pushLocalContentToRemote(localItem, headers) {
 
   updateResourceInfos(Config.DocumentURL, content, response, { preserveHeaders: ['wac-allow'] });
   import('./documentInbox.js').then(({ syncInboxMetadata }) => syncInboxMetadata(Config.DocumentURL, content));
+  indexDocument(storageURL, content, mediaType);
 
   window.dispatchEvent(new CustomEvent('dokieli:collab-save'));
 }

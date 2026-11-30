@@ -17,13 +17,12 @@ limitations under the License.
 
 import Config from '../src/config.js';
 import { i18n } from '../src/i18n.js';
-import { setupResourceBrowser } from '../src/ui/resourceBrowser.js';
-import { removeChildren } from '../src/utils/html.js';
+import { setupResourceBrowser, createBrowserNav } from '../src/ui/resourceBrowser.js';
 import { sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
 
 const BrowserId = 'storage-browser';
 
-// Browse the user's storage; Open goes to the chosen resource, e.g., a document opens with its own menu
+// Browse the user's storage; Open shows the chosen resource in a new tab, e.g., a document opens with its own menu
 export function initStorage() {
   showStorage();
   document.addEventListener('dokieli:auth-ready', showStorage);
@@ -32,7 +31,8 @@ export function initStorage() {
 function showStorage() {
   const node = document.querySelector('#storage > div');
   if (!node) return;
-  removeChildren(node);
+  // The search form stays; the browser is drawn again after it
+  node.querySelectorAll(':scope > :not(form.view-search)').forEach(child => child.remove());
 
   if (!Config.User.IRI) {
     sanitizeInsertAdjacentHTML(node, 'beforeend', `<p data-i18n="storage.signed-out">${i18n.t('storage.signed-out.textContent')}</p>`);
@@ -40,10 +40,17 @@ function showStorage() {
   }
 
   setupResourceBrowser(node, BrowserId, 'read');
+
+  // Back and breadcrumbs above the listing, with creating a container next to them, as in the browse storage dialog
+  const { nav, actions } = createBrowserNav(BrowserId, 'read');
+  document.getElementById(`${BrowserId}-listing`).before(nav);
+  const createButton = document.getElementById(`${BrowserId}-create-container-button`);
+  if (createButton) actions.appendChild(createButton);
   sanitizeInsertAdjacentHTML(node, 'beforeend', `<p><button class="open" data-i18n="dialog.open-document.open.button" title="${i18n.t('dialog.open-document.open.button.title')}" type="button">${i18n.t('dialog.open-document.open.button.textContent')}</button></p>`);
 
   node.querySelector('button.open').addEventListener('click', () => {
     const url = document.getElementById(`${BrowserId}-input`)?.value;
-    if (/^https?:\/\//.test(url || '')) window.location.href = url;
+    // A new tab, so the storage stays where it was
+    if (/^https?:\/\//.test(url || '')) window.open(url, '_blank', 'noopener');
   });
 }

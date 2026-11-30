@@ -317,7 +317,18 @@ export async function processAction(action, formValues, selectionData) {
             }
 
             if (annotation.canonical) {
-              addToAnnotationIndex(visibility, [{ iri: annotation['noteIRI'], target: annotation.targetIRI, context: annotation.targetAnnotation && annotation.resourceIRI }], annotation['containerIRI'])
+              // Tags are never encrypted
+              const isTag = item => item.purpose === 'tagging' || item.purpose === ns.oa.tagging.value;
+              const motivation = annotation.motivatedBy?.startsWith('oa:') ? ns.oa[annotation.motivatedBy.slice(3)].value : annotation.motivatedBy;
+              addToAnnotationIndex(visibility, [{
+                iri: annotation['noteIRI'],
+                target: annotation.targetIRI,
+                context: annotation.targetAnnotation && annotation.resourceIRI,
+                created: annotation.datetime,
+                creator: Config.User.IRI,
+                motivation,
+                tags: (noteData.body || []).filter(item => item.value && isTag(item)).map(item => item.value)
+              }], annotation['containerIRI'])
                 .catch(e => console.log('Could not add the annotation to the index:', e));
             }
 

@@ -22,7 +22,9 @@ import { getUserInboxNotes, getUserAnnotationNotes, getUserRecentDocuments } fro
 import { createNoteDataHTML, getItemVisibility, getResourceImageHTML } from '../src/doc.js';
 import { addUserKnows } from '../src/profile.js';
 import { removeChildren } from '../src/utils/html.js';
+import { lazyImport } from '../src/utils/lazy.js';
 import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
+import { Icon } from '../src/ui/icons.js';
 import { getTimeHTML } from './time.js';
 
 const ns = Config.ns;
@@ -109,8 +111,7 @@ function showDocumentActions() {
   const node = document.getElementById('dashboard-document-actions');
   if (!node) return;
   removeChildren(node);
-  const template = `<button class="resource-new" data-i18n="dashboard.template.button" title="${i18n.t('dashboard.template.button.title')}" type="button">${i18n.t('dashboard.template.button.textContent')}</button>`;
-  sanitizeInsertAdjacentHTML(node, 'afterbegin', `<li>${Config.Button.Menu.Open}</li><li>${template}</li>`);
+  sanitizeInsertAdjacentHTML(node, 'afterbegin', `<li>${Config.Button.Menu.Open}</li>`);
 }
 
 function showGreeting() {
@@ -207,9 +208,21 @@ function getStorageDocuments(limit, maxContainers) {
     storageDocumentsCache.set(limit, { at, promise });
     promise.then(documents => {
       if (!documents.length && storageDocumentsCache.get(limit)?.at === at) storageDocumentsCache.delete(limit);
+      if (documents.length) addToSearchIndex(documents);
     });
   }
   return storageDocumentsCache.get(limit).promise;
+}
+
+// Documents found in the storage that the index does not list yet are added, so they can be searched
+const indexedDocuments = new Set();
+function addToSearchIndex(documents) {
+  const items = documents.filter(doc => !indexedDocuments.has(doc.iri));
+  if (!items.length) return;
+  items.forEach(doc => indexedDocuments.add(doc.iri));
+  lazyImport(() => import(/* webpackChunkName: "search-index" */ '../src/searchIndex.js'))
+    .then(({ addToDocumentIndex }) => addToDocumentIndex(items.map(doc => ({ url: doc.iri, title: doc.title, modified: doc.modified, format: 'text/html' })), { onlyNew: true }))
+    .catch(e => console.log('Could not add documents to the index:', e));
 }
 
 // TODO: Both lists read items one by one; use SPARQL queries over the search index once it exists
@@ -380,14 +393,27 @@ function getNoteSummaryHTML(note) {
   const parentName = htmlEncode(parentCreator.name || parentCreator.iri || i18n.t('annotation-responses.anonymous.textContent'));
   const parentHTML = parentCreator.iri ? `<a href="${htmlEncode(parentCreator.iri)}">${parentName}</a>` : parentName;
   const sentence = i18n.t(`dashboard.for-you.${key}.p.innerHTML`, { name: nameHTML, parent: parentHTML, document: getNoteDocumentHTML(note), interpolation: { escapeValue: false } });
-  const extras = [getTimeHTML(note.datetime), getNoteSourceHTML(note)].filter(Boolean);
+  const extras = [getNoteTimeHTML(note), getNoteOpenHTML(note)].filter(Boolean);
   return `<p>${[sentence, ...extras].join(' · ')}</p>`;
 }
 
-// Link to the annotation itself
-function getNoteSourceHTML(note) {
-  if (!/^https?:/.test(note.iri || '')) return '';
-  return `<a data-i18n="dashboard.source.a" href="${htmlEncode(note.iri)}" rel="noopener" target="_blank" title="${htmlEncode(i18n.t('dashboard.source.a.title'))}">${htmlEncode(i18n.t('dashboard.source.a.textContent'))}</a>`;
+// When the annotation was made, linking to the annotation itself
+function getNoteTimeHTML(note) {
+  const time = getTimeHTML(note.datetime);
+  if (!time || !/^https?:/.test(note.iri || '')) return time;
+  return `<a href="${htmlEncode(note.iri)}" title="${htmlEncode(i18n.t('dashboard.note.a.title'))}">${time}</a>`;
+}
+
+// Opens the document in dokieli with the notifications panel at this annotation, e.g., /?open=<document>&annotation=<IRI>
+function getNoteOpenHTML(note) {
+  const documentURL = getNoteDocumentURL(note);
+  if (!documentURL || !/^https?:/.test(note.iri || '')) return '';
+  const script = document.querySelector('script[src*="scripts/app.js"]');
+  const url = new URL('../', script?.src || window.location.href);
+  url.searchParams.set('open', documentURL);
+  url.searchParams.set('annotation', note.iri);
+  const label = htmlEncode(i18n.t('dashboard.open-annotation.a.title'));
+  return `<a aria-label="${label}" class="open-annotation" href="${htmlEncode(url.href)}" title="${label}">${Icon['.fas.fa-upright-from-square'].replace('<svg ', '<svg aria-hidden="true" ')}</a>`;
 }
 
 // For the user's own reply, the person they replied to
@@ -420,15 +446,15 @@ function getNoteMetaHTML(note) {
   if (documentHTML) {
     parts.push(`<span data-i18n="dashboard.recent-annotations.on">${i18n.t('dashboard.recent-annotations.on.textContent')}</span> ${documentHTML}`);
   }
-  const time = getTimeHTML(note.datetime);
+  const time = getNoteTimeHTML(note);
   if (time) parts.push(time);
+  const open = getNoteOpenHTML(note);
+  if (open) parts.push(open);
   if (note.visibility) {
     parts.push(`<span data-i18n="dashboard.recent-annotations.${note.visibility}">${i18n.t(`dashboard.recent-annotations.${note.visibility}.textContent`)}</span>`);
   }
   const tags = (note.body || []).filter(b => (b.purpose === 'tagging' || b.purpose === ns.oa.tagging.value) && b.value).map(b => `<span>${htmlEncode(b.value)}</span>`);
   parts.push(...tags);
-  const source = getNoteSourceHTML(note);
-  if (source) parts.push(source);
   return parts.length ? `<p>${parts.join(' · ')}</p>` : '';
 }
 
