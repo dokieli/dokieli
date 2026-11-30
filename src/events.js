@@ -82,9 +82,9 @@ export function eventButtonSignOut() {
       if (userInfo) {
         await userInfoSignOut(userInfo);
       }
-      var dashboardUserInfo = document.getElementById('dashboard-user-info');
-      if (dashboardUserInfo) {
-        await userInfoSignOut(dashboardUserInfo);
+      var workspaceUserInfo = document.getElementById('workspace-user-info');
+      if (workspaceUserInfo) {
+        await userInfoSignOut(workspaceUserInfo);
       }
     }
   });

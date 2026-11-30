@@ -15,7 +15,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Startup shared by the document menu and the app
+// Startup shared by the document menu and the workspace
 import Config from './config.js';
 import { getDeviceStorageItem } from './storage.js';
 import { sanitizeObject } from './utils/sanitization.js';

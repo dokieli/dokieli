@@ -73,7 +73,7 @@ module.exports = (env) => {
         "process.env.NANOPUB_TEST_REGISTRY": JSON.stringify(process.env.NANOPUB_TEST_REGISTRY),
         "process.env.OHYEAH_SERVICE_URL": JSON.stringify(process.env.OHYEAH_SERVICE_URL),
         // Always a string, so unset values are still replaced in the browser code
-        "process.env.APP_HOMEPAGE": JSON.stringify(process.env.APP_HOMEPAGE || ''),
+        "process.env.WORKSPACE_URL": JSON.stringify(process.env.WORKSPACE_URL || ''),
       })
     ],
   };
@@ -127,5 +127,5 @@ module.exports = (env) => {
     plugins: [...base.plugins, new webpack.DefinePlugin({ "process.env.SINGLE_FILE": JSON.stringify(true) })],
   };
 
-  return [web("dokieli", "./src/dokieli.js"), web("app", "./app/app.js"), web("popup", "./src/popup.js"), bundle];
+  return [web("dokieli", "./src/dokieli.js"), web("workspace", "./workspace/workspace.js"), web("popup", "./src/popup.js"), bundle];
 };

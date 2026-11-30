@@ -186,26 +186,32 @@ header nav li:first-child:before {
   content: "";
 }
 
-header nav li:has(> a.app-dashboard):before {
+header nav li:has(> a.do-workspace):before {
   content: "";
 }
 
 /* No link border, which grows on hover and moves the button */
-header nav a.app-dashboard {
+/* Same colours and hover as the Try the live demo button, smaller for the header */
+header nav a.do-workspace {
   display: inline-block;
   border-bottom: 0;
   margin-inline-start: 0.5em;
   padding: 0.25em 0.75em;
-  border-radius: 0.25rem;
-  background-color: var(--do-color-accent-strong);
-  color: var(--do-color-bg);
+  border-radius: 0.35em;
+  background-color: var(--do-color-accent-solid);
+  color: var(--do-color-on-color);
   font-weight: 500;
   text-decoration: none;
+  box-shadow: 0 0.2em 0.6em rgba(0, 0, 0, 0.15);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
-header nav a.app-dashboard:hover,
-header nav a.app-dashboard:focus {
-  outline: 1px solid var(--do-color-fg);
+/* Outranks the site header's transparent link hover */
+body.do-site header nav a.do-workspace:hover,
+body.do-site header nav a.do-workspace:focus-visible {
+  background-color: var(--do-color-accent-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 0.35em 0.9em rgba(0, 0, 0, 0.2);
 }
 
 article {

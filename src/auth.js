@@ -932,7 +932,7 @@ export function setUserInfo (subjectIRI, options = {}) {
 
 //TODO: Review grapoi
 export function afterSetUserInfo() {
-  // Only an open editor has a collaboration identity, and the app does not load the editor; Config.Editor is {} until then
+  // Only an open editor has a collaboration identity, and the workspace does not load the editor; Config.Editor is {} until then
   if (typeof Config.Editor?.init === 'function') {
     lazyImport(() => import(/* webpackChunkName: "editor" */ './editor/editor.js')).then(({ updateCollabUserIdentity }) => updateCollabUserIdentity());
   }

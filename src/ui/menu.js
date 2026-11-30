@@ -36,7 +36,7 @@ export function renderDocumentDo() {
     {
       id: 'menu-group-primary',
       className: 'menu-group-primary',
-      buttons: [Config.Button.Menu.Dashboard, Config.Button.Menu.New, Config.Button.Menu.Open, editToggle]
+      buttons: [Config.Button.Menu.Workspace, Config.Button.Menu.New, Config.Button.Menu.Open, editToggle]
     },
     {
       id: 'menu-group-document',
@@ -192,7 +192,7 @@ export function renderAutoSave(options = {}) {
 // Settings that are not about this document or site, e.g., keys, are in the workspace
 export function renderAllSettings() {
   // Views are fragments of the workspace's address, e.g., <workspace>#settings
-  const href = new URL('#settings', Config.App.Homepage).href;
+  const href = new URL('#settings', Config.Workspace.URL).href;
   return `<p id="all-settings"><a data-i18n="menu.all-settings.a" href="${htmlEncode(href)}">${i18n.t('menu.all-settings.a.textContent')}</a></p>`;
 }
 

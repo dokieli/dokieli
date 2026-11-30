@@ -17,11 +17,25 @@ limitations under the License.
 
 import rdf from 'rdf-ext';
 
+// The workspace next to dokieli's scripts, e.g., https://dokie.li/workspace/ for https://dokie.li/scripts/dokieli.js
+function getWorkspaceURL() {
+  if (process.env.WORKSPACE_URL) return process.env.WORKSPACE_URL;
+  const script = typeof document !== 'undefined' && document.querySelector('script[src*="scripts/dokieli"], script[src*="scripts/workspace.js"]');
+  try {
+    const url = new URL('../workspace/', script.src);
+    if (/^https?:$/.test(url.protocol)) return url.href;
+  }
+  catch (e) {
+    // No script to go by, e.g., in the extension
+  }
+  return 'https://dokie.li/workspace/';
+}
+
 export default {
   OIDC: {},
   DocumentAction: '',
-  // A dokieli app page, e.g., the dashboard, not a document
-  AppPage: false,
+  // A dokieli workspace page, e.g., home, not a document
+  WorkspacePage: false,
   DocumentModes: {},
   Button: {},
   DocumentURL: '',
@@ -42,9 +56,11 @@ export default {
   Nanopub: {
     UseTestRegistry: process.env.NANOPUB_TEST_REGISTRY === 'true'
   },
-  // Where the dokieli app lives; builds without APP_HOMEPAGE, e.g., embedded or extension, use dokie.li
-  App: {
-    Homepage: process.env.APP_HOMEPAGE || 'https://dokie.li/app/'
+  // Where the dokieli workspace lives: WORKSPACE_URL when the build sets it, else next to the script dokieli was loaded from, else dokie.li, e.g., for the extension
+  Workspace: {
+    get URL() {
+      return getWorkspaceURL();
+    }
   },
   Stylesheets: [],
   User: {

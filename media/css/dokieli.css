@@ -4000,18 +4000,18 @@ position:relative;
 #document-notifications article .license,
 #document-notifications article dl:has(> dd > a[rel="dcterms:license"], > dd > a[rel="dcterms:rights"]),
 #document-notifications article .canonical,
-body.do-site.do-app ul.activities article h2,
-body.do-site.do-app ul.activities article h3,
-body.do-site.do-app ul.activities article h4,
-body.do-site.do-app ul.activities article dt,
-body.do-site.do-app ul.activities article .inbox,
-body.do-site.do-app ul.activities article .renderedvia,
-body.do-site.do-app ul.activities article .language,
-body.do-site.do-app ul.activities article .rights,
-body.do-site.do-app ul.activities article .license,
-body.do-site.do-app ul.activities article dl:has(> dd > a[rel="dcterms:license"], > dd > a[rel="dcterms:rights"]),
-body.do-site.do-app ul.activities article .canonical,
-body.do-site.do-app ul.activities article .format,
+body.do-site.do-workspace ul.activities article h2,
+body.do-site.do-workspace ul.activities article h3,
+body.do-site.do-workspace ul.activities article h4,
+body.do-site.do-workspace ul.activities article dt,
+body.do-site.do-workspace ul.activities article .inbox,
+body.do-site.do-workspace ul.activities article .renderedvia,
+body.do-site.do-workspace ul.activities article .language,
+body.do-site.do-workspace ul.activities article .rights,
+body.do-site.do-workspace ul.activities article .license,
+body.do-site.do-workspace ul.activities article dl:has(> dd > a[rel="dcterms:license"], > dd > a[rel="dcterms:rights"]),
+body.do-site.do-workspace ul.activities article .canonical,
+body.do-site.do-workspace ul.activities article .format,
 #document-edit-history .versions dt,
 aside.note h2,
 aside.note h3,
@@ -4036,8 +4036,8 @@ display:block;
 #document-notifications section,
 #document-notifications article dl,
 #document-notifications article dl *,
-body.do-site.do-app ul.activities article dl,
-body.do-site.do-app ul.activities article dl *,
+body.do-site.do-workspace ul.activities article dl,
+body.do-site.do-workspace ul.activities article dl *,
 #document-edit-history dl,
 #document-edit-history dl *,
 .do div,
@@ -4727,7 +4727,7 @@ display:none;
 margin-bottom:1em;
 }
 #document-menu section button,
-#document-menu section a.app-dashboard,
+#document-menu section a.do-workspace,
 #document-menu #document-theme li label {
 color:var(--do-color-fg) !important;
 background-color:var(--do-color-bg) !important;
@@ -4741,8 +4741,8 @@ border-radius: 0.25em;
 
 #document-menu section button:not([disabled]):not([aria-disabled="true"]):hover,
 #document-menu section button:not([disabled]):not([aria-disabled="true"]):focus,
-#document-menu section a.app-dashboard:hover,
-#document-menu section a.app-dashboard:focus,
+#document-menu section a.do-workspace:hover,
+#document-menu section a.do-workspace:focus,
 #document-menu #document-theme li label:hover {
 cursor:pointer !important;
 color: var(--do-color-accent-strong) !important;
@@ -4831,7 +4831,7 @@ left: 0;
 #document-menu section button .fa,
 #document-menu section button svg.fas,
 #document-menu section button svg.far,
-#document-menu section a.app-dashboard svg {
+#document-menu section a.do-workspace svg {
 display:inline-block;
 flex-shrink: 0;
 width: 1.25em;
@@ -4985,7 +4985,7 @@ vertical-align:middle;
 width: 100%;
 height: auto;
 }
-#document-menu section a.app-dashboard {
+#document-menu section a.do-workspace {
 text-decoration: none;
 border-bottom: 0;
 }
@@ -9600,12 +9600,12 @@ aside.do.on:not([id="document-info"]) select {
 
 /* The placeholder avatar and dokieli's other built-in icons are black SVG images, so dark themes invert them; images in a document's own content are left alone */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) :is(body.do-app, .do, aside.note) img[src^="data:image/svg+xml"] {
+  :root:not([data-theme="light"]) :is(body.do-workspace, .do, aside.note) img[src^="data:image/svg+xml"] {
     filter: invert(1);
   }
 }
 
-:root[data-theme="dark"] :is(body.do-app, .do, aside.note) img[src^="data:image/svg+xml"] {
+:root[data-theme="dark"] :is(body.do-workspace, .do, aside.note) img[src^="data:image/svg+xml"] {
   filter: invert(1);
 }
 
@@ -9616,16 +9616,16 @@ aside.do.on:not([id="document-info"]) select {
   border-radius: 0.25rem;
 }
 
-/* dokieli workspace: the app pages, e.g., dashboard, search, storage */
+/* dokieli workspace: its pages, e.g., home, search, storage */
 
-body.do-site.do-app {
+body.do-site.do-workspace {
   max-width: none;
   font-size: 16px;
   line-height: 1.5;
   background-color: var(--do-color-bg-subtle);
 }
 
-body.do-site.do-app > header:first-of-type {
+body.do-site.do-workspace > header:first-of-type {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -9639,11 +9639,11 @@ body.do-site.do-app > header:first-of-type {
   overflow: visible;
 }
 
-body.do-site.do-app > header address {
+body.do-site.do-workspace > header address {
   font-style: normal;
 }
 
-body.do-site.do-app > header address a {
+body.do-site.do-workspace > header address a {
   display: flex;
   align-items: center;
   gap: 0.625rem;
@@ -9651,26 +9651,26 @@ body.do-site.do-app > header address a {
   color: var(--do-color-fg);
 }
 
-body.do-site.do-app > header address img {
+body.do-site.do-workspace > header address img {
   width: 2rem;
   height: 2rem;
 }
 
-body.do-site.do-app > header address span {
+body.do-site.do-workspace > header address span {
   display: inline;
   margin: 0;
   font-size: 1rem;
   font-weight: bold;
 }
 
-body.do-app #dashboard-search {
+body.do-workspace #workspace-search {
   position: relative;
   flex: 1 1 20rem;
   max-width: 35rem;
   margin: 0 auto 0 1.5rem;
 }
 
-body.do-app #dashboard-search svg {
+body.do-workspace #workspace-search svg {
   position: absolute;
   top: 50%;
   left: 0.875rem;
@@ -9680,7 +9680,7 @@ body.do-app #dashboard-search svg {
   fill: var(--do-color-fg-muted);
 }
 
-body.do-app #dashboard-search label {
+body.do-workspace #workspace-search label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -9688,7 +9688,7 @@ body.do-app #dashboard-search label {
   clip: rect(0 0 0 0);
 }
 
-body.do-app #dashboard-search input {
+body.do-workspace #workspace-search input {
   box-sizing: border-box;
   width: 100%;
   min-height: 2.75rem;
@@ -9701,8 +9701,8 @@ body.do-app #dashboard-search input {
   font-size: 1rem;
 }
 
-body.do-app #dashboard-actions,
-body.do-app #dashboard-document-actions {
+body.do-workspace #workspace-actions,
+body.do-workspace #workspace-document-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -9712,13 +9712,13 @@ body.do-app #dashboard-document-actions {
   list-style: none;
 }
 
-body.do-app #dashboard-document-actions {
+body.do-workspace #workspace-document-actions {
   gap: 0.5rem;
 }
 
-body.do-app #dashboard-actions button,
-body.do-app #dashboard-document-actions button,
-body.do-app #dashboard-user-info button {
+body.do-workspace #workspace-actions button,
+body.do-workspace #workspace-document-actions button,
+body.do-workspace #workspace-user-info button {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -9735,61 +9735,61 @@ body.do-app #dashboard-user-info button {
   cursor: pointer;
 }
 
-body.do-app #dashboard-actions button:hover,
-body.do-app #dashboard-document-actions button:hover,
-body.do-app #dashboard-user-info button:hover {
+body.do-workspace #workspace-actions button:hover,
+body.do-workspace #workspace-document-actions button:hover,
+body.do-workspace #workspace-user-info button:hover {
   background-color: var(--do-color-accent-bg) !important;
 }
 
-body.do-app #dashboard-actions button svg,
-body.do-app #dashboard-document-actions button svg,
-body.do-app #dashboard-user-info button svg {
+body.do-workspace #workspace-actions button svg,
+body.do-workspace #workspace-document-actions button svg,
+body.do-workspace #workspace-user-info button svg {
   width: 1rem;
   height: 1rem;
 }
 
-body.do-app #dashboard-actions .resource-new {
+body.do-workspace #workspace-actions .resource-new {
   background-color: var(--do-color-accent-strong) !important;
   border-color: var(--do-color-accent-strong);
   color: var(--do-color-on-color) !important;
 }
 
-body.do-app #dashboard-actions .resource-new:hover {
+body.do-workspace #workspace-actions .resource-new:hover {
   background-color: var(--do-color-accent-strong) !important;
   border-color: var(--do-color-fg);
 }
 
 /* Disabled buttons are greyed as a whole, including the green one */
-body.do-app #dashboard-actions button[disabled],
-body.do-app #dashboard-document-actions button[disabled],
-body.do-app #dashboard-user-info button[disabled] {
+body.do-workspace #workspace-actions button[disabled],
+body.do-workspace #workspace-document-actions button[disabled],
+body.do-workspace #workspace-user-info button[disabled] {
   background-color: var(--do-color-bg-subtle) !important;
   border-color: var(--do-color-border);
   color: var(--do-color-fg-muted) !important;
   cursor: default;
 }
 
-body.do-app #dashboard-actions button[disabled] svg,
-body.do-app #dashboard-document-actions button[disabled] svg,
-body.do-app #dashboard-user-info button[disabled] svg {
+body.do-workspace #workspace-actions button[disabled] svg,
+body.do-workspace #workspace-document-actions button[disabled] svg,
+body.do-workspace #workspace-user-info button[disabled] svg {
   fill: currentColor;
   opacity: 0.6;
 }
 
-body.do-app #dashboard-user-info {
+body.do-workspace #workspace-user-info {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   font-size: 1rem;
 }
 
-body.do-app #dashboard-user-info > span {
+body.do-workspace #workspace-user-info > span {
   display: flex;
   align-items: center;
   gap: 0.25rem;
 }
 
-body.do-app #dashboard-user-info a {
+body.do-workspace #workspace-user-info a {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -9798,35 +9798,35 @@ body.do-app #dashboard-user-info a {
   font-weight: 500;
 }
 
-body.do-app #dashboard-user-info img {
+body.do-workspace #workspace-user-info img {
   width: 2rem;
   height: 2rem;
   border-radius: 50%;
 }
 
-body.do-app #dashboard-user-info .edit-user-name {
+body.do-workspace #workspace-user-info .edit-user-name {
   padding: 0 0.5rem;
   border-color: transparent;
 }
 
 /* The account menu: the button shows who is signed in, the menu drops down like the notifications one */
-body.do-app #dashboard-user-info {
+body.do-workspace #workspace-user-info {
   position: relative;
 }
 
-body.do-app #dashboard-user-info button.account {
+body.do-workspace #workspace-user-info button.account {
   padding: 0 0.5rem 0 0.25rem;
   border-color: transparent;
   background-color: transparent;
 }
 
-body.do-app #dashboard-user-info button.account > svg {
+body.do-workspace #workspace-user-info button.account > svg {
   width: 0.75rem;
   height: 0.75rem;
   fill: var(--do-color-fg-secondary);
 }
 
-body.do-app #account-menu {
+body.do-workspace #account-menu {
   position: absolute;
   top: calc(100% + 0.5rem);
   right: 0;
@@ -9840,15 +9840,15 @@ body.do-app #account-menu {
   box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.15);
 }
 
-body.do-app #account-menu[hidden] {
+body.do-workspace #account-menu[hidden] {
   display: none;
 }
 
-body.do-app #account-menu p {
+body.do-workspace #account-menu p {
   margin: 0 0 0.5rem;
 }
 
-body.do-app #account-menu p.webid {
+body.do-workspace #account-menu p.webid {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -9857,7 +9857,7 @@ body.do-app #account-menu p.webid {
   border-bottom: 1px solid var(--do-color-border);
 }
 
-body.do-app #account-menu p.webid a {
+body.do-workspace #account-menu p.webid a {
   display: block;
   flex: 1;
   min-width: 0;
@@ -9869,13 +9869,13 @@ body.do-app #account-menu p.webid a {
   white-space: nowrap;
 }
 
-body.do-app #account-menu p.webid button {
+body.do-workspace #account-menu p.webid button {
   flex: none;
   min-height: 2rem;
   padding: 0 0.625rem;
 }
 
-body.do-app #account-menu ul {
+body.do-workspace #account-menu ul {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -9884,8 +9884,8 @@ body.do-app #account-menu ul {
   list-style: none;
 }
 
-body.do-app #account-menu ul a,
-body.do-app #account-menu ul button {
+body.do-workspace #account-menu ul a,
+body.do-workspace #account-menu ul button {
   display: flex;
   align-items: center;
   gap: 0.625rem;
@@ -9901,22 +9901,22 @@ body.do-app #account-menu ul button {
   text-align: start;
 }
 
-body.do-app #account-menu ul a:hover,
-body.do-app #account-menu ul button:hover {
+body.do-workspace #account-menu ul a:hover,
+body.do-workspace #account-menu ul button:hover {
   background-color: var(--do-color-accent-bg) !important;
 }
 
-body.do-app #account-menu ul svg {
+body.do-workspace #account-menu ul svg {
   width: 1rem;
   height: 1rem;
   fill: currentColor;
 }
 
-body.do-app #app-notifications {
+body.do-workspace #workspace-notifications {
   position: relative;
 }
 
-body.do-app #app-notifications > button {
+body.do-workspace #workspace-notifications > button {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -9931,19 +9931,19 @@ body.do-app #app-notifications > button {
   cursor: pointer;
 }
 
-body.do-app #app-notifications > button:hover,
-body.do-app #app-notifications > button[aria-expanded="true"] {
+body.do-workspace #workspace-notifications > button:hover,
+body.do-workspace #workspace-notifications > button[aria-expanded="true"] {
   background-color: var(--do-color-accent-bg);
   color: var(--do-color-fg);
 }
 
-body.do-app #app-notifications > button svg {
+body.do-workspace #workspace-notifications > button svg {
   width: 1.125rem;
   height: 1.125rem;
   fill: currentColor;
 }
 
-body.do-app #app-notifications > button > span {
+body.do-workspace #workspace-notifications > button > span {
   position: absolute;
   top: 0.125rem;
   right: 0.125rem;
@@ -9959,13 +9959,13 @@ body.do-app #app-notifications > button > span {
   text-align: center;
 }
 
-body.do-app #app-notifications > button > span[hidden],
-body.do-app #app-notifications > div[hidden],
-body.do-app #app-notifications > div > p[hidden] {
+body.do-workspace #workspace-notifications > button > span[hidden],
+body.do-workspace #workspace-notifications > div[hidden],
+body.do-workspace #workspace-notifications > div > p[hidden] {
   display: none;
 }
 
-body.do-app #app-notifications > div {
+body.do-workspace #workspace-notifications > div {
   position: absolute;
   top: calc(100% + 0.5rem);
   right: 0;
@@ -9981,90 +9981,90 @@ body.do-app #app-notifications > div {
   box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.15);
 }
 
-body.do-app #app-notifications h2 {
+body.do-workspace #workspace-notifications h2 {
   margin: 0 0 0.75rem;
   font-size: 1rem;
   font-weight: 700;
 }
 
-body.do-app #app-notifications > div > p {
+body.do-workspace #workspace-notifications > div > p {
   margin: 0;
   color: var(--do-color-fg-secondary);
   font-size: 1rem;
 }
 
-body.do-app #app-notifications ul {
+body.do-workspace #workspace-notifications ul {
   margin: 0;
   padding: 0;
   list-style: none;
   display: block;
 }
 
-body.do-app #app-notifications li {
+body.do-workspace #workspace-notifications li {
   display: block;
   padding: 0.5em;
   border-bottom: 1px solid var(--do-color-border);
   font-size: 1rem;
 }
 
-body.do-app #app-notifications li.unread {
+body.do-workspace #workspace-notifications li.unread {
   background-color: var(--do-color-bg-subtle);
 }
 
 /* dokieli.css makes li > p:first-child inline with !important */
-body.do-app #app-notifications li p {
+body.do-workspace #workspace-notifications li p {
   display: block !important;
   margin: 0 0 0.25rem;
   overflow-wrap: anywhere;
 }
 
-body.do-app #app-notifications li time,
-body.do-app #app-notifications li span {
+body.do-workspace #workspace-notifications li time,
+body.do-workspace #workspace-notifications li span {
   color: var(--do-color-fg-muted);
   font-size: 1rem;
 }
 
 /* The icon says what kind of message it is; the message and time sit next to it */
-body.do-app #app-notifications li {
+body.do-workspace #workspace-notifications li {
   display: grid;
   grid-template-columns: auto 1fr;
   column-gap: 0.5em;
   align-items: start;
 }
 
-body.do-app #app-notifications li > :not(.message-type) {
+body.do-workspace #workspace-notifications li > :not(.message-type) {
   grid-column: 2;
 }
 
-body.do-app #app-notifications li > .message-type {
+body.do-workspace #workspace-notifications li > .message-type {
   grid-row: 1 / span 2;
   display: inline-flex;
   padding-top: 0.2em;
 }
 
-body.do-app #app-notifications li > .message-type svg {
+body.do-workspace #workspace-notifications li > .message-type svg {
   width: 1em;
   height: 1em;
   fill: currentColor;
 }
 
-body.do-app #app-notifications li.info-message > .message-type {
+body.do-workspace #workspace-notifications li.info-message > .message-type {
   color: var(--do-color-info);
 }
 
-body.do-app #app-notifications li.success-message > .message-type {
+body.do-workspace #workspace-notifications li.success-message > .message-type {
   color: var(--do-color-accent-strong);
 }
 
-body.do-app #app-notifications li.warning-message > .message-type {
+body.do-workspace #workspace-notifications li.warning-message > .message-type {
   color: var(--do-color-warning);
 }
 
-body.do-app #app-notifications li.error-message > .message-type {
+body.do-workspace #workspace-notifications li.error-message > .message-type {
   color: var(--do-color-error);
 }
 
-body.do-app #app-notifications button.clear {
+body.do-workspace #workspace-notifications button.clear {
   margin-top: 0.75rem;
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--do-color-border);
@@ -10075,12 +10075,12 @@ body.do-app #app-notifications button.clear {
   cursor: pointer;
 }
 
-body.do-app #app-notifications button.clear[disabled] {
+body.do-workspace #workspace-notifications button.clear[disabled] {
   cursor: default;
   opacity: 0.5;
 }
 
-body.do-app #profile-details {
+body.do-workspace #profile-details {
   grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
@@ -10092,11 +10092,11 @@ body.do-app #profile-details {
   background-color: var(--do-color-bg);
 }
 
-body.do-app #profile-details > img {
+body.do-workspace #profile-details > img {
   border-radius: 50%;
 }
 
-body.do-app #profile-details dl {
+body.do-workspace #profile-details dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 0.5rem 1.25rem;
@@ -10104,30 +10104,30 @@ body.do-app #profile-details dl {
   margin: 0;
 }
 
-body.do-app #profile-details dt {
+body.do-workspace #profile-details dt {
   margin: 0;
   color: var(--do-color-fg-secondary);
   font-weight: 600;
 }
 
-body.do-app #profile-details dd {
+body.do-workspace #profile-details dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-body.do-app #profile-details .user-name {
+body.do-workspace #profile-details .user-name {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
 
-body.do-app #profile-details .user-name form {
+body.do-workspace #profile-details .user-name form {
   display: flex;
   gap: 0.375rem;
 }
 
-body.do-app #profile-details .user-name button {
+body.do-workspace #profile-details .user-name button {
   display: inline-flex;
   align-items: center;
   padding: 0.25rem 0.5rem;
@@ -10138,29 +10138,29 @@ body.do-app #profile-details .user-name button {
   cursor: pointer;
 }
 
-body.do-app #profile-details .user-name button svg {
+body.do-workspace #profile-details .user-name button svg {
   width: 0.875rem;
   height: 0.875rem;
 }
 
-body.do-site.do-app #profile-view > div > p {
+body.do-site.do-workspace #profile-view > div > p {
   grid-column: 1 / -1;
   color: var(--do-color-fg-secondary);
 }
 
-body.do-site.do-app > main {
+body.do-site.do-workspace > main {
   display: grid;
   grid-template-columns: 13.75rem minmax(0, 1fr);
   min-height: calc(100vh - 4.5rem);
 }
 
-body.do-app #dashboard-nav {
+body.do-workspace #workspace-nav {
   padding: 1.25rem 1rem;
   background-color: var(--do-color-bg);
   border-right: 1px solid var(--do-color-border);
 }
 
-body.do-app #dashboard-nav ul {
+body.do-workspace #workspace-nav ul {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -10169,13 +10169,13 @@ body.do-app #dashboard-nav ul {
   list-style: none;
 }
 
-body.do-app #dashboard-nav ul + ul {
+body.do-workspace #workspace-nav ul + ul {
   margin: 0.75rem 0.25rem 0;
   padding-top: 0.75rem;
   border-top: 1px solid var(--do-color-border);
 }
 
-body.do-app #dashboard-nav a {
+body.do-workspace #workspace-nav a {
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -10187,33 +10187,33 @@ body.do-app #dashboard-nav a {
   font-size: 1rem;
 }
 
-body.do-app #dashboard-nav svg {
+body.do-workspace #workspace-nav svg {
   flex: none;
   width: 1rem;
   height: 1rem;
   fill: currentColor;
 }
 
-body.do-app #dashboard-nav a[href]:hover {
+body.do-workspace #workspace-nav a[href]:hover {
   background-color: var(--do-color-accent-bg);
   color: var(--do-color-fg);
 }
 
-body.do-app #dashboard-nav a[aria-current="page"] {
+body.do-workspace #workspace-nav a[aria-current="page"] {
   background-color: var(--do-color-accent-bg);
   color: var(--do-color-fg);
   font-weight: 700;
 }
 
-body.do-app #dashboard-nav a[aria-current="page"] svg {
+body.do-workspace #workspace-nav a[aria-current="page"] svg {
   fill: var(--do-color-accent-strong);
 }
 
-body.do-app #dashboard-nav a:not([href]) {
+body.do-workspace #workspace-nav a:not([href]) {
   color: var(--do-color-fg-muted);
 }
 
-body.do-site.do-app main > article {
+body.do-site.do-workspace main > article {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
@@ -10226,15 +10226,15 @@ body.do-site.do-app main > article {
   align-content: start;
 }
 
-body.do-site.do-app main > article > div {
+body.do-site.do-workspace main > article > div {
   display: contents;
 }
 
-body.do-site.do-app main > article[hidden] {
+body.do-site.do-workspace main > article[hidden] {
   display: none;
 }
 
-body.do-site.do-app h1 {
+body.do-site.do-workspace h1 {
   grid-column: 1;
   margin: 0 0 0.375rem;
   font-size: 1.75rem;
@@ -10243,52 +10243,52 @@ body.do-site.do-app h1 {
   letter-spacing: -0.01em;
 }
 
-body.do-app #dashboard-document-actions {
+body.do-workspace #workspace-document-actions {
   grid-column: 2;
   grid-row: 1;
   align-self: end;
 }
 
-body.do-site.do-app main > article > div > section {
+body.do-site.do-workspace main > article > div > section {
   grid-column: 1 / -1;
   margin-top: 1.75rem;
 }
 
-body.do-app #dashboard-view section + section {
+body.do-workspace #home-view section + section {
   margin-top: 2rem;
   padding-top: 1.75rem;
   border-top: 1px solid var(--do-color-border);
 }
 
-body.do-site.do-app main h2 {
+body.do-site.do-workspace main h2 {
   margin: 0 0 0.75rem;
   font-size: 1rem;
   font-weight: 700;
 }
 
-body.do-site.do-app main > article > div > section > div > p {
+body.do-site.do-workspace main > article > div > section > div > p {
   margin: 0;
   color: var(--do-color-fg-secondary);
   font-size: 1rem;
 }
 
-body.do-app #continue-writing > div > p:last-child,
-body.do-app #for-you > div > p:last-child,
-body.do-app #recent-annotations > div > p:last-child {
+body.do-workspace #continue-writing > div > p:last-child,
+body.do-workspace #for-you > div > p:last-child,
+body.do-workspace #recent-annotations > div > p:last-child {
   margin-top: 0.5rem;
   text-align: right;
 }
 
-body.do-app #continue-writing > div > p:last-child a,
-body.do-app #for-you > div > p:last-child a,
-body.do-app #recent-annotations > div > p:last-child a {
+body.do-workspace #continue-writing > div > p:last-child a,
+body.do-workspace #for-you > div > p:last-child a,
+body.do-workspace #recent-annotations > div > p:last-child a {
   border: 0;
   color: var(--do-color-fg-secondary);
   font-weight: 600;
   text-decoration: underline dotted;
 }
 
-body.do-site.do-app main .placeholder {
+body.do-site.do-workspace main .placeholder {
   padding: 1.125rem 1.25rem;
   border: 1px dashed var(--do-color-border);
   border-radius: 0.5rem;
@@ -10296,8 +10296,8 @@ body.do-site.do-app main .placeholder {
   color: var(--do-color-fg-muted);
 }
 
-body.do-app #continue-writing ul,
-body.do-app #documents-list ul {
+body.do-workspace #continue-writing ul,
+body.do-workspace #documents-list ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14.375rem, 1fr));
   gap: 0.875rem;
@@ -10306,13 +10306,13 @@ body.do-app #documents-list ul {
   list-style: none;
 }
 
-body.do-app #continue-writing ul:empty,
-body.do-app #documents-list ul:empty {
+body.do-workspace #continue-writing ul:empty,
+body.do-workspace #documents-list ul:empty {
   display: none;
 }
 
-body.do-app #continue-writing li,
-body.do-app #documents-list li {
+body.do-workspace #continue-writing li,
+body.do-workspace #documents-list li {
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
@@ -10324,8 +10324,8 @@ body.do-app #documents-list li {
   border-radius: 0.5rem;
 }
 
-body.do-app #continue-writing li > span:first-child,
-body.do-app #documents-list li > span:first-child {
+body.do-workspace #continue-writing li > span:first-child,
+body.do-workspace #documents-list li > span:first-child {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -10338,8 +10338,8 @@ body.do-app #documents-list li > span:first-child {
   font-weight: 500;
 }
 
-body.do-app #continue-writing li > span:first-child::before,
-body.do-app #documents-list li > span:first-child::before {
+body.do-workspace #continue-writing li > span:first-child::before,
+body.do-workspace #documents-list li > span:first-child::before {
   content: "";
   width: 0.4375rem;
   height: 0.4375rem;
@@ -10347,33 +10347,33 @@ body.do-app #documents-list li > span:first-child::before {
   background-color: currentColor;
 }
 
-body.do-app #continue-writing li.unsaved-item > span:first-child,
-body.do-app #documents-list li.unsaved-item > span:first-child {
+body.do-workspace #continue-writing li.unsaved-item > span:first-child,
+body.do-workspace #documents-list li.unsaved-item > span:first-child {
   background-color: var(--do-color-warning-bg);
   color: var(--do-color-warning);
 }
 
-body.do-app #continue-writing li.published-item > span:first-child,
-body.do-app #documents-list li.published-item > span:first-child {
+body.do-workspace #continue-writing li.published-item > span:first-child,
+body.do-workspace #documents-list li.published-item > span:first-child {
   background-color: var(--do-color-accent-bg);
   color: var(--do-color-fg);
 }
 
-body.do-app #continue-writing li.published-item > span:first-child::before,
-body.do-app #documents-list li.published-item > span:first-child::before {
+body.do-workspace #continue-writing li.published-item > span:first-child::before,
+body.do-workspace #documents-list li.published-item > span:first-child::before {
   background-color: var(--do-color-accent-strong);
 }
 
-body.do-app #continue-writing li > span:last-child,
-body.do-app #documents-list li > span:last-child {
+body.do-workspace #continue-writing li > span:last-child,
+body.do-workspace #documents-list li > span:last-child {
   margin-top: auto;
   color: var(--do-color-fg-secondary);
   font-size: 1rem;
 }
 
 /* Underlined like other links, per line and without a border that moves on hover */
-body.do-app #continue-writing li a,
-body.do-app #documents-list li a {
+body.do-workspace #continue-writing li a,
+body.do-workspace #documents-list li a {
   border: 0;
   text-decoration: underline;
   text-decoration-color: var(--do-color-fg-secondary);
@@ -10386,14 +10386,14 @@ body.do-app #documents-list li a {
   overflow-wrap: anywhere;
 }
 
-body.do-app #continue-writing li a:hover,
-body.do-app #documents-list li a:hover {
+body.do-workspace #continue-writing li a:hover,
+body.do-workspace #documents-list li a:hover {
   text-decoration-color: var(--do-color-accent-strong);
 }
 
 
 
-body.do-site.do-app ul.activities {
+body.do-site.do-workspace ul.activities {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -10402,28 +10402,28 @@ body.do-site.do-app ul.activities {
   border-radius: 0.5rem;
 }
 
-body.do-site.do-app ul.activities:empty,
-body.do-site.do-app section > div > p[hidden] {
+body.do-site.do-workspace ul.activities:empty,
+body.do-site.do-workspace section > div > p[hidden] {
   display: none;
 }
 
-body.do-site.do-app ul.activities > li {
+body.do-site.do-workspace ul.activities > li {
   padding: 1.125rem 1.25rem;
   border-bottom: 1px solid var(--do-color-border);
 }
 
-body.do-site.do-app ul.activities > li:last-child {
+body.do-site.do-workspace ul.activities > li:last-child {
   border-bottom: 0;
 }
 
-body.do-site.do-app ul.activities blockquote,
-body.do-site.do-app ul.activities article {
+body.do-site.do-workspace ul.activities blockquote,
+body.do-site.do-workspace ul.activities article {
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-body.do-site.do-app ul.activities article {
+body.do-site.do-workspace ul.activities article {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -10432,18 +10432,18 @@ body.do-site.do-app ul.activities article {
   line-height: 1.45;
 }
 
-body.do-site.do-app ul.activities article > dl.target,
-body.do-site.do-app ul.activities article > section {
+body.do-site.do-workspace ul.activities article > dl.target,
+body.do-site.do-workspace ul.activities article > section {
   flex-basis: 100%;
 }
 
-body.do-site.do-app ul.activities dl.author-name a {
+body.do-site.do-workspace ul.activities dl.author-name a {
   border: 0;
   color: var(--do-color-fg);
   font-weight: 700;
 }
 
-body.do-site.do-app ul.activities dl.author-name img {
+body.do-site.do-workspace ul.activities dl.author-name img {
   width: 2.5rem;
   height: 2.5rem;
   margin-right: 0.75rem;
@@ -10452,44 +10452,44 @@ body.do-site.do-app ul.activities dl.author-name img {
 }
 
 
-body.do-site.do-app ul.activities dl.created a {
+body.do-site.do-workspace ul.activities dl.created a {
   border: 0;
   color: var(--do-color-fg-secondary);
   font-size: 1rem;
 }
 
-body.do-site.do-app ul.activities dl.target > dt {
+body.do-site.do-workspace ul.activities dl.target > dt {
   display: block;
   font-size: 1rem;
   color: var(--do-color-fg-secondary);
 }
 
-body.do-site.do-app ul.activities dl.target > dt a {
+body.do-site.do-workspace ul.activities dl.target > dt a {
   border: 0;
   color: var(--do-color-fg-secondary);
   text-decoration: underline;
 }
 
-body.do-site.do-app ul.activities dl.target blockquote {
+body.do-site.do-workspace ul.activities dl.target blockquote {
   margin-top: 0.5rem;
   padding: 0.625rem 0.875rem;
   background-color: var(--do-color-bg-subtle);
   border-radius: 0.25rem;
 }
 
-body.do-site.do-app ul.activities dl.target blockquote dl {
+body.do-site.do-workspace ul.activities dl.target blockquote dl {
   display: block;
 }
 
-body.do-site.do-app ul.activities section p {
+body.do-site.do-workspace ul.activities section p {
   margin: 0;
 }
 
-body.do-site.do-app ul.activities button.delete {
+body.do-site.do-workspace ul.activities button.delete {
   display: none;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li {
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr);
   column-gap: 0.875rem;
@@ -10497,96 +10497,96 @@ body.do-app :is(#for-you, #activities-list) ul.activities > li {
   align-items: start;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li > img {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li > img {
   grid-row: 1 / span 4;
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 50%;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li > :not(img) {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li > :not(img) {
   grid-column: 2;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li > p:first-of-type {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li > p:first-of-type {
   margin: 0;
   font-size: 1rem;
   line-height: 1.45;
 }
 
 /* People, the document and the time are links, so they are underlined */
-body.do-app :is(#for-you, #activities-list) ul.activities > li > p:first-of-type a {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li > p:first-of-type a {
   border: 0;
   color: var(--do-color-fg);
   font-weight: 700;
   text-decoration: underline;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li > p:first-of-type time {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li > p:first-of-type time {
   color: var(--do-color-fg-secondary);
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li > p:first-of-type a:has(> time) {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li > p:first-of-type a:has(> time) {
   color: var(--do-color-fg-secondary);
   font-weight: normal;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li > p:first-of-type a.open-annotation {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li > p:first-of-type a.open-annotation {
   text-decoration: none;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities dl.author-name, body.do-app :is(#for-you, #activities-list) ul.activities dl.created, body.do-app :is(#for-you, #activities-list) ul.activities dl.target > dt, body.do-app :is(#for-you, #activities-list) ul.activities dl.target [property="oa:prefix"], body.do-app :is(#for-you, #activities-list) ul.activities dl.target [property="oa:suffix"] {
+body.do-workspace :is(#for-you, #activities-list) ul.activities dl.author-name, body.do-workspace :is(#for-you, #activities-list) ul.activities dl.created, body.do-workspace :is(#for-you, #activities-list) ul.activities dl.target > dt, body.do-workspace :is(#for-you, #activities-list) ul.activities dl.target [property="oa:prefix"], body.do-workspace :is(#for-you, #activities-list) ul.activities dl.target [property="oa:suffix"] {
   display: none;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities dl.target blockquote {
+body.do-workspace :is(#for-you, #activities-list) ul.activities dl.target blockquote {
   margin: 0;
   padding: 0;
   background-color: transparent;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities dl.target mark {
+body.do-workspace :is(#for-you, #activities-list) ul.activities dl.target mark {
   background-color: transparent;
   color: var(--do-color-fg-secondary);
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities dl.target mark::before {
+body.do-workspace :is(#for-you, #activities-list) ul.activities dl.target mark::before {
   content: "\201C";
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities dl.target mark::after {
+body.do-workspace :is(#for-you, #activities-list) ul.activities dl.target mark::after {
   content: "\201D";
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li > blockquote:not(:has(+ ul.annotation-responses)), body.do-app :is(#for-you, #activities-list) ul.annotation-responses > li > blockquote {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li > blockquote:not(:has(+ ul.annotation-responses)), body.do-workspace :is(#for-you, #activities-list) ul.annotation-responses > li > blockquote {
   padding: 0.625rem 0.875rem;
   background-color: var(--do-color-bg-subtle);
   border-radius: 0.25rem;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li > blockquote:has(+ ul.annotation-responses) {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li > blockquote:has(+ ul.annotation-responses) {
   padding-left: 0.625rem;
   border-left: 3px solid var(--do-color-border);
   color: var(--do-color-fg-secondary);
 }
 
-body.do-app :is(#for-you, #activities-list) ul.annotation-responses {
+body.do-workspace :is(#for-you, #activities-list) ul.annotation-responses {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.annotation-responses > li {
+body.do-workspace :is(#for-you, #activities-list) ul.annotation-responses > li {
   padding: 0;
   border: 0;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities blockquote section p {
+body.do-workspace :is(#for-you, #activities-list) ul.activities blockquote section p {
   font-size: 1rem;
   line-height: 1.5;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li > p:last-of-type:not(:first-of-type) {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li > p:last-of-type:not(:first-of-type) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -10596,7 +10596,7 @@ body.do-app :is(#for-you, #activities-list) ul.activities > li > p:last-of-type:
   font-size: 1rem;
 }
 
-body.do-app :is(#for-you, #activities-list) button.add-contact {
+body.do-workspace :is(#for-you, #activities-list) button.add-contact {
   min-height: 2.5rem;
   padding: 0 0.875rem;
   border: 1px solid var(--do-color-border);
@@ -10609,12 +10609,12 @@ body.do-app :is(#for-you, #activities-list) button.add-contact {
   cursor: pointer;
 }
 
-body.do-app :is(#for-you, #activities-list) button.add-contact:hover {
+body.do-workspace :is(#for-you, #activities-list) button.add-contact:hover {
   background-color: var(--do-color-accent-bg);
 }
 
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
   gap: 0.875rem;
@@ -10622,7 +10622,7 @@ body.do-app :is(#recent-annotations, #annotations-list) ul.activities {
   border: 0;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -10632,21 +10632,21 @@ body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li {
   border-radius: 0.5rem;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li:last-child {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li:last-child {
   border-bottom: 1px solid var(--do-color-border);
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities article {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities article {
   flex-direction: column;
   align-items: stretch;
   gap: 0.5rem;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.author-name, body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.created, body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target > dt {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities dl.author-name, body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities dl.created, body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities dl.target > dt {
   display: none;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target blockquote {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities dl.target blockquote {
   margin: 0;
   padding: 0 0 0 0.625rem;
   background-color: transparent;
@@ -10654,40 +10654,40 @@ body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target 
   border-radius: 0;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target [property="oa:prefix"], body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target [property="oa:suffix"] {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities dl.target [property="oa:prefix"], body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities dl.target [property="oa:suffix"] {
   display: none;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target mark {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities dl.target mark {
   background-color: transparent;
   color: var(--do-color-fg-secondary);
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target mark::before {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities dl.target mark::before {
   content: "\201C";
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target mark::after {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities dl.target mark::after {
   content: "\201D";
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities section p {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities section p {
   font-size: 1rem;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li > p {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li > p {
   margin: auto 0 0;
   color: var(--do-color-fg-secondary);
   font-size: 1rem;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li > p a {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li > p a {
   border: 0;
   color: var(--do-color-fg-secondary);
   text-decoration: underline;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li > p > span:not([data-i18n]) {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li > p > span:not([data-i18n]) {
   padding: 0.0625rem 0.5rem;
   border-radius: 999px;
   background-color: var(--do-color-bg-subtle);
@@ -10695,9 +10695,9 @@ body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li > p >
   font-weight: 500;
 }
 
-body.do-app #contacts-add,
-body.do-app #contacts-search,
-body.do-app #storage-browser {
+body.do-workspace #contacts-add,
+body.do-workspace #contacts-search,
+body.do-workspace #storage-browser {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -10707,27 +10707,27 @@ body.do-app #storage-browser {
   margin: 1.25rem 0 0;
 }
 
-body.do-app #contacts-search {
+body.do-workspace #contacts-search {
   margin: 0 0 0.75rem;
 }
 
-body.do-app #contacts-add[hidden],
-body.do-app #contacts-search[hidden] {
+body.do-workspace #contacts-add[hidden],
+body.do-workspace #contacts-search[hidden] {
   display: none;
 }
 
-body.do-app #contacts-add label,
-body.do-app #contacts-search label,
-body.do-app #storage-browser label {
+body.do-workspace #contacts-add label,
+body.do-workspace #contacts-search label,
+body.do-workspace #storage-browser label {
   width: 100%;
   color: var(--do-color-fg);
   font-size: 1rem;
   font-weight: 600;
 }
 
-body.do-app #contacts-add input,
-body.do-app #contacts-search input,
-body.do-app #storage-browser input {
+body.do-workspace #contacts-add input,
+body.do-workspace #contacts-search input,
+body.do-workspace #storage-browser input {
   flex: 1;
   box-sizing: border-box;
   min-height: 2.75rem;
@@ -10740,9 +10740,9 @@ body.do-app #storage-browser input {
   font-size: 1rem;
 }
 
-body.do-app #contacts-add button,
-body.do-app #storage-browser button,
-body.do-app #storage-view button.open {
+body.do-workspace #contacts-add button,
+body.do-workspace #storage-browser button,
+body.do-workspace #storage-view button.open {
   min-height: 2.75rem;
   padding: 0 1.25rem;
   border: 1px solid var(--do-color-border);
@@ -10752,23 +10752,23 @@ body.do-app #storage-view button.open {
   font-weight: 600;
 }
 
-body.do-app #contacts-add [role="status"] {
+body.do-workspace #contacts-add [role="status"] {
   width: 100%;
   color: var(--do-color-fg-secondary);
   font-size: 1rem;
 }
 
-body.do-app #contacts-list {
+body.do-workspace #contacts-list {
   max-width: 44rem;
 }
 
-body.do-app #storage-view > div > * {
+body.do-workspace #storage-view > div > * {
   grid-column: 1 / -1;
   max-width: 44rem;
 }
 
 /* Same as the browse storage dialog, where dialog styles make it green */
-body.do-app #storage-view .browse-storage-nav-actions button {
+body.do-workspace #storage-view .browse-storage-nav-actions button {
   border: 0;
   border-radius: 0.25rem;
   background-color: var(--do-color-accent-solid);
@@ -10777,30 +10777,30 @@ body.do-app #storage-view .browse-storage-nav-actions button {
   cursor: pointer;
 }
 
-body.do-app #storage-view .browse-storage-nav-actions button:not([disabled]):hover {
+body.do-workspace #storage-view .browse-storage-nav-actions button:not([disabled]):hover {
   background-color: var(--do-color-accent-hover);
 }
 
-body.do-app #storage-view .browse-storage-nav-actions button[disabled] {
+body.do-workspace #storage-view .browse-storage-nav-actions button[disabled] {
   background-color: var(--do-color-bg-subtle);
   color: var(--do-color-fg-muted);
   cursor: not-allowed;
 }
 
-body.do-app #search-results {
+body.do-workspace #search-results {
   grid-column: 1 / -1;
   max-width: 52rem;
 }
 
 /* The search page's own search box, above what to filter by */
-body.do-app #search-form {
+body.do-workspace #search-form {
   grid-column: 1 / -1;
   max-width: 52rem;
   margin: 0 0 1.5rem;
 }
 
 /* The page heading already says Search; the label is for assistive technology */
-body.do-app :is(#search-query, form.view-search) label {
+body.do-workspace :is(#search-query, form.view-search) label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -10808,14 +10808,14 @@ body.do-app :is(#search-query, form.view-search) label {
   clip: rect(0 0 0 0);
 }
 
-body.do-app #search-query {
+body.do-workspace #search-query {
   display: flex;
   gap: 0.5rem;
   margin: 0 0 1rem;
 }
 
-body.do-app :is(#search-query, form.view-search) input[type="search"],
-body.do-app #search-filters input:is([type="date"], [type="text"]) {
+body.do-workspace :is(#search-query, form.view-search) input[type="search"],
+body.do-workspace #search-filters input:is([type="date"], [type="text"]) {
   box-sizing: border-box;
   min-height: 2.5rem;
   padding: 0 0.75rem;
@@ -10827,13 +10827,13 @@ body.do-app #search-filters input:is([type="date"], [type="text"]) {
   font-size: 1rem;
 }
 
-body.do-app #search-query input[type="search"] {
+body.do-workspace #search-query input[type="search"] {
   flex: 1;
   min-height: 2.75rem;
 }
 
 /* Filter by: one row per filter */
-body.do-app #search-filters {
+body.do-workspace #search-filters {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -10845,12 +10845,12 @@ body.do-app #search-filters {
   background-color: var(--do-color-bg);
 }
 
-body.do-app #search-filters > legend {
+body.do-workspace #search-filters > legend {
   padding: 0 0.375rem;
   font-weight: 700;
 }
 
-body.do-app #search-filters fieldset {
+body.do-workspace #search-filters fieldset {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -10860,29 +10860,29 @@ body.do-app #search-filters fieldset {
   border: 0;
 }
 
-body.do-app #search-filters fieldset legend {
+body.do-workspace #search-filters fieldset legend {
   float: left;
   margin-right: 0.5rem;
   font-weight: 600;
 }
 
 /* Site styles give main labels a 10% width */
-body.do-app #search-filters label {
+body.do-workspace #search-filters label {
   flex: none;
   width: auto;
   font-weight: 600;
 }
 
-body.do-app #search-filters input {
+body.do-workspace #search-filters input {
   flex: none;
 }
 
-body.do-app #search-filters fieldset label {
+body.do-workspace #search-filters fieldset label {
   margin-right: 0.5rem;
   font-weight: normal;
 }
 
-body.do-app #search-filters p {
+body.do-workspace #search-filters p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -10890,32 +10890,32 @@ body.do-app #search-filters p {
   margin: 0;
 }
 
-body.do-app #search-filters p[hidden] {
+body.do-workspace #search-filters p[hidden] {
   display: none;
 }
 
-body.do-app #search-filters input[type="text"] {
+body.do-workspace #search-filters input[type="text"] {
   width: 16rem;
 }
 
-body.do-app #search-filters small {
+body.do-workspace #search-filters small {
   color: var(--do-color-fg-muted);
   font-size: 1rem;
 }
 
 /* A view's own search, e.g., on documents, searches only that view */
-body.do-app form.view-search {
+body.do-workspace form.view-search {
   display: flex;
   grid-column: 1 / -1;
   max-width: 44rem;
   margin: 0 0 1.25rem;
 }
 
-body.do-app form.view-search input[type="search"] {
+body.do-workspace form.view-search input[type="search"] {
   flex: 1;
 }
 
-body.do-app #search-form button {
+body.do-workspace #search-form button {
   box-sizing: border-box;
   min-height: 2.5rem;
   margin: 0;
@@ -10930,33 +10930,33 @@ body.do-app #search-form button {
   cursor: pointer;
 }
 
-body.do-app #search-form button:hover {
+body.do-workspace #search-form button:hover {
   background-color: var(--do-color-bg-subtle);
 }
 
-body.do-app #search-query button[type="submit"] {
+body.do-workspace #search-query button[type="submit"] {
   min-height: 2.75rem;
   border-color: transparent;
   background-color: var(--do-color-accent-solid);
   color: var(--do-color-on-color);
 }
 
-body.do-app #search-query button[type="submit"]:hover {
+body.do-workspace #search-query button[type="submit"]:hover {
   background-color: var(--do-color-accent-hover);
 }
 
-body.do-app #search-within button {
+body.do-workspace #search-within button {
   min-height: 2rem;
   padding: 0 0.625rem;
   font-weight: normal;
 }
 
 /* The search view has its own search box */
-body.do-app[data-view="search"] #dashboard-search {
+body.do-workspace[data-view="search"] #workspace-search {
   visibility: hidden;
 }
 
-body.do-app #search-note {
+body.do-workspace #search-note {
   display: flex;
   align-items: flex-start;
   gap: 0.5rem;
@@ -10968,15 +10968,15 @@ body.do-app #search-note {
   color: var(--do-color-fg);
 }
 
-body.do-app #search-note[hidden] {
+body.do-workspace #search-note[hidden] {
   display: none;
 }
 
-body.do-app #search-note span {
+body.do-workspace #search-note span {
   flex: 1;
 }
 
-body.do-app #search-note button.dismiss {
+body.do-workspace #search-note button.dismiss {
   flex: none;
   margin: 0;
   padding: 0 0.25rem;
@@ -10986,7 +10986,7 @@ body.do-app #search-note button.dismiss {
   cursor: pointer;
 }
 
-body.do-app #search-results > div > ul {
+body.do-workspace #search-results > div > ul {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -10995,7 +10995,7 @@ body.do-app #search-results > div > ul {
   list-style: none;
 }
 
-body.do-app #search-results > div > ul > li {
+body.do-workspace #search-results > div > ul > li {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
@@ -11005,7 +11005,7 @@ body.do-app #search-results > div > ul > li {
   border-radius: 0.5rem;
 }
 
-body.do-app #search-results > div > ul > li > span:first-child {
+body.do-workspace #search-results > div > ul > li > span:first-child {
   align-self: flex-start;
   padding: 0.1875rem 0.625rem;
   border-radius: 999px;
@@ -11014,12 +11014,12 @@ body.do-app #search-results > div > ul > li > span:first-child {
   font-weight: 500;
 }
 
-body.do-app #search-results li.annotation-result > span:first-child {
+body.do-workspace #search-results li.annotation-result > span:first-child {
   background-color: var(--do-color-accent-bg);
   color: var(--do-color-fg);
 }
 
-body.do-app #search-results > div > ul > li > a {
+body.do-workspace #search-results > div > ul > li > a {
   align-self: flex-start;
   border: 0;
   text-decoration: underline;
@@ -11033,12 +11033,12 @@ body.do-app #search-results > div > ul > li > a {
   overflow-wrap: anywhere;
 }
 
-body.do-app #search-results > div > ul > li > a:hover {
+body.do-workspace #search-results > div > ul > li > a:hover {
   text-decoration-color: var(--do-color-accent-strong);
 }
 
 /* Who and when, on one line: Editors A, B · Modified 2 days ago */
-body.do-app #search-results li > dl {
+body.do-workspace #search-results li > dl {
   display: flex;
   flex-wrap: wrap;
   gap: 0 0.375rem;
@@ -11046,32 +11046,32 @@ body.do-app #search-results li > dl {
   color: var(--do-color-fg-secondary);
 }
 
-body.do-app #search-results li > dl > dt,
-body.do-app #search-results li > dl > dd {
+body.do-workspace #search-results li > dl > dt,
+body.do-workspace #search-results li > dl > dd {
   margin: 0;
 }
 
-body.do-app #search-results li > dl > dt {
+body.do-workspace #search-results li > dl > dt {
   font-weight: 600;
 }
 
-body.do-app #search-results li > dl > dd + dt::before {
+body.do-workspace #search-results li > dl > dd + dt::before {
   content: "· ";
   font-weight: normal;
 }
 
-body.do-app #search-results > div > ul > li > p {
+body.do-workspace #search-results > div > ul > li > p {
   display: block !important;
   margin: 0;
   color: var(--do-color-fg-secondary);
 }
 
-body.do-app #search-results > div > ul > li > span:last-child {
+body.do-workspace #search-results > div > ul > li > span:last-child {
   color: var(--do-color-fg-secondary);
   overflow-wrap: anywhere;
 }
 
-body.do-app #search-results li ul {
+body.do-workspace #search-results li ul {
   display: flex;
   flex-wrap: wrap;
   gap: 0.375rem;
@@ -11080,7 +11080,7 @@ body.do-app #search-results li ul {
   list-style: none;
 }
 
-body.do-app #search-results li ul button {
+body.do-workspace #search-results li ul button {
   padding: 0.125rem 0.5rem;
   border: 1px solid var(--do-color-border);
   border-radius: 999px;
@@ -11091,26 +11091,26 @@ body.do-app #search-results li ul button {
   cursor: pointer;
 }
 
-body.do-app #search-results li ul button::before {
+body.do-workspace #search-results li ul button::before {
   content: "#";
 }
 
-body.do-app #storage-browser-listing {
+body.do-workspace #storage-browser-listing {
   margin-top: 0.75rem;
   background-color: var(--do-color-bg);
 }
 
-body.do-app #storage-view button.open {
+body.do-workspace #storage-view button.open {
   margin-top: 0.75rem;
   cursor: pointer;
 }
 
-body.do-app #storage-view button[disabled]:not(.browse-nav-back) {
+body.do-workspace #storage-view button[disabled]:not(.browse-nav-back) {
   cursor: default;
   opacity: 0.5;
 }
 
-body.do-app #contacts-list ul.contacts {
+body.do-workspace #contacts-list ul.contacts {
   margin: 0;
   padding: 0;
   border: 1px solid var(--do-color-border);
@@ -11119,11 +11119,11 @@ body.do-app #contacts-list ul.contacts {
   list-style: none;
 }
 
-body.do-app #contacts-list ul.contacts:empty {
+body.do-workspace #contacts-list ul.contacts:empty {
   display: none;
 }
 
-body.do-app #contacts-list ul.contacts > li {
+body.do-workspace #contacts-list ul.contacts > li {
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr) auto;
   column-gap: 0.875rem;
@@ -11132,7 +11132,7 @@ body.do-app #contacts-list ul.contacts > li {
   border-bottom: 1px solid var(--do-color-border);
 }
 
-body.do-app #contacts-list ul.contacts button.remove-contact {
+body.do-workspace #contacts-list ul.contacts button.remove-contact {
   grid-column: 3;
   grid-row: 1 / span 2;
   min-height: 2.25rem;
@@ -11144,29 +11144,29 @@ body.do-app #contacts-list ul.contacts button.remove-contact {
   font-size: 1rem;
 }
 
-body.do-app #contacts-list ul.contacts button.remove-contact:hover {
+body.do-workspace #contacts-list ul.contacts button.remove-contact:hover {
   border-color: var(--do-color-fg-secondary);
 }
 
-body.do-app #contacts-list ul.contacts > li > a:not(:has(+ span)) {
+body.do-workspace #contacts-list ul.contacts > li > a:not(:has(+ span)) {
   grid-row: 1 / span 2;
 }
 
-body.do-app #contacts-list ul.contacts > li > span.error {
+body.do-workspace #contacts-list ul.contacts > li > span.error {
   grid-column: 2 / -1;
   margin-top: 0.375rem;
   white-space: normal;
 }
 
-body.do-app #contacts-list ul.contacts > li:last-child {
+body.do-workspace #contacts-list ul.contacts > li:last-child {
   border-bottom: 0;
 }
 
-body.do-app #contacts-list ul.contacts > li[hidden] {
+body.do-workspace #contacts-list ul.contacts > li[hidden] {
   display: none;
 }
 
-body.do-app #contacts-list ul.contacts img {
+body.do-workspace #contacts-list ul.contacts img {
   grid-row: 1 / span 2;
   width: 2.5rem;
   height: 2.5rem;
@@ -11174,7 +11174,7 @@ body.do-app #contacts-list ul.contacts img {
   object-fit: cover;
 }
 
-body.do-app #contacts-list ul.contacts a {
+body.do-workspace #contacts-list ul.contacts a {
   overflow: hidden;
   border: 0;
   color: var(--do-color-fg);
@@ -11183,7 +11183,7 @@ body.do-app #contacts-list ul.contacts a {
   white-space: nowrap;
 }
 
-body.do-app #contacts-list ul.contacts span {
+body.do-workspace #contacts-list ul.contacts span {
   overflow: hidden;
   color: var(--do-color-fg-secondary);
   font-size: 1rem;
@@ -11192,7 +11192,7 @@ body.do-app #contacts-list ul.contacts span {
 }
 
 
-body.do-app #settings-view > div > section {
+body.do-workspace #settings-view > div > section {
   max-width: 44rem;
   box-sizing: border-box;
   padding: 1.25rem;
@@ -11201,11 +11201,11 @@ body.do-app #settings-view > div > section {
   border-radius: 0.5rem;
 }
 
-body.do-app #settings-view > div > section > svg {
+body.do-workspace #settings-view > div > section > svg {
   display: none;
 }
 
-body.do-app #settings-view #ui-language label {
+body.do-workspace #settings-view #ui-language label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -11213,7 +11213,7 @@ body.do-app #settings-view #ui-language label {
   clip: rect(0 0 0 0);
 }
 
-body.do-app #settings-view #ui-language-select {
+body.do-workspace #settings-view #ui-language-select {
   min-height: 2.5rem;
   padding: 0 0.75rem;
   border: 1px solid var(--do-color-border);
@@ -11224,7 +11224,7 @@ body.do-app #settings-view #ui-language-select {
   font-size: 1rem;
 }
 
-body.do-app #settings-view #document-theme ul {
+body.do-workspace #settings-view #document-theme ul {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -11234,12 +11234,12 @@ body.do-app #settings-view #document-theme ul {
   padding: 0;
 }
 
-body.do-app #settings-view > div > section > h2 {
+body.do-workspace #settings-view > div > section > h2 {
   padding: 0;
   background: none;
 }
 
-body.do-app #settings-view #document-theme li label {
+body.do-workspace #settings-view #document-theme li label {
   width: auto;
   display: inline-flex;
   align-items: center;
@@ -11252,21 +11252,21 @@ body.do-app #settings-view #document-theme li label {
   cursor: pointer;
 }
 
-body.do-app #settings-view #document-theme li input:checked + label {
+body.do-workspace #settings-view #document-theme li input:checked + label {
   background-color: var(--do-color-accent-bg);
   border-color: var(--do-color-accent-strong);
   font-weight: 700;
 }
 
-body.do-app #settings-view #web-services-consent > p,
-body.do-app #settings-view #document-keys > p,
-body.do-app #settings-view #document-keys > div > p {
+body.do-workspace #settings-view #web-services-consent > p,
+body.do-workspace #settings-view #document-keys > p,
+body.do-workspace #settings-view #document-keys > div > p {
   padding: 0 !important;
   margin: 0 0 0.75rem;
   font-size: 1rem !important;
 }
 
-body.do-app #settings-view #web-services-consent ul {
+body.do-workspace #settings-view #web-services-consent ul {
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
@@ -11274,19 +11274,19 @@ body.do-app #settings-view #web-services-consent ul {
   padding: 0;
 }
 
-body.do-app #settings-view #web-services-consent li {
+body.do-workspace #settings-view #web-services-consent li {
   display: flex;
   align-items: flex-start;
   gap: 0.625rem;
   margin: 0;
 }
 
-body.do-app #settings-view #web-services-consent li input {
+body.do-workspace #settings-view #web-services-consent li input {
   flex: none;
   margin: 0.25rem 0 0;
 }
 
-body.do-app #settings-view #web-services-consent li label {
+body.do-workspace #settings-view #web-services-consent li label {
   flex: 1;
   width: auto;
   margin: 0;
@@ -11294,23 +11294,23 @@ body.do-app #settings-view #web-services-consent li label {
   font-weight: 400;
 }
 
-body.do-app #settings-view #web-services-consent li label a {
+body.do-workspace #settings-view #web-services-consent li label a {
   border: 0;
   color: var(--do-color-fg);
   font-weight: 700;
   text-decoration: underline;
 }
 
-body.do-app #settings-view #document-keys h3 {
+body.do-workspace #settings-view #document-keys h3 {
   padding: 0;
   font-size: 1rem;
 }
 
-body.do-app #settings-view #document-keys .response-message:not(:empty) {
+body.do-workspace #settings-view #document-keys .response-message:not(:empty) {
   padding: 0.25rem 0 0;
 }
 
-body.do-app #settings-view section button {
+body.do-workspace #settings-view section button {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -11326,18 +11326,18 @@ body.do-app #settings-view section button {
   cursor: pointer;
 }
 
-body.do-app #settings-view section button svg {
+body.do-workspace #settings-view section button svg {
   width: 1rem;
   height: 1rem;
 }
 
-body.do-app #settings-view #document-keys-actions {
+body.do-workspace #settings-view #document-keys-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-body.do-site.do-app li.skeleton-item span {
+body.do-site.do-workspace li.skeleton-item span {
   display: block;
   height: 0.875rem;
   border-radius: 0.25rem;
@@ -11346,40 +11346,40 @@ body.do-site.do-app li.skeleton-item span {
 }
 
 @keyframes do-skeleton {
-  body.do-app 50% { opacity: 0.45; }
+  body.do-workspace 50% { opacity: 0.45; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body.do-site.do-app li.skeleton-item span {
+  body.do-site.do-workspace li.skeleton-item span {
     animation: none;
   }
 }
 
-body.do-app #continue-writing li.skeleton-item span:nth-child(1),
-body.do-app #documents-list li.skeleton-item span:nth-child(1) {
+body.do-workspace #continue-writing li.skeleton-item span:nth-child(1),
+body.do-workspace #documents-list li.skeleton-item span:nth-child(1) {
   width: 6rem;
   height: 1.375rem;
   border-radius: 999px;
 }
 
-body.do-app #continue-writing li.skeleton-item span:nth-child(1)::before,
-body.do-app #documents-list li.skeleton-item span:nth-child(1)::before {
+body.do-workspace #continue-writing li.skeleton-item span:nth-child(1)::before,
+body.do-workspace #documents-list li.skeleton-item span:nth-child(1)::before {
   display: none;
 }
 
-body.do-app #continue-writing li.skeleton-item span:nth-child(2),
-body.do-app #documents-list li.skeleton-item span:nth-child(2) {
+body.do-workspace #continue-writing li.skeleton-item span:nth-child(2),
+body.do-workspace #documents-list li.skeleton-item span:nth-child(2) {
   width: 80%;
   height: 1.25rem;
 }
 
-body.do-app #continue-writing li.skeleton-item span:nth-child(3),
-body.do-app #documents-list li.skeleton-item span:nth-child(3) {
+body.do-workspace #continue-writing li.skeleton-item span:nth-child(3),
+body.do-workspace #documents-list li.skeleton-item span:nth-child(3) {
   width: 60%;
   margin-top: auto;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(1) {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(1) {
   grid-column: 1;
   grid-row: 1 / span 2;
   width: 2.5rem;
@@ -11387,81 +11387,81 @@ body.do-app :is(#for-you, #activities-list) ul.activities > li.skeleton-item spa
   border-radius: 50%;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(2) {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(2) {
   grid-column: 2;
   width: 55%;
 }
 
-body.do-app :is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(3) {
+body.do-workspace :is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(3) {
   grid-column: 2;
   height: 2.75rem;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(1) {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(1) {
   width: 85%;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(2) {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(2) {
   width: 70%;
 }
 
-body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(3) {
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(3) {
   width: 40%;
   height: 0.75rem;
 }
 
 @media (max-width: 768px) {
-  body.do-app #dashboard-search {
+  body.do-workspace #workspace-search {
     order: 1;
     flex-basis: 100%;
     margin: 0;
   }
 
-  body.do-site.do-app > main {
+  body.do-site.do-workspace > main {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
   }
 
-  body.do-app #dashboard-nav {
+  body.do-workspace #workspace-nav {
     padding: 0.5rem;
     border-right: 0;
     border-bottom: 1px solid var(--do-color-border);
   }
 
-  body.do-app #dashboard-nav ul {
+  body.do-workspace #workspace-nav ul {
     flex-direction: row;
     flex-wrap: wrap;
   }
 
-  body.do-app #dashboard-nav ul + ul {
+  body.do-workspace #workspace-nav ul + ul {
     margin: 0;
     padding-top: 0;
     border-top: 0;
   }
 
-  body.do-site.do-app main > article {
+  body.do-site.do-workspace main > article {
     grid-template-columns: minmax(0, 1fr);
     padding: 1.25rem 1rem 2rem;
   }
 
-  body.do-app #dashboard-document-actions {
+  body.do-workspace #workspace-document-actions {
     grid-column: 1;
     grid-row: auto;
     margin-top: 1rem;
   }
 }
 
-body.do-app #search-filters button.clear-search {
+body.do-workspace #search-filters button.clear-search {
   margin: 0;
 }
 
 
-body.do-app #search-filters button.clear-search[hidden] {
+body.do-workspace #search-filters button.clear-search[hidden] {
   display: none;
 }
 
 /* Opens the document in dokieli at the annotation */
-body.do-app ul.activities a.open-annotation {
+body.do-workspace ul.activities a.open-annotation {
   display: inline-flex;
   align-items: center;
   vertical-align: middle;
@@ -11469,12 +11469,12 @@ body.do-app ul.activities a.open-annotation {
   color: var(--do-color-fg-secondary);
 }
 
-body.do-app ul.activities a.open-annotation:hover {
+body.do-workspace ul.activities a.open-annotation:hover {
   background: none;
   color: var(--do-color-accent-strong);
 }
 
-body.do-app ul.activities a.open-annotation svg {
+body.do-workspace ul.activities a.open-annotation svg {
   width: 0.875em;
   height: 0.875em;
   fill: currentColor;

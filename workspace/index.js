@@ -15,7 +15,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// The dokieli app: pages that are not documents, e.g., the dashboard, contacts, profile, settings; no document menu or editor
+// The dokieli workspace: pages that are not documents, e.g., home, contacts, profile, settings; no document menu or editor
 import Config from '../src/config.js';
 import { initStorageBackend, initServiceWorker, initWebManifest, initInstallPrompt, initUser, initIcons } from '../src/boot.js';
 import { initOriginConsent } from '../src/consent.js';
@@ -43,8 +43,8 @@ function loadDialogs() {
   return dialogs;
 }
 
-export async function initApp(url) {
-  Config.AppPage = true;
+export async function initWorkspace(url) {
+  Config.WorkspacePage = true;
   initServiceWorker();
   initWebManifest();
   initInstallPrompt();
@@ -71,13 +71,13 @@ export async function initApp(url) {
     loadDialogs().then(() => button.click());
   }, true);
 
-  sanitizeInsertAdjacentHTML(document.getElementById('dashboard-actions'), 'afterbegin', `<li>${Config.Button.Menu.New}</li>`);
-  showAppUserInfo();
-  document.addEventListener('dokieli:auth-ready', showAppUserInfo);
+  sanitizeInsertAdjacentHTML(document.getElementById('workspace-actions'), 'afterbegin', `<li>${Config.Button.Menu.New}</li>`);
+  showWorkspaceUserInfo();
+  document.addEventListener('dokieli:auth-ready', showWorkspaceUserInfo);
   initNotifications();
   initAccountMenu();
 
-  // Views are articles in one page, picked by the fragment, e.g., #settings; the app's own address is the dashboard
+  // Views are articles in one page, picked by the fragment, e.g., #settings; the workspace's own address is home
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href]');
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
@@ -105,7 +105,7 @@ export async function initApp(url) {
 
   // The header searches everything, and a view's own search form searches only that view, e.g., documents, or the folder shown in storage; both go to the search view, which reads the search from the address
   document.addEventListener('submit', async e => {
-    const form = e.target.closest('#dashboard-search, form.view-search');
+    const form = e.target.closest('#workspace-search, form.view-search');
     if (!form) return;
     e.preventDefault();
     const params = new URLSearchParams();
@@ -128,7 +128,7 @@ export async function initApp(url) {
     setMenuButtonDisabled('.resource-open', !!document.getElementById('open-document'));
   });
 
-  await showView(getView(window.location.href) || 'dashboard');
+  await showView(getView(window.location.href) || 'home');
   // Loading with a fragment, e.g., #settings, would otherwise start scrolled to the view's article, which the browser does once the page has loaded
   window.scrollTo(0, 0);
   if (document.readyState !== 'complete') window.addEventListener('load', () => requestAnimationFrame(() => window.scrollTo(0, 0)), { once: true });
@@ -138,20 +138,20 @@ export async function initApp(url) {
 }
 
 const Views = {
-  dashboard: async () => {
-    const { initDashboard } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
-    initDashboard();
+  home: async () => {
+    const { initHome } = await lazyImport(() => import(/* webpackChunkName: "home" */ './home.js'));
+    initHome();
   },
   documents: async () => {
-    const { initDocuments } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
+    const { initDocuments } = await lazyImport(() => import(/* webpackChunkName: "home" */ './home.js'));
     initDocuments();
   },
   annotations: async () => {
-    const { initAnnotations } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
+    const { initAnnotations } = await lazyImport(() => import(/* webpackChunkName: "home" */ './home.js'));
     initAnnotations();
   },
   activities: async () => {
-    const { initActivities } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
+    const { initActivities } = await lazyImport(() => import(/* webpackChunkName: "home" */ './home.js'));
     initActivities();
   },
   contacts: async () => {
@@ -198,25 +198,25 @@ function getContainerURL(value) {
   }
 }
 
-// The app's own address, without index.html, e.g., https://example.org/app/
-function getAppURL() {
+// The workspace's own address, without index.html, e.g., https://example.org/workspace/
+function getWorkspaceURL() {
   const u = new URL(window.location.href);
   return u.origin + u.pathname.replace(/index\.html$/, '');
 }
 
-// A view's address, e.g., <app>#search?q=notes; the dashboard is the app's own address
+// A view's address, e.g., <workspace>#search?q=notes; home is the workspace's own address
 export function getViewURL(view, params) {
   const query = params?.toString();
-  return getAppURL() + (view === 'dashboard' && !query ? '' : `#${view}${query ? `?${query}` : ''}`);
+  return getWorkspaceURL() + (view === 'home' && !query ? '' : `#${view}${query ? `?${query}` : ''}`);
 }
 
-// The view a URL is for, from its fragment, or undefined when it is not one of the app's views, e.g., a link elsewhere or to a part of this page
+// The view a URL is for, from its fragment, or undefined when it is not one of the workspace's views, e.g., a link elsewhere or to a part of this page
 function getView(url) {
   let u;
   try { u = new URL(url, window.location.href); } catch { return; }
-  if (u.origin + u.pathname.replace(/index\.html$/, '') !== getAppURL()) return;
+  if (u.origin + u.pathname.replace(/index\.html$/, '') !== getWorkspaceURL()) return;
   const view = u.hash.slice(1).split('?')[0];
-  if (!view) return 'dashboard';
+  if (!view) return 'home';
   if (view in Views) return view;
 }
 
@@ -233,7 +233,7 @@ async function showView(view) {
   }
 
   let label;
-  document.querySelectorAll('#dashboard-nav a[href]').forEach(a => {
+  document.querySelectorAll('#workspace-nav a[href]').forEach(a => {
     if (getView(a.href) === view) {
       a.setAttribute('aria-current', 'page');
       label = a.textContent.trim();
@@ -252,8 +252,8 @@ async function showView(view) {
 }
 
 // Signed in, the user's menu; signed out, the sign in button
-function showAppUserInfo() {
-  const node = document.getElementById('dashboard-user-info');
+function showWorkspaceUserInfo() {
+  const node = document.getElementById('workspace-user-info');
   if (!node) return;
   removeChildren(node);
   if (Config.User.IRI) showAccountMenu(node);

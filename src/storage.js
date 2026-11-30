@@ -254,8 +254,8 @@ export async function removeDeviceStorageAsSignOut() {
 
   removeDeviceStorageItem('DO.Config.User');
   removeDeviceStorageItem('DO.Config.OIDC');
-  // The dashboard's last results
-  removeDeviceStorageItem('DO.Dashboard');
+  // The workspace's last results
+  removeDeviceStorageItem('DO.Workspace');
 
   // The message log is an activity trace; sign-out clears it like document items
   await clearMessageLog();
