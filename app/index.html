@@ -11,10 +11,10 @@
   <body about="" class="do-site do-app" id="app" prefix="ac: https://www.w3.org/ns/ac# acl: http://www.w3.org/ns/auth/acl# as: https://www.w3.org/ns/activitystreams# bibo: http://purl.org/ontology/bibo/ cert: http://www.w3.org/ns/auth/cert# cito: http://purl.org/spar/cito/ csvw: http://www.w3.org/ns/csvw# dbp: http://dbpedia.org/property/ dbr: http://dbpedia.org/resource/ dcat: http://www.w3.org/ns/dcat# dcterms: http://purl.org/dc/terms/ dctypes: http://purl.org/dc/dcmitype/ deo: http://purl.org/spar/deo/ dio: https://w3id.org/dio# doap: http://usefulinc.com/ns/doap# doco: http://purl.org/spar/doco/ dpv: https://w3id.org/dpv# earl: http://www.w3.org/ns/earl# fabio: http://purl.org/spar/fabio/ foaf: http://xmlns.com/foaf/0.1/ hydra: http://www.w3.org/ns/hydra/core# ldp: http://www.w3.org/ns/ldp# mem: http://mementoweb.org/ns# oa: http://www.w3.org/ns/oa# odrl: http://www.w3.org/ns/odrl/2/ opmw: http://www.opmw.org/ontology/ owl: http://www.w3.org/2002/07/owl# prov: http://www.w3.org/ns/prov# qb: http://purl.org/linked-data/cube# rdf: http://www.w3.org/1999/02/22-rdf-syntax-ns# rdfa: http://www.w3.org/ns/rdfa# rdfs: http://www.w3.org/2000/01/rdf-schema# rel: https://www.w3.org/ns/iana/link-relations/relation# risk: https://w3id.org/dpv/risk# rsa: http://www.w3.org/ns/auth/rsa# schema: http://schema.org/ sio: http://semanticscience.org/resource/ sioc: http://rdfs.org/sioc/ns# skos: http://www.w3.org/2004/02/skos/core# solid: http://www.w3.org/ns/solid/terms# spec: http://www.w3.org/ns/spec# void: http://rdfs.org/ns/void# wgs: http://www.w3.org/2003/01/geo/wgs84_pos# ws: http://www.w3.org/ns/pim/space# xsd: http://www.w3.org/2001/XMLSchema#" typeof="schema:CreativeWork prov:Entity">
     <header>
       <address><a href="/"><img alt="dokieli logo" height="64" src="../media/images/logo.png" width="64" /> <span>dokieli</span></a></address>
-      <form id="dashboard-search" role="search">
-        <label for="dashboard-search-input">Search</label>
+      <form action="../search" id="dashboard-search" method="get" role="search">
+        <label data-i18n="app.search.label" for="dashboard-search-input">Search</label>
         <svg aria-hidden="true" class="fas fa-magnifying-glass" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path d="M208 32A176 176 0 1 1 208 384A176 176 0 1 1 208 32ZM208 84A124 124 0 1 0 208 332A124 124 0 1 0 208 84ZM295.7 340.9L447.4 492.6L492.6 447.4L340.9 295.7Z"/></svg>
-        <input disabled="disabled" id="dashboard-search-input" placeholder="Search your documents, annotations and contacts (placeholder)" type="search" />
+        <input data-i18n="app.search.input" id="dashboard-search-input" name="q" placeholder="Search your documents and annotations" type="search" />
       </form>
       <ul id="dashboard-actions"></ul>
       <section id="app-notifications">
@@ -46,10 +46,9 @@
       <article about="" id="dashboard">
         <h1 property="schema:name">Dashboard</h1>
         <div datatype="rdf:HTML" property="schema:description">
-          <p id="summary" property="schema:summary">Everything you write and annotate, in one place.</p>
           <ul id="dashboard-document-actions"></ul>
           <section id="continue-writing" inlist="" rel="schema:hasPart" resource="#continue-writing">
-            <h2 property="schema:name">Continue writing</h2>
+            <h2 data-i18n="dashboard.continue-writing.h2" property="schema:name">Latest documents</h2>
             <div datatype="rdf:HTML" property="schema:description">
               <p data-i18n="dashboard.continue-writing.signed-out">Sign in to see your recent documents.</p>
               <ul></ul>
@@ -57,7 +56,7 @@
             </div>
           </section>
           <section id="for-you" inlist="" rel="schema:hasPart" resource="#for-you">
-            <h2 property="schema:name">For you</h2>
+            <h2 data-i18n="dashboard.for-you.h2" property="schema:name">Activities</h2>
             <div datatype="rdf:HTML" property="schema:description">
               <p data-i18n="dashboard.for-you.signed-out">Sign in to see comments and replies sent to you.</p>
               <ul class="activities"></ul>
@@ -65,7 +64,7 @@
             </div>
           </section>
           <section id="recent-annotations" inlist="" rel="schema:hasPart" resource="#recent-annotations">
-            <h2 property="schema:name">Your recent annotations</h2>
+            <h2 data-i18n="dashboard.recent-annotations.h2" property="schema:name">Your recent annotations</h2>
             <div datatype="rdf:HTML" property="schema:description">
               <p data-i18n="dashboard.recent-annotations.signed-out">Sign in to see your annotations.</p>
               <ul class="activities"></ul>
@@ -77,6 +76,7 @@
       <article about="" hidden="" id="documents">
         <h1 data-i18n="documents.h1" property="schema:name">Documents</h1>
         <div datatype="rdf:HTML" property="schema:description">
+          <form class="view-search" role="search" data-type="document"><label data-i18n="documents.search.label" for="documents-search-q">Search documents</label> <input data-i18n="documents.search.input" id="documents-search-q" name="q" placeholder="Search your documents" type="search" /></form>
           <section id="documents-list" inlist="" rel="schema:hasPart" resource="#documents-list">
             <h2 data-i18n="documents.list.h2" property="schema:name">Your documents</h2>
             <div datatype="rdf:HTML" property="schema:description">
@@ -89,11 +89,41 @@
       <article about="" hidden="" id="annotations">
         <h1 data-i18n="annotations.h1" property="schema:name">Annotations</h1>
         <div datatype="rdf:HTML" property="schema:description">
+          <form class="view-search" role="search" data-type="annotation"><label data-i18n="annotations.search.label" for="annotations-search-q">Search annotations</label> <input data-i18n="annotations.search.input" id="annotations-search-q" name="q" placeholder="Search your annotations" type="search" /></form>
           <section id="annotations-list" inlist="" rel="schema:hasPart" resource="#annotations-list">
             <h2 data-i18n="annotations.list.h2" property="schema:name">Your annotations</h2>
             <div datatype="rdf:HTML" property="schema:description">
               <p data-i18n="dashboard.recent-annotations.signed-out">Sign in to see your annotations.</p>
               <ul class="activities"></ul>
+            </div>
+          </section>
+        </div>
+      </article>
+      <article about="" hidden="" id="search">
+        <h1 data-i18n="search.h1" property="schema:name">Search</h1>
+        <div datatype="rdf:HTML" property="schema:description">
+          <form id="search-form" role="search">
+            <p id="search-query"><label data-i18n="search.query.label" for="search-q">Search</label> <input data-i18n="search.query.input" id="search-q" name="q" placeholder="Search your documents and annotations" type="search" /> <button data-i18n="search.query.button" type="submit">Search</button></p>
+            <fieldset id="search-filters">
+              <legend data-i18n="search.filter-by.legend">Filter by</legend>
+              <fieldset>
+                <legend data-i18n="search.type.legend">Type</legend>
+                <input checked="" id="search-type-all" name="type" type="radio" value="" /> <label data-i18n="search.type.all.label" for="search-type-all">All</label>
+                <input id="search-type-document" name="type" type="radio" value="document" /> <label data-i18n="search.type.documents.label" for="search-type-document">Documents</label>
+                <input id="search-type-annotation" name="type" type="radio" value="annotation" /> <label data-i18n="search.type.annotations.label" for="search-type-annotation">Annotations</label>
+              </fieldset>
+              <p><label data-i18n="search.from.label" for="search-from">From</label> <input id="search-from" name="from" type="date" /> <label data-i18n="search.to.label" for="search-to">To</label> <input id="search-to" name="to" type="date" /></p>
+              <p><label data-i18n="search.tags.label" for="search-tags">Tags</label> <input aria-describedby="search-tags-hint" id="search-tags" name="tags" type="text" /> <small data-i18n="search.tags.hint" id="search-tags-hint">Separate with commas; results have all of them</small></p>
+              <p hidden="" id="search-within"><span data-i18n="search.within.span">In</span> <a href=""></a> <button class="remove-within" data-i18n="search.within.button" type="button">Remove</button></p>
+              <button class="clear-search" data-i18n="search.clear.button" hidden="" type="button">Clear search</button>
+            </fieldset>
+          </form>
+          <section id="search-results" rel="schema:hasPart" resource="#search-results">
+            <h2 data-i18n="search.results.h2" property="schema:name">Results</h2>
+            <div datatype="rdf:HTML" property="schema:description">
+              <p hidden="" id="search-note" role="note"><strong data-i18n="search.note.strong">Basic search.</strong> <span data-i18n="search.note.span">Your storage doesn't offer a search service, so results only include what you saved with dokieli and may take a moment the first time.</span></p>
+              <p data-i18n="search.empty-query">Type in the search box to find your documents and annotations.</p>
+              <ul></ul>
             </div>
           </section>
         </div>
@@ -133,7 +163,8 @@
       </article>
       <article about="" hidden="" id="storage">
         <h1 data-i18n="storage.h1" property="schema:name">Storage</h1>
-        <div datatype="rdf:HTML" property="schema:description"></div>
+        <div datatype="rdf:HTML" property="schema:description">
+          <form class="view-search" role="search" data-within="storage-browser-input"><label data-i18n="storage.search.label" for="storage-search-q">Search this folder</label> <input data-i18n="storage.search.input" id="storage-search-q" name="q" placeholder="Search in this folder" type="search" /></form></div>
       </article>
       <article about="" hidden="" id="profile">
         <h1 data-i18n="profile.h1" property="schema:name">Profile</h1>

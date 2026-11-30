@@ -138,9 +138,12 @@ export function initDocumentMenu(options = {}) {
 // open=<url> resource opening is owned by initDocumentMode, so only a bare open (dialog) is routed here.
 function handleEntryRoutes() {
   const params = new URLSearchParams(window.location.search);
-  const routeKeys = ['open', 'notifications', 'url', 'text', 'title'];
+  const routeKeys = ['open', 'notifications', 'annotation', 'url', 'text', 'title'];
 
-  const wantsNotifications = getUrlParams('notifications').length > 0;
+  // annotation=<IRI> opens the notifications panel at that annotation, e.g., ?open=<document>&annotation=<IRI>
+  const revealIRI = getUrlParams('annotation').find(value => /^https?:\/\//.test(value));
+  const wantsNotifications = getUrlParams('notifications').length > 0 || !!revealIRI;
+  const opened = params.get('open');
   const wantsOpenDialog = params.has('open') && !params.get('open');
   const sharedText = params.get('text') || '';
   const sharedURL = params.get('url') || sharedText.match(/https?:\/\/\S+/)?.[0];
@@ -148,13 +151,23 @@ function handleEntryRoutes() {
   // open=<url> is handled by initDocumentMode; leave it and its #open= state untouched to avoid a second open
   if (!wantsNotifications && !wantsOpenDialog && !sharedURL) return;
 
-  routeKeys.forEach(k => params.delete(k));
-  const query = params.toString();
-  // Drops the fragment too, clearing a #notifications trigger so a reload does not re-fire it
-  history.replaceState(null, '', window.location.pathname + (query ? '?' + query : ''));
+  if (opened && wantsNotifications) {
+    // The opened document keeps its address; only the panel request goes, so a reload does not re-fire it
+    const url = new URL(window.location.href);
+    url.searchParams.delete('notifications');
+    url.searchParams.delete('annotation');
+    history.replaceState(history.state, '', url);
+  }
+  else {
+    routeKeys.forEach(k => params.delete(k));
+    const query = params.toString();
+    // Drops the fragment too, clearing a #notifications trigger so a reload does not re-fire it
+    history.replaceState(null, '', window.location.pathname + (query ? '?' + query : ''));
+  }
 
   if (wantsNotifications) {
     showNotifications();
+    if (revealIRI) revealNotification(revealIRI);
     return;
   }
 
@@ -841,6 +854,35 @@ export function showNotifications() {
   });
 
   showContactsActivities();
+}
+
+// Scrolls to an annotation in the notifications panel once it has loaded, and marks it; annotations arrive one by one, so this waits for a while
+export function revealNotification(iri, { timeout = 30000 } = {}) {
+  const panel = document.getElementById('document-notifications');
+  if (!panel) return;
+  const resource = stripFragmentFromString(iri);
+  const find = () => [...panel.querySelectorAll('blockquote[cite]')].find(b => b.getAttribute('cite') === iri)
+    || [...panel.querySelectorAll('blockquote[cite]')].find(b => stripFragmentFromString(b.getAttribute('cite')) === resource);
+
+  const reveal = blockquote => {
+    const li = blockquote.closest('li') || blockquote;
+    li.classList.add('revealed');
+    li.setAttribute('tabindex', '-1');
+    li.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    li.focus({ preventScroll: true });
+  };
+
+  const found = find();
+  if (found) return reveal(found);
+  const observer = new MutationObserver(() => {
+    const blockquote = find();
+    if (!blockquote) return;
+    observer.disconnect();
+    clearTimeout(timer);
+    reveal(blockquote);
+  });
+  observer.observe(panel, { childList: true, subtree: true });
+  const timer = setTimeout(() => observer.disconnect(), timeout);
 }
 
 // currentLocation() drops the fragment that carries an opened document's URL
@@ -3699,6 +3741,13 @@ export async function saveAsDocument(e) {
         let url = response.headers?.get?.('Location') || response.url || storageIRI
         url = sanitizeIRI(url);
 
+        // What was saved, so an encrypted document's title stays out of the index
+        if (Config.Session?.isActive) {
+          lazyImport(() => import(/* webpackChunkName: "search-index" */ './searchIndex.js'))
+            .then(({ indexSavedDocument }) => indexSavedDocument(url, saveData, { format: saveContentType }))
+            .catch(error => console.log('Could not add the document to the index:', error));
+        }
+
         sanitizeInsertAdjacentHTML(saveAsDocument, 'beforeend',
           `<div class="response-message"><p class="success" data-i18n="dialog.save-as-document.success.saved-at.p"><span>${i18n.t('dialog.save-as-document.success.saved-at.p.textContent')}</span> <a href="${url}" rel="noopener" target="_blank">${url}</a></p></div>`
         )
@@ -5304,6 +5353,11 @@ export function generateFeed(e) {
 //TODO: Minor refactoring to delete any URL, e.g., annotation (already implemented)
 // The local copies would otherwise bring the deleted document back on reload.
 async function cleanupAfterDelete(url, inbox) {
+  if (Config.Session?.isActive) {
+    lazyImport(() => import(/* webpackChunkName: "search-index" */ './searchIndex.js'))
+      .then(({ removeFromDocumentIndex }) => removeFromDocumentIndex(url))
+      .catch(error => console.log('Could not remove the document from the index:', error));
+  }
   try {
     const { removeDeviceStorageDocumentItems } = await import('./storage.js');
     await removeDeviceStorageDocumentItems(url);

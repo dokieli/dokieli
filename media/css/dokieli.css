@@ -2002,7 +2002,7 @@ display:none;
 #browse-storage.do.on {
 max-width:50em;
 }
-#browse-storage .browse-storage-nav {
+:is(#browse-storage, #storage) .browse-storage-nav {
 display:flex;
 align-items:center;
 gap:0.5em;
@@ -2010,7 +2010,7 @@ margin:1em 0 0 0;
 padding-bottom:0.75em;
 border-bottom:1px solid var(--do-color-border);
 }
-#browse-storage .browse-storage-nav button.browse-nav-back {
+:is(#browse-storage, #storage) .browse-storage-nav button.browse-nav-back {
 background-color:transparent !important;
 color:var(--do-color-fg-muted) !important;
 border:1px solid transparent !important;
@@ -2023,26 +2023,26 @@ justify-content:center;
 margin:0 !important;
 font-weight:normal !important;
 }
-#browse-storage .browse-storage-nav button.browse-nav-back:not([disabled]):hover {
+:is(#browse-storage, #storage) .browse-storage-nav button.browse-nav-back:not([disabled]):hover {
 background-color:var(--do-color-accent-bg) !important;
 color:var(--do-color-link-hover) !important;
 }
-#browse-storage .browse-storage-nav button[disabled] {
+:is(#browse-storage, #storage) .browse-storage-nav button[disabled] {
 opacity:0.4;
 cursor:not-allowed;
 }
-#browse-storage .browse-nav-icon {
+:is(#browse-storage, #storage) .browse-nav-icon {
 display:inline-flex;
 align-items:center;
 justify-content:center;
 }
-#browse-storage .browse-nav-icon svg {
+:is(#browse-storage, #storage) .browse-nav-icon svg {
 width:1.1em;
 height:1.1em;
 fill:currentColor;
 display:block;
 }
-#browse-storage .browse-storage-breadcrumb {
+:is(#browse-storage, #storage) .browse-storage-breadcrumb {
 flex:1;
 min-width:0;
 display:flex;
@@ -2053,7 +2053,7 @@ color:var(--do-color-fg-muted);
 font-weight:normal;
 overflow:hidden;
 }
-#browse-storage .browse-storage-breadcrumb a {
+:is(#browse-storage, #storage) .browse-storage-breadcrumb a {
 color:var(--do-color-fg-muted);
 text-decoration:none;
 padding:0.15em 0.35em;
@@ -2061,34 +2061,34 @@ border-radius:0.2em;
 font-weight:normal;
 border-bottom-width:2px !important;
 }
-#browse-storage .browse-storage-breadcrumb a:hover {
+:is(#browse-storage, #storage) .browse-storage-breadcrumb a:hover {
 background:var(--do-color-accent-bg);
 color:var(--do-color-link-hover);
 border-bottom-color:currentColor;
 box-shadow:0 1px 0 currentColor;
 }
-#browse-storage .browse-storage-breadcrumb-home {
+:is(#browse-storage, #storage) .browse-storage-breadcrumb-home {
 display:inline-flex;
 align-items:center;
 gap:0.35em;
 }
-#browse-storage .browse-storage-breadcrumb-home svg {
+:is(#browse-storage, #storage) .browse-storage-breadcrumb-home svg {
 width:1em;
 height:1em;
 fill:currentColor;
 }
-#browse-storage .browse-storage-breadcrumb-sep {
+:is(#browse-storage, #storage) .browse-storage-breadcrumb-sep {
 color:var(--do-color-fg-faint);
 }
-#browse-storage .browse-storage-breadcrumb-current {
+:is(#browse-storage, #storage) .browse-storage-breadcrumb-current {
 color:var(--do-color-fg);
 font-weight:bold;
 }
-#browse-storage .browse-storage-nav-actions {
+:is(#browse-storage, #storage) .browse-storage-nav-actions {
 display:inline-flex;
 align-items:center;
 }
-#browse-storage .browse-storage-nav-actions button {
+:is(#browse-storage, #storage) .browse-storage-nav-actions button {
 margin:0 !important;
 padding:0.5em 0.9em !important;
 font-size:0.9em !important;
@@ -2144,6 +2144,7 @@ cursor:pointer;
 font-weight:normal !important;
 color:var(--do-color-fg);
 min-width:0 !important;
+width:auto;
 }
 :is(#browse-storage .browse-storage-body, #storage) [id$="-listing"] ul li label::before {
 content:'';
@@ -9595,3 +9596,1887 @@ aside.do.on:not([id="document-info"]) select {
 .do .inbox-missing.inbox-allowed svg {
   fill: var(--do-color-accent);
 }
+
+
+/* The placeholder avatar and dokieli's other built-in icons are black SVG images, so dark themes invert them; images in a document's own content are left alone */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(body.do-app, .do, aside.note) img[src^="data:image/svg+xml"] {
+    filter: invert(1);
+  }
+}
+
+:root[data-theme="dark"] :is(body.do-app, .do, aside.note) img[src^="data:image/svg+xml"] {
+  filter: invert(1);
+}
+
+/* An annotation the panel was opened at, e.g., from the workspace */
+#document-notifications li.revealed {
+  outline: 2px solid var(--do-color-accent-strong);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+/* dokieli workspace: the app pages, e.g., dashboard, search, storage */
+
+body.do-site.do-app {
+  max-width: none;
+  font-size: 16px;
+  line-height: 1.5;
+  background-color: var(--do-color-bg-subtle);
+}
+
+body.do-site.do-app > header:first-of-type {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin: 0;
+  padding: 0.875rem 1.5rem;
+  text-align: left;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  border-bottom: 1px solid var(--do-color-border);
+  overflow: visible;
+}
+
+body.do-site.do-app > header address {
+  font-style: normal;
+}
+
+body.do-site.do-app > header address a {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  border: 0;
+  color: var(--do-color-fg);
+}
+
+body.do-site.do-app > header address img {
+  width: 2rem;
+  height: 2rem;
+}
+
+body.do-site.do-app > header address span {
+  display: inline;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: bold;
+}
+
+body.do-app #dashboard-search {
+  position: relative;
+  flex: 1 1 20rem;
+  max-width: 35rem;
+  margin: 0 auto 0 1.5rem;
+}
+
+body.do-app #dashboard-search svg {
+  position: absolute;
+  top: 50%;
+  left: 0.875rem;
+  width: 1rem;
+  height: 1rem;
+  transform: translateY(-50%);
+  fill: var(--do-color-fg-muted);
+}
+
+body.do-app #dashboard-search label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+body.do-app #dashboard-search input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.875rem 0 2.5rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+body.do-app #dashboard-actions,
+body.do-app #dashboard-document-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.do-app #dashboard-document-actions {
+  gap: 0.5rem;
+}
+
+body.do-app #dashboard-actions button,
+body.do-app #dashboard-document-actions button,
+body.do-app #dashboard-user-info button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+body.do-app #dashboard-actions button:hover,
+body.do-app #dashboard-document-actions button:hover,
+body.do-app #dashboard-user-info button:hover {
+  background-color: var(--do-color-accent-bg) !important;
+}
+
+body.do-app #dashboard-actions button svg,
+body.do-app #dashboard-document-actions button svg,
+body.do-app #dashboard-user-info button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+body.do-app #dashboard-actions .resource-new {
+  background-color: var(--do-color-accent-strong) !important;
+  border-color: var(--do-color-accent-strong);
+  color: var(--do-color-on-color) !important;
+}
+
+body.do-app #dashboard-actions .resource-new:hover {
+  background-color: var(--do-color-accent-strong) !important;
+  border-color: var(--do-color-fg);
+}
+
+/* Disabled buttons are greyed as a whole, including the green one */
+body.do-app #dashboard-actions button[disabled],
+body.do-app #dashboard-document-actions button[disabled],
+body.do-app #dashboard-user-info button[disabled] {
+  background-color: var(--do-color-bg-subtle) !important;
+  border-color: var(--do-color-border);
+  color: var(--do-color-fg-muted) !important;
+  cursor: default;
+}
+
+body.do-app #dashboard-actions button[disabled] svg,
+body.do-app #dashboard-document-actions button[disabled] svg,
+body.do-app #dashboard-user-info button[disabled] svg {
+  fill: currentColor;
+  opacity: 0.6;
+}
+
+body.do-app #dashboard-user-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+}
+
+body.do-app #dashboard-user-info > span {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+body.do-app #dashboard-user-info a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 0;
+  color: var(--do-color-fg);
+  font-weight: 500;
+}
+
+body.do-app #dashboard-user-info img {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+}
+
+body.do-app #dashboard-user-info .edit-user-name {
+  padding: 0 0.5rem;
+  border-color: transparent;
+}
+
+/* The account menu: the button shows who is signed in, the menu drops down like the notifications one */
+body.do-app #dashboard-user-info {
+  position: relative;
+}
+
+body.do-app #dashboard-user-info button.account {
+  padding: 0 0.5rem 0 0.25rem;
+  border-color: transparent;
+  background-color: transparent;
+}
+
+body.do-app #dashboard-user-info button.account > svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: var(--do-color-fg-secondary);
+}
+
+body.do-app #account-menu {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 10;
+  width: min(22rem, calc(100vw - 2rem));
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+  background-color: var(--do-color-bg);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.15);
+}
+
+body.do-app #account-menu[hidden] {
+  display: none;
+}
+
+body.do-app #account-menu p {
+  margin: 0 0 0.5rem;
+}
+
+body.do-app #account-menu p.webid {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--do-color-border);
+}
+
+body.do-app #account-menu p.webid a {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--do-color-fg-secondary);
+  font-weight: normal;
+  text-decoration: underline;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.do-app #account-menu p.webid button {
+  flex: none;
+  min-height: 2rem;
+  padding: 0 0.625rem;
+}
+
+body.do-app #account-menu ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.do-app #account-menu ul a,
+body.do-app #account-menu ul button {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background-color: transparent;
+  color: var(--do-color-fg);
+  font-weight: normal;
+  text-align: start;
+}
+
+body.do-app #account-menu ul a:hover,
+body.do-app #account-menu ul button:hover {
+  background-color: var(--do-color-accent-bg) !important;
+}
+
+body.do-app #account-menu ul svg {
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+}
+
+body.do-app #app-notifications {
+  position: relative;
+}
+
+body.do-app #app-notifications > button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background-color: transparent;
+  color: var(--do-color-fg-secondary);
+  cursor: pointer;
+}
+
+body.do-app #app-notifications > button:hover,
+body.do-app #app-notifications > button[aria-expanded="true"] {
+  background-color: var(--do-color-accent-bg);
+  color: var(--do-color-fg);
+}
+
+body.do-app #app-notifications > button svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  fill: currentColor;
+}
+
+body.do-app #app-notifications > button > span {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+  min-width: 1.125rem;
+  padding: 0 0.25rem;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background-color: var(--do-color-accent-strong);
+  color: var(--do-color-bg);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+  text-align: center;
+}
+
+body.do-app #app-notifications > button > span[hidden],
+body.do-app #app-notifications > div[hidden],
+body.do-app #app-notifications > div > p[hidden] {
+  display: none;
+}
+
+body.do-app #app-notifications > div {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 10;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 1rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+  background-color: var(--do-color-bg);
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.15);
+}
+
+body.do-app #app-notifications h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+body.do-app #app-notifications > div > p {
+  margin: 0;
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+}
+
+body.do-app #app-notifications ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: block;
+}
+
+body.do-app #app-notifications li {
+  display: block;
+  padding: 0.5em;
+  border-bottom: 1px solid var(--do-color-border);
+  font-size: 1rem;
+}
+
+body.do-app #app-notifications li.unread {
+  background-color: var(--do-color-bg-subtle);
+}
+
+/* dokieli.css makes li > p:first-child inline with !important */
+body.do-app #app-notifications li p {
+  display: block !important;
+  margin: 0 0 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+body.do-app #app-notifications li time,
+body.do-app #app-notifications li span {
+  color: var(--do-color-fg-muted);
+  font-size: 1rem;
+}
+
+/* The icon says what kind of message it is; the message and time sit next to it */
+body.do-app #app-notifications li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.5em;
+  align-items: start;
+}
+
+body.do-app #app-notifications li > :not(.message-type) {
+  grid-column: 2;
+}
+
+body.do-app #app-notifications li > .message-type {
+  grid-row: 1 / span 2;
+  display: inline-flex;
+  padding-top: 0.2em;
+}
+
+body.do-app #app-notifications li > .message-type svg {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+}
+
+body.do-app #app-notifications li.info-message > .message-type {
+  color: var(--do-color-info);
+}
+
+body.do-app #app-notifications li.success-message > .message-type {
+  color: var(--do-color-accent-strong);
+}
+
+body.do-app #app-notifications li.warning-message > .message-type {
+  color: var(--do-color-warning);
+}
+
+body.do-app #app-notifications li.error-message > .message-type {
+  color: var(--do-color-error);
+}
+
+body.do-app #app-notifications button.clear {
+  margin-top: 0.75rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+body.do-app #app-notifications button.clear[disabled] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+body.do-app #profile-details {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin-top: 1.25rem;
+  padding: 1.5rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+  background-color: var(--do-color-bg);
+}
+
+body.do-app #profile-details > img {
+  border-radius: 50%;
+}
+
+body.do-app #profile-details dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.5rem 1.25rem;
+  flex: 1;
+  margin: 0;
+}
+
+body.do-app #profile-details dt {
+  margin: 0;
+  color: var(--do-color-fg-secondary);
+  font-weight: 600;
+}
+
+body.do-app #profile-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+body.do-app #profile-details .user-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+body.do-app #profile-details .user-name form {
+  display: flex;
+  gap: 0.375rem;
+}
+
+body.do-app #profile-details .user-name button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  cursor: pointer;
+}
+
+body.do-app #profile-details .user-name button svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+body.do-site.do-app #profile > div > p {
+  grid-column: 1 / -1;
+  color: var(--do-color-fg-secondary);
+}
+
+body.do-site.do-app > main {
+  display: grid;
+  grid-template-columns: 13.75rem minmax(0, 1fr);
+  min-height: calc(100vh - 4.5rem);
+}
+
+body.do-app #dashboard-nav {
+  padding: 1.25rem 1rem;
+  background-color: var(--do-color-bg);
+  border-right: 1px solid var(--do-color-border);
+}
+
+body.do-app #dashboard-nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.do-app #dashboard-nav ul + ul {
+  margin: 0.75rem 0.25rem 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--do-color-border);
+}
+
+body.do-app #dashboard-nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.25rem;
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+}
+
+body.do-app #dashboard-nav svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+}
+
+body.do-app #dashboard-nav a[href]:hover {
+  background-color: var(--do-color-accent-bg);
+  color: var(--do-color-fg);
+}
+
+body.do-app #dashboard-nav a[aria-current="page"] {
+  background-color: var(--do-color-accent-bg);
+  color: var(--do-color-fg);
+  font-weight: 700;
+}
+
+body.do-app #dashboard-nav a[aria-current="page"] svg {
+  fill: var(--do-color-accent-strong);
+}
+
+body.do-app #dashboard-nav a:not([href]) {
+  color: var(--do-color-fg-muted);
+}
+
+body.do-site.do-app main > article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: 0.75rem;
+  width: 100%;
+  max-width: 74rem;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 1.75rem 2rem 3rem;
+  align-content: start;
+}
+
+body.do-site.do-app main > article > div {
+  display: contents;
+}
+
+body.do-site.do-app main > article[hidden] {
+  display: none;
+}
+
+body.do-site.do-app h1 {
+  grid-column: 1;
+  margin: 0 0 0.375rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+body.do-app #dashboard-document-actions {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+}
+
+body.do-site.do-app main > article > div > section {
+  grid-column: 1 / -1;
+  margin-top: 1.75rem;
+}
+
+body.do-app #dashboard section + section {
+  margin-top: 2rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--do-color-border);
+}
+
+body.do-site.do-app main h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+body.do-site.do-app main > article > div > section > div > p {
+  margin: 0;
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+}
+
+body.do-app #continue-writing > div > p:last-child,
+body.do-app #for-you > div > p:last-child,
+body.do-app #recent-annotations > div > p:last-child {
+  margin-top: 0.5rem;
+  text-align: right;
+}
+
+body.do-app #continue-writing > div > p:last-child a,
+body.do-app #for-you > div > p:last-child a,
+body.do-app #recent-annotations > div > p:last-child a {
+  border: 0;
+  color: var(--do-color-fg-secondary);
+  font-weight: 600;
+  text-decoration: underline dotted;
+}
+
+body.do-site.do-app main .placeholder {
+  padding: 1.125rem 1.25rem;
+  border: 1px dashed var(--do-color-border);
+  border-radius: 0.5rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg-muted);
+}
+
+body.do-app #continue-writing ul,
+body.do-app #documents-list ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14.375rem, 1fr));
+  gap: 0.875rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.do-app #continue-writing ul:empty,
+body.do-app #documents-list ul:empty {
+  display: none;
+}
+
+body.do-app #continue-writing li,
+body.do-app #documents-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  box-sizing: border-box;
+  min-height: 9.375rem;
+  padding: 1rem;
+  background-color: var(--do-color-bg);
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+}
+
+body.do-app #continue-writing li > span:first-child,
+body.do-app #documents-list li > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  align-self: flex-start;
+  padding: 0.1875rem 0.625rem;
+  border-radius: 999px;
+  background-color: var(--do-color-bg-subtle);
+  color: var(--do-color-fg);
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+body.do-app #continue-writing li > span:first-child::before,
+body.do-app #documents-list li > span:first-child::before {
+  content: "";
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+body.do-app #continue-writing li.unsaved-item > span:first-child,
+body.do-app #documents-list li.unsaved-item > span:first-child {
+  background-color: var(--do-color-warning-bg);
+  color: var(--do-color-warning);
+}
+
+body.do-app #continue-writing li.published-item > span:first-child,
+body.do-app #documents-list li.published-item > span:first-child {
+  background-color: var(--do-color-accent-bg);
+  color: var(--do-color-fg);
+}
+
+body.do-app #continue-writing li.published-item > span:first-child::before,
+body.do-app #documents-list li.published-item > span:first-child::before {
+  background-color: var(--do-color-accent-strong);
+}
+
+body.do-app #continue-writing li > span:last-child,
+body.do-app #documents-list li > span:last-child {
+  margin-top: auto;
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+}
+
+/* Underlined like other links, per line and without a border that moves on hover */
+body.do-app #continue-writing li a,
+body.do-app #documents-list li a {
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--do-color-fg-secondary);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+  color: var(--do-color-fg);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+body.do-app #continue-writing li a:hover,
+body.do-app #documents-list li a:hover {
+  text-decoration-color: var(--do-color-accent-strong);
+}
+
+
+
+body.do-site.do-app ul.activities {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background-color: var(--do-color-bg);
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+}
+
+body.do-site.do-app ul.activities:empty,
+body.do-site.do-app section > div > p[hidden] {
+  display: none;
+}
+
+body.do-site.do-app ul.activities > li {
+  padding: 1.125rem 1.25rem;
+  border-bottom: 1px solid var(--do-color-border);
+}
+
+body.do-site.do-app ul.activities > li:last-child {
+  border-bottom: 0;
+}
+
+body.do-site.do-app ul.activities blockquote,
+body.do-site.do-app ul.activities article {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+body.do-site.do-app ul.activities article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+body.do-site.do-app ul.activities article > dl.target,
+body.do-site.do-app ul.activities article > section {
+  flex-basis: 100%;
+}
+
+body.do-site.do-app ul.activities dl.author-name a {
+  border: 0;
+  color: var(--do-color-fg);
+  font-weight: 700;
+}
+
+body.do-site.do-app ul.activities dl.author-name img {
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-right: 0.75rem;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+
+body.do-site.do-app ul.activities dl.created a {
+  border: 0;
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+}
+
+body.do-site.do-app ul.activities dl.target > dt {
+  display: block;
+  font-size: 1rem;
+  color: var(--do-color-fg-secondary);
+}
+
+body.do-site.do-app ul.activities dl.target > dt a {
+  border: 0;
+  color: var(--do-color-fg-secondary);
+  text-decoration: underline;
+}
+
+body.do-site.do-app ul.activities dl.target blockquote {
+  margin-top: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  background-color: var(--do-color-bg-subtle);
+  border-radius: 0.25rem;
+}
+
+body.do-site.do-app ul.activities dl.target blockquote dl {
+  display: block;
+}
+
+body.do-site.do-app ul.activities section p {
+  margin: 0;
+}
+
+body.do-site.do-app ul.activities button.delete {
+  display: none;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  column-gap: 0.875rem;
+  row-gap: 0.5rem;
+  align-items: start;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li > img {
+  grid-row: 1 / span 4;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li > :not(img) {
+  grid-column: 2;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li > p:first-of-type {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+/* People, the document and the time are links, so they are underlined */
+body.do-app :is(#for-you, #activities-list) ul.activities > li > p:first-of-type a {
+  border: 0;
+  color: var(--do-color-fg);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li > p:first-of-type time {
+  color: var(--do-color-fg-secondary);
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li > p:first-of-type a:has(> time) {
+  color: var(--do-color-fg-secondary);
+  font-weight: normal;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li > p:first-of-type a.open-annotation {
+  text-decoration: none;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities dl.author-name, body.do-app :is(#for-you, #activities-list) ul.activities dl.created, body.do-app :is(#for-you, #activities-list) ul.activities dl.target > dt, body.do-app :is(#for-you, #activities-list) ul.activities dl.target [property="oa:prefix"], body.do-app :is(#for-you, #activities-list) ul.activities dl.target [property="oa:suffix"] {
+  display: none;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities dl.target blockquote {
+  margin: 0;
+  padding: 0;
+  background-color: transparent;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities dl.target mark {
+  background-color: transparent;
+  color: var(--do-color-fg-secondary);
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities dl.target mark::before {
+  content: "\201C";
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities dl.target mark::after {
+  content: "\201D";
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li > blockquote:not(:has(+ ul.annotation-responses)), body.do-app :is(#for-you, #activities-list) ul.annotation-responses > li > blockquote {
+  padding: 0.625rem 0.875rem;
+  background-color: var(--do-color-bg-subtle);
+  border-radius: 0.25rem;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li > blockquote:has(+ ul.annotation-responses) {
+  padding-left: 0.625rem;
+  border-left: 3px solid var(--do-color-border);
+  color: var(--do-color-fg-secondary);
+}
+
+body.do-app :is(#for-you, #activities-list) ul.annotation-responses {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.annotation-responses > li {
+  padding: 0;
+  border: 0;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities blockquote section p {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li > p:last-of-type:not(:first-of-type) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+}
+
+body.do-app :is(#for-you, #activities-list) button.add-contact {
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+body.do-app :is(#for-you, #activities-list) button.add-contact:hover {
+  background-color: var(--do-color-accent-bg);
+}
+
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+  gap: 0.875rem;
+  background-color: transparent;
+  border: 0;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background-color: var(--do-color-bg);
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li:last-child {
+  border-bottom: 1px solid var(--do-color-border);
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities article {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.author-name, body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.created, body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target > dt {
+  display: none;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target blockquote {
+  margin: 0;
+  padding: 0 0 0 0.625rem;
+  background-color: transparent;
+  border-left: 3px solid var(--do-color-marker-highlight);
+  border-radius: 0;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target [property="oa:prefix"], body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target [property="oa:suffix"] {
+  display: none;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target mark {
+  background-color: transparent;
+  color: var(--do-color-fg-secondary);
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target mark::before {
+  content: "\201C";
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities dl.target mark::after {
+  content: "\201D";
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities section p {
+  font-size: 1rem;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li > p {
+  margin: auto 0 0;
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li > p a {
+  border: 0;
+  color: var(--do-color-fg-secondary);
+  text-decoration: underline;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li > p > span:not([data-i18n]) {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  background-color: var(--do-color-bg-subtle);
+  color: var(--do-color-fg-secondary);
+  font-weight: 500;
+}
+
+body.do-app #contacts-add,
+body.do-app #contacts-search,
+body.do-app #storage-browser {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  grid-column: 1 / -1;
+  max-width: 44rem;
+  margin: 1.25rem 0 0;
+}
+
+body.do-app #contacts-search {
+  margin: 0 0 0.75rem;
+}
+
+body.do-app #contacts-add[hidden],
+body.do-app #contacts-search[hidden] {
+  display: none;
+}
+
+body.do-app #contacts-add label,
+body.do-app #contacts-search label,
+body.do-app #storage-browser label {
+  width: 100%;
+  color: var(--do-color-fg);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+body.do-app #contacts-add input,
+body.do-app #contacts-search input,
+body.do-app #storage-browser input {
+  flex: 1;
+  box-sizing: border-box;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+body.do-app #contacts-add button,
+body.do-app #storage-browser button,
+body.do-app #storage button.open {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-weight: 600;
+}
+
+body.do-app #contacts-add [role="status"] {
+  width: 100%;
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+}
+
+body.do-app #contacts-list {
+  max-width: 44rem;
+}
+
+body.do-app #storage > div > * {
+  grid-column: 1 / -1;
+  max-width: 44rem;
+}
+
+/* Same as the browse storage dialog, where dialog styles make it green */
+body.do-app #storage .browse-storage-nav-actions button {
+  border: 0;
+  border-radius: 0.25rem;
+  background-color: var(--do-color-accent-solid);
+  color: var(--do-color-on-color);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+body.do-app #storage .browse-storage-nav-actions button:not([disabled]):hover {
+  background-color: var(--do-color-accent-hover);
+}
+
+body.do-app #storage .browse-storage-nav-actions button[disabled] {
+  background-color: var(--do-color-bg-subtle);
+  color: var(--do-color-fg-muted);
+  cursor: not-allowed;
+}
+
+body.do-app #search-results {
+  grid-column: 1 / -1;
+  max-width: 52rem;
+}
+
+/* The search page's own search box, above what to filter by */
+body.do-app #search-form {
+  grid-column: 1 / -1;
+  max-width: 52rem;
+  margin: 0 0 1.5rem;
+}
+
+/* The page heading already says Search; the label is for assistive technology */
+body.do-app :is(#search-query, form.view-search) label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+body.do-app #search-query {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+body.do-app :is(#search-query, form.view-search) input[type="search"],
+body.do-app #search-filters input:is([type="date"], [type="text"]) {
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+body.do-app #search-query input[type="search"] {
+  flex: 1;
+  min-height: 2.75rem;
+}
+
+/* Filter by: one row per filter */
+body.do-app #search-filters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+  background-color: var(--do-color-bg);
+}
+
+body.do-app #search-filters > legend {
+  padding: 0 0.375rem;
+  font-weight: 700;
+}
+
+body.do-app #search-filters fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+body.do-app #search-filters fieldset legend {
+  float: left;
+  margin-right: 0.5rem;
+  font-weight: 600;
+}
+
+/* Site styles give main labels a 10% width */
+body.do-app #search-filters label {
+  flex: none;
+  width: auto;
+  font-weight: 600;
+}
+
+body.do-app #search-filters input {
+  flex: none;
+}
+
+body.do-app #search-filters fieldset label {
+  margin-right: 0.5rem;
+  font-weight: normal;
+}
+
+body.do-app #search-filters p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+body.do-app #search-filters p[hidden] {
+  display: none;
+}
+
+body.do-app #search-filters input[type="text"] {
+  width: 16rem;
+}
+
+body.do-app #search-filters small {
+  color: var(--do-color-fg-muted);
+  font-size: 1rem;
+}
+
+/* A view's own search, e.g., on documents, searches only that view */
+body.do-app form.view-search {
+  display: flex;
+  grid-column: 1 / -1;
+  max-width: 44rem;
+  margin: 0 0 1.25rem;
+}
+
+body.do-app form.view-search input[type="search"] {
+  flex: 1;
+}
+
+body.do-app #search-form button {
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0 1rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+body.do-app #search-form button:hover {
+  background-color: var(--do-color-bg-subtle);
+}
+
+body.do-app #search-query button[type="submit"] {
+  min-height: 2.75rem;
+  border-color: transparent;
+  background-color: var(--do-color-accent-solid);
+  color: var(--do-color-on-color);
+}
+
+body.do-app #search-query button[type="submit"]:hover {
+  background-color: var(--do-color-accent-hover);
+}
+
+body.do-app #search-within button {
+  min-height: 2rem;
+  padding: 0 0.625rem;
+  font-weight: normal;
+}
+
+/* The search view has its own search box */
+body.do-app[data-view="search"] #dashboard-search {
+  visibility: hidden;
+}
+
+body.do-app #search-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+  border-left: 4px solid var(--do-color-info);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-info-bg);
+  color: var(--do-color-fg);
+}
+
+body.do-app #search-note[hidden] {
+  display: none;
+}
+
+body.do-app #search-note span {
+  flex: 1;
+}
+
+body.do-app #search-note button.dismiss {
+  flex: none;
+  margin: 0;
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent !important;
+  color: var(--do-color-fg-secondary);
+  cursor: pointer;
+}
+
+body.do-app #search-results > div > ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.do-app #search-results > div > ul > li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 1rem;
+  background-color: var(--do-color-bg);
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+}
+
+body.do-app #search-results > div > ul > li > span:first-child {
+  align-self: flex-start;
+  padding: 0.1875rem 0.625rem;
+  border-radius: 999px;
+  background-color: var(--do-color-bg-subtle);
+  color: var(--do-color-fg-secondary);
+  font-weight: 500;
+}
+
+body.do-app #search-results li.annotation-result > span:first-child {
+  background-color: var(--do-color-accent-bg);
+  color: var(--do-color-fg);
+}
+
+body.do-app #search-results > div > ul > li > a {
+  align-self: flex-start;
+  border: 0;
+  text-decoration: underline;
+  text-decoration-color: var(--do-color-fg-secondary);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+  color: var(--do-color-fg);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+body.do-app #search-results > div > ul > li > a:hover {
+  text-decoration-color: var(--do-color-accent-strong);
+}
+
+/* Who and when, on one line: Editors A, B · Modified 2 days ago */
+body.do-app #search-results li > dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.375rem;
+  margin: 0;
+  color: var(--do-color-fg-secondary);
+}
+
+body.do-app #search-results li > dl > dt,
+body.do-app #search-results li > dl > dd {
+  margin: 0;
+}
+
+body.do-app #search-results li > dl > dt {
+  font-weight: 600;
+}
+
+body.do-app #search-results li > dl > dd + dt::before {
+  content: "· ";
+  font-weight: normal;
+}
+
+body.do-app #search-results > div > ul > li > p {
+  display: block !important;
+  margin: 0;
+  color: var(--do-color-fg-secondary);
+}
+
+body.do-app #search-results > div > ul > li > span:last-child {
+  color: var(--do-color-fg-secondary);
+  overflow-wrap: anywhere;
+}
+
+body.do-app #search-results li ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.do-app #search-results li ul button {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 999px;
+  background-color: var(--do-color-bg-subtle);
+  color: var(--do-color-fg-secondary);
+  font-family: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+body.do-app #search-results li ul button::before {
+  content: "#";
+}
+
+body.do-app #storage-browser-listing {
+  margin-top: 0.75rem;
+  background-color: var(--do-color-bg);
+}
+
+body.do-app #storage button.open {
+  margin-top: 0.75rem;
+  cursor: pointer;
+}
+
+body.do-app #storage button[disabled]:not(.browse-nav-back) {
+  cursor: default;
+  opacity: 0.5;
+}
+
+body.do-app #contacts-list ul.contacts {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+  background-color: var(--do-color-bg);
+  list-style: none;
+}
+
+body.do-app #contacts-list ul.contacts:empty {
+  display: none;
+}
+
+body.do-app #contacts-list ul.contacts > li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+  column-gap: 0.875rem;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--do-color-border);
+}
+
+body.do-app #contacts-list ul.contacts button.remove-contact {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-size: 1rem;
+}
+
+body.do-app #contacts-list ul.contacts button.remove-contact:hover {
+  border-color: var(--do-color-fg-secondary);
+}
+
+body.do-app #contacts-list ul.contacts > li > a:not(:has(+ span)) {
+  grid-row: 1 / span 2;
+}
+
+body.do-app #contacts-list ul.contacts > li > span.error {
+  grid-column: 2 / -1;
+  margin-top: 0.375rem;
+  white-space: normal;
+}
+
+body.do-app #contacts-list ul.contacts > li:last-child {
+  border-bottom: 0;
+}
+
+body.do-app #contacts-list ul.contacts > li[hidden] {
+  display: none;
+}
+
+body.do-app #contacts-list ul.contacts img {
+  grid-row: 1 / span 2;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+body.do-app #contacts-list ul.contacts a {
+  overflow: hidden;
+  border: 0;
+  color: var(--do-color-fg);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.do-app #contacts-list ul.contacts span {
+  overflow: hidden;
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+
+body.do-app #settings > div > section {
+  max-width: 44rem;
+  box-sizing: border-box;
+  padding: 1.25rem;
+  background-color: var(--do-color-bg);
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.5rem;
+}
+
+body.do-app #settings > div > section > svg {
+  display: none;
+}
+
+body.do-app #settings #ui-language label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+body.do-app #settings #ui-language-select {
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+body.do-app #settings #document-theme ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  float: none;
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
+body.do-app #settings > div > section > h2 {
+  padding: 0;
+  background: none;
+}
+
+body.do-app #settings #document-theme li label {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+body.do-app #settings #document-theme li input:checked + label {
+  background-color: var(--do-color-accent-bg);
+  border-color: var(--do-color-accent-strong);
+  font-weight: 700;
+}
+
+body.do-app #settings #web-services-consent > p,
+body.do-app #settings #document-keys > p,
+body.do-app #settings #document-keys > div > p {
+  padding: 0 !important;
+  margin: 0 0 0.75rem;
+  font-size: 1rem !important;
+}
+
+body.do-app #settings #web-services-consent ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+}
+
+body.do-app #settings #web-services-consent li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  margin: 0;
+}
+
+body.do-app #settings #web-services-consent li input {
+  flex: none;
+  margin: 0.25rem 0 0;
+}
+
+body.do-app #settings #web-services-consent li label {
+  flex: 1;
+  width: auto;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+body.do-app #settings #web-services-consent li label a {
+  border: 0;
+  color: var(--do-color-fg);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+body.do-app #settings #document-keys h3 {
+  padding: 0;
+  font-size: 1rem;
+}
+
+body.do-app #settings #document-keys .response-message:not(:empty) {
+  padding: 0.25rem 0 0;
+}
+
+body.do-app #settings section button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--do-color-border);
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg);
+  color: var(--do-color-fg);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+body.do-app #settings section button svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+body.do-app #settings #document-keys-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+body.do-site.do-app li.skeleton-item span {
+  display: block;
+  height: 0.875rem;
+  border-radius: 0.25rem;
+  background-color: var(--do-color-bg-subtle);
+  animation: do-skeleton 1.4s ease-in-out infinite;
+}
+
+@keyframes do-skeleton {
+  body.do-app 50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.do-site.do-app li.skeleton-item span {
+    animation: none;
+  }
+}
+
+body.do-app #continue-writing li.skeleton-item span:nth-child(1),
+body.do-app #documents-list li.skeleton-item span:nth-child(1) {
+  width: 6rem;
+  height: 1.375rem;
+  border-radius: 999px;
+}
+
+body.do-app #continue-writing li.skeleton-item span:nth-child(1)::before,
+body.do-app #documents-list li.skeleton-item span:nth-child(1)::before {
+  display: none;
+}
+
+body.do-app #continue-writing li.skeleton-item span:nth-child(2),
+body.do-app #documents-list li.skeleton-item span:nth-child(2) {
+  width: 80%;
+  height: 1.25rem;
+}
+
+body.do-app #continue-writing li.skeleton-item span:nth-child(3),
+body.do-app #documents-list li.skeleton-item span:nth-child(3) {
+  width: 60%;
+  margin-top: auto;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(1) {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(2) {
+  grid-column: 2;
+  width: 55%;
+}
+
+body.do-app :is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(3) {
+  grid-column: 2;
+  height: 2.75rem;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(1) {
+  width: 85%;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(2) {
+  width: 70%;
+}
+
+body.do-app :is(#recent-annotations, #annotations-list) ul.activities > li.skeleton-item span:nth-child(3) {
+  width: 40%;
+  height: 0.75rem;
+}
+
+@media (max-width: 768px) {
+  body.do-app #dashboard-search {
+    order: 1;
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  body.do-site.do-app > main {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  body.do-app #dashboard-nav {
+    padding: 0.5rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--do-color-border);
+  }
+
+  body.do-app #dashboard-nav ul {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  body.do-app #dashboard-nav ul + ul {
+    margin: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  body.do-site.do-app main > article {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1.25rem 1rem 2rem;
+  }
+
+  body.do-app #dashboard-document-actions {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: 1rem;
+  }
+}
+
+body.do-app #search-filters button.clear-search {
+  margin: 0;
+}
+
+
+body.do-app #search-filters button.clear-search[hidden] {
+  display: none;
+}
+
+/* Opens the document in dokieli at the annotation */
+body.do-app ul.activities a.open-annotation {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  border: 0;
+  color: var(--do-color-fg-secondary);
+}
+
+body.do-app ul.activities a.open-annotation:hover {
+  background: none;
+  color: var(--do-color-accent-strong);
+}
+
+body.do-app ul.activities a.open-annotation svg {
+  width: 0.875em;
+  height: 0.875em;
+  fill: currentColor;
+}
+
