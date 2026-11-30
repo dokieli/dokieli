@@ -115,7 +115,7 @@ function showDocumentActions() {
 }
 
 function showGreeting() {
-  const h1 = document.querySelector('#dashboard h1');
+  const h1 = document.querySelector('#dashboard-view h1');
   if (!h1) return;
   const hour = new Date().getHours();
   const part = (hour < 12) ? 'morning' : (hour < 18) ? 'afternoon' : 'evening';

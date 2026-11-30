@@ -24,7 +24,7 @@ import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitizatio
 
 // What the user's WebID profile says about them; the name can be edited here
 export function initProfile() {
-  const node = document.querySelector('#profile > div');
+  const node = document.querySelector('#profile-view > div');
   if (!node) return;
 
   node.addEventListener('click', e => {
@@ -37,7 +37,7 @@ export function initProfile() {
 }
 
 function showProfile() {
-  const node = document.querySelector('#profile > div');
+  const node = document.querySelector('#profile-view > div');
   if (!node) return;
   removeChildren(node);
 

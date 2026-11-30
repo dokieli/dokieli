@@ -44,7 +44,7 @@ export default {
   },
   // Where the dokieli app lives; builds without APP_HOMEPAGE, e.g., embedded or extension, use dokie.li
   App: {
-    Homepage: process.env.APP_HOMEPAGE || 'https://dokie.li/dashboard'
+    Homepage: process.env.APP_HOMEPAGE || 'https://dokie.li/app/'
   },
   Stylesheets: [],
   User: {

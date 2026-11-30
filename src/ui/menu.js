@@ -191,7 +191,8 @@ export function renderAutoSave(options = {}) {
 
 // Settings that are not about this document or site, e.g., keys, are in the workspace
 export function renderAllSettings() {
-  const href = new URL('settings', Config.App.Homepage).href;
+  // Views are fragments of the workspace's address, e.g., <workspace>#settings
+  const href = new URL('#settings', Config.App.Homepage).href;
   return `<p id="all-settings"><a data-i18n="menu.all-settings.a" href="${htmlEncode(href)}">${i18n.t('menu.all-settings.a.textContent')}</a></p>`;
 }
 
