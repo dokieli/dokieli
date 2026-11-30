@@ -9861,12 +9861,11 @@ body.do-workspace #account-menu p.webid a {
   display: block;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
   color: var(--do-color-fg-secondary);
   font-weight: normal;
   text-decoration: underline;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: wrap;
 }
 
 body.do-workspace #account-menu p.webid button {
@@ -10687,9 +10686,37 @@ body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li
   text-decoration: underline;
 }
 
-body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li > p > span:not([data-i18n]) {
-  padding: 0.0625rem 0.5rem;
-  border-radius: 999px;
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li > dl.visibility {
+  margin: 0;
+  color: var(--do-color-fg-secondary);
+}
+
+/* Read by assistive technology, not shown */
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li > dl.visibility > dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li > dl.visibility > dd {
+  margin: 0;
+}
+
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li dl.tags ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.do-workspace :is(#recent-annotations, #annotations-list) ul.activities > li dl.tags ul li {
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 0.5em;
   background-color: var(--do-color-bg-subtle);
   color: var(--do-color-fg-secondary);
   font-weight: 500;
@@ -11037,7 +11064,7 @@ body.do-workspace #search-results > div > ul > li > a:hover {
   text-decoration-color: var(--do-color-accent-strong);
 }
 
-/* Who and when, on one line: Editors A, B · Modified 2 days ago */
+/* Who and when, on one line: Editors A, B - Modified 2 days ago */
 body.do-workspace #search-results li > dl {
   display: flex;
   flex-wrap: wrap;
@@ -11056,7 +11083,7 @@ body.do-workspace #search-results li > dl > dt {
 }
 
 body.do-workspace #search-results li > dl > dd + dt::before {
-  content: "· ";
+  content: "- ";
   font-weight: normal;
 }
 

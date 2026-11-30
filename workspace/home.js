@@ -377,7 +377,7 @@ function getNoteAvatarHTML(note) {
   return getResourceImageHTML(note.creator?.image || Config.IconBase64['.fas.fa-user-secret'], { avatarSize: 40 });
 }
 
-// One line, e.g., "Sam replied to your annotation on <document> · 12 minutes ago"
+// One line, e.g., "Sam replied to your annotation on <document> at 12 minutes ago"
 function getNoteSummaryHTML(note) {
   const creator = note.creator || {};
   const name = htmlEncode(creator.name || creator.iri || i18n.t('annotation-responses.anonymous.textContent'));
@@ -393,8 +393,8 @@ function getNoteSummaryHTML(note) {
   const parentName = htmlEncode(parentCreator.name || parentCreator.iri || i18n.t('annotation-responses.anonymous.textContent'));
   const parentHTML = parentCreator.iri ? `<a href="${htmlEncode(parentCreator.iri)}">${parentName}</a>` : parentName;
   const sentence = i18n.t(`workspace.for-you.${key}.p.innerHTML`, { name: nameHTML, parent: parentHTML, document: getNoteDocumentHTML(note), interpolation: { escapeValue: false } });
-  const extras = [getNoteTimeHTML(note), getNoteOpenHTML(note)].filter(Boolean);
-  return `<p>${[sentence, ...extras].join(' · ')}</p>`;
+  const time = getNoteTimeHTML(note);
+  return `<p>${[sentence, time ? getAtHTML() : '', time, getNoteOpenHTML(note)].filter(Boolean).join(' ')}</p>`;
 }
 
 // When the annotation was made, linking to the annotation itself
@@ -440,21 +440,25 @@ async function addContact(button) {
 }
 
 function getNoteMetaHTML(note) {
-  const parts = [];
+  // e.g., "on <document> at 3 hours ago" with the open icon after it
   const documentHTML = getNoteDocumentHTML(note);
-  if (documentHTML) {
-    parts.push(`<span data-i18n="workspace.recent-annotations.on">${i18n.t('workspace.recent-annotations.on.textContent')}</span> ${documentHTML}`);
-  }
   const time = getNoteTimeHTML(note);
-  if (time) parts.push(time);
-  const open = getNoteOpenHTML(note);
-  if (open) parts.push(open);
-  if (note.visibility) {
-    parts.push(`<span data-i18n="workspace.recent-annotations.${note.visibility}">${i18n.t(`workspace.recent-annotations.${note.visibility}.textContent`)}</span>`);
-  }
-  const tags = (note.body || []).filter(b => (b.purpose === 'tagging' || b.purpose === ns.oa.tagging.value) && b.value).map(b => `<span>${htmlEncode(b.value)}</span>`);
-  parts.push(...tags);
-  return parts.length ? `<p>${parts.join(' · ')}</p>` : '';
+  const on = documentHTML ? `<span data-i18n="workspace.recent-annotations.on">${i18n.t('workspace.recent-annotations.on.textContent')}</span> ${documentHTML}` : '';
+  const line = [on, on && time ? getAtHTML() : '', time, getNoteOpenHTML(note)].filter(Boolean).join(' ');
+  return (line ? `<p>${line}</p>` : '') + getNoteVisibilityHTML(note);
+}
+
+// Between the document and the time; a language may leave it out, e.g., "en civio.es hace 3 horas"
+function getAtHTML() {
+  const at = i18n.t('workspace.recent-annotations.at.textContent');
+  return at ? `<span data-i18n="workspace.recent-annotations.at">${at}</span>` : '';
+}
+
+// Visibility, labelled for assistive technology only; the tags are in the annotation itself
+function getNoteVisibilityHTML(note) {
+  return note.visibility
+    ? `<dl class="visibility"><dt data-i18n="workspace.recent-annotations.visibility.dt">${i18n.t('workspace.recent-annotations.visibility.dt.textContent')}</dt><dd data-i18n="workspace.recent-annotations.${note.visibility}">${i18n.t(`workspace.recent-annotations.${note.visibility}.textContent`)}</dd></dl>`
+    : '';
 }
 
 function getNoteDocumentURL(note) {
@@ -470,7 +474,7 @@ function setStatus(node, key) {
 }
 
 // Status from the local copies: unsaved when the newest copy was not written to the storage, otherwise the document's publication status
-async function getRecentDocument(entry) {
+function getRecentDocument(entry) {
   const { collection, latest } = entry.local || {};
   const doc = latest?.content ? new DOMParser().parseFromString(latest.content, 'text/html') : null;
   const title = (entry.title || doc?.querySelector('main h1, article h1, h1')?.textContent || doc?.title || '').trim() || entry.url;
@@ -489,31 +493,11 @@ async function getRecentDocument(entry) {
     verb = 'saved';
   }
 
-  const saved = entry.saved || (collection && await wasEverSaved(collection, latest));
-  const placeHTML = saved
-    ? htmlEncode(new URL(entry.url).host)
-    : `<span data-i18n="workspace.continue-writing.this-browser">${i18n.t('workspace.continue-writing.this-browser.textContent')}</span>`;
+  // The action and when, e.g., "Saved 2 weeks ago"
   const time = datetime ? ` ${getTimeHTML(datetime)}` : '';
 
   return {
     datetime,
-    html: `<li class="${status}-item"><span data-i18n="workspace.continue-writing.${status}">${i18n.t(`workspace.continue-writing.${status}.textContent`)}</span><a href="${htmlEncode(entry.url)}">${htmlEncode(title)}</a><span>${placeHTML} · <span data-i18n="workspace.continue-writing.${verb}">${i18n.t(`workspace.continue-writing.${verb}.textContent`)}</span>${time}</span></li>`
+    html: `<li class="${status}-item"><span data-i18n="workspace.continue-writing.${status}">${i18n.t(`workspace.continue-writing.${status}.textContent`)}</span><a href="${htmlEncode(entry.url)}">${htmlEncode(title)}</a><span><span data-i18n="workspace.continue-writing.${verb}">${i18n.t(`workspace.continue-writing.${verb}.textContent`)}</span>${time}</span></li>`
   };
-}
-
-// Whether any local copy was written to the storage, checking a few of the newest
-const savedCollections = new Map();
-async function wasEverSaved(collection, latest) {
-  if (latest?.published) return true;
-  if (savedCollections.has(collection.id)) return savedCollections.get(collection.id);
-
-  let saved = false;
-  for (const id of collection.items.slice(1, 20)) {
-    if ((await getDeviceStorageItem(id))?.published) {
-      saved = true;
-      break;
-    }
-  }
-  savedCollections.set(collection.id, saved);
-  return saved;
 }
