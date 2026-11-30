@@ -39,8 +39,8 @@ export function showAccountMenu(node) {
       <p about="${htmlEncode(iri)}" typeof="schema:Person"><strong property="schema:name">${htmlEncode(name)}</strong></p>
       <p class="webid"><a href="${htmlEncode(iri)}" rel="schema:url" title="${t('app.account.webid.a.title')}">${htmlEncode(iri)}</a> <button class="copy-webid" data-i18n="app.account.copy.button" title="${t('app.account.copy.button.title')}" type="button">${icon('.fas.fa-copy')}<span>${t('app.account.copy.button.textContent')}</span></button></p>
       <ul>
-        <li><a data-i18n="app.account.profile.a" href="../profile">${navIcon('profile')} <span>${t('app.account.profile.a.textContent')}</span></a></li>
-        <li><a data-i18n="app.account.settings.a" href="../settings">${navIcon('settings')} <span>${t('app.account.settings.a.textContent')}</span></a></li>
+        <li><a data-i18n="app.account.profile.a" href="#profile">${navIcon('profile')} <span>${t('app.account.profile.a.textContent')}</span></a></li>
+        <li><a data-i18n="app.account.settings.a" href="#settings">${navIcon('settings')} <span>${t('app.account.settings.a.textContent')}</span></a></li>
         <li>${Config.Button.Menu.SignOut}</li>
       </ul>
     </div>`);

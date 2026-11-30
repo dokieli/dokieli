@@ -29,7 +29,7 @@ export function initStorage() {
 }
 
 function showStorage() {
-  const node = document.querySelector('#storage > div');
+  const node = document.querySelector('#storage-view > div');
   if (!node) return;
   // The search form stays; the browser is drawn again after it
   node.querySelectorAll(':scope > :not(form.view-search)').forEach(child => child.remove());

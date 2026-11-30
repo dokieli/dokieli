@@ -35,14 +35,24 @@ function loadQuery() {
   return lazyImport(() => import(/* webpackChunkName: "query" */ '../src/query.js'));
 }
 
+// The search is in the fragment, e.g., #search?q=notes&type=document
+function getSearchParams() {
+  const hash = window.location.hash;
+  return new URLSearchParams(hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '');
+}
+
+function setSearchParams(params, { push = false } = {}) {
+  const query = params.toString();
+  history[push ? 'pushState' : 'replaceState']({}, '', `#search${query ? `?${query}` : ''}`);
+}
+
 // The address holds the search: the form's values, and where it is searching in, which the form has no field for
 function setAddress(form, { push = false } = {}) {
-  const url = new URL(window.location.href);
-  const within = url.searchParams.get('within');
-  Params.forEach(key => url.searchParams.delete(key));
-  new FormData(form).forEach((value, key) => { if (String(value).trim()) url.searchParams.set(key, String(value).trim()); });
-  if (within && !document.getElementById('search-within').hidden) url.searchParams.set('within', within);
-  history[push ? 'pushState' : 'replaceState']({}, '', url);
+  const within = getSearchParams().get('within');
+  const params = new URLSearchParams();
+  new FormData(form).forEach((value, key) => { if (String(value).trim()) params.set(key, String(value).trim()); });
+  if (within && !document.getElementById('search-within').hidden) params.set('within', within);
+  setSearchParams(params, { push });
 }
 
 export function initSearch() {
@@ -85,23 +95,21 @@ export function initSearch() {
 
   // Clearing removes the text and every filter, and puts the cursor back in the search box
   form.querySelector('button.clear-search').addEventListener('click', () => {
-    const url = new URL(window.location.href);
-    Params.forEach(key => url.searchParams.delete(key));
-    history.pushState({}, '', url);
+    setSearchParams(new URLSearchParams(), { push: true });
     runSearch();
     document.getElementById('search-q').focus();
   });
 
   document.addEventListener('dokieli:search', runSearch);
   window.addEventListener('popstate', () => {
-    if (!document.getElementById('search').hidden) runSearch();
+    if (!document.getElementById('search-view').hidden) runSearch();
   });
   document.addEventListener('dokieli:auth-ready', runSearch);
   runSearch();
 }
 
 function getParams() {
-  const params = new URL(window.location.href).searchParams;
+  const params = getSearchParams();
   return Object.fromEntries(Params.map(key => [key, params.get(key) || '']));
 }
 

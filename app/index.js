@@ -77,7 +77,7 @@ export async function initApp(url) {
   initNotifications();
   initAccountMenu();
 
-  // Views are articles in one page; the path picks one, e.g., /settings, and links switch without reloading
+  // Views are articles in one page, picked by the fragment, e.g., #settings; the app's own address is the dashboard
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href]');
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
@@ -90,24 +90,32 @@ export async function initApp(url) {
       }
       return;
     }
+    // Not a plain fragment jump, which would scroll to the view's article and hide the header
     e.preventDefault();
     if (a.href !== window.location.href) history.pushState({}, '', a.href);
     showView(view);
+    window.scrollTo(0, 0);
   });
-  window.addEventListener('popstate', () => showView(getView(window.location.href) || 'dashboard'));
+  window.addEventListener('popstate', () => {
+    const view = getView(window.location.href);
+    if (!view) return;
+    showView(view);
+    window.scrollTo(0, 0);
+  });
 
   // The header searches everything, and a view's own search form searches only that view, e.g., documents, or the folder shown in storage; both go to the search view, which reads the search from the address
   document.addEventListener('submit', async e => {
     const form = e.target.closest('#dashboard-search, form.view-search');
     if (!form) return;
     e.preventDefault();
-    const url = new URL('search', getAppBase());
+    const params = new URLSearchParams();
     const q = form.elements.q.value.trim();
-    if (q) url.searchParams.set('q', q);
-    if (form.dataset.type) url.searchParams.set('type', form.dataset.type);
+    if (q) params.set('q', q);
+    if (form.dataset.type) params.set('type', form.dataset.type);
     const within = form.dataset.within && getContainerURL(document.getElementById(form.dataset.within)?.value);
-    if (within) url.searchParams.set('within', within);
-    if (url.href !== window.location.href) history.pushState({}, '', url);
+    if (within) params.set('within', within);
+    const url = getViewURL('search', params);
+    if (url !== window.location.href) history.pushState({}, '', url);
     const shown = shownViews.has('search');
     await showView('search');
     if (shown) document.dispatchEvent(new CustomEvent('dokieli:search'));
@@ -121,6 +129,9 @@ export async function initApp(url) {
   });
 
   await showView(getView(window.location.href) || 'dashboard');
+  // Loading with a fragment, e.g., #settings, would otherwise start scrolled to the view's article, which the browser does once the page has loaded
+  window.scrollTo(0, 0);
+  if (document.readyState !== 'complete') window.addEventListener('load', () => requestAnimationFrame(() => window.scrollTo(0, 0)), { once: true });
 
   emitDocEvent('ready', { url: Config.DocumentURL });
   monitorNetworkStatus();
@@ -161,7 +172,7 @@ const Views = {
   },
   settings: async () => {
     const { showSettings } = await loadDialogs();
-    showSettings(document.querySelector('#settings > div'));
+    showSettings(document.querySelector('#settings-view > div'));
   }
 };
 const shownViews = new Set();
@@ -187,26 +198,32 @@ function getContainerURL(value) {
   }
 }
 
-// Where the app's views live: the directory above scripts/app.js, e.g., / for /scripts/app.js
-function getAppBase() {
-  const script = document.querySelector('script[src*="scripts/app.js"]');
-  return new URL('../', script?.src || window.location.href);
+// The app's own address, without index.html, e.g., https://example.org/app/
+function getAppURL() {
+  const u = new URL(window.location.href);
+  return u.origin + u.pathname.replace(/index\.html$/, '');
 }
 
-// The view a URL is for, or undefined when it is not one of the app's views; the app's own file is the dashboard
+// A view's address, e.g., <app>#search?q=notes; the dashboard is the app's own address
+export function getViewURL(view, params) {
+  const query = params?.toString();
+  return getAppURL() + (view === 'dashboard' && !query ? '' : `#${view}${query ? `?${query}` : ''}`);
+}
+
+// The view a URL is for, from its fragment, or undefined when it is not one of the app's views, e.g., a link elsewhere or to a part of this page
 function getView(url) {
-  const base = getAppBase();
   let u;
   try { u = new URL(url, window.location.href); } catch { return; }
-  if (u.origin !== base.origin || !u.pathname.startsWith(base.pathname)) return;
-  const path = u.pathname.slice(base.pathname.length).replace(/\/$/, '');
-  if (path in Views) return path;
-  if (['app', 'app/index.html'].includes(path)) return 'dashboard';
+  if (u.origin + u.pathname.replace(/index\.html$/, '') !== getAppURL()) return;
+  const view = u.hash.slice(1).split('?')[0];
+  if (!view) return 'dashboard';
+  if (view in Views) return view;
 }
 
 let currentView;
 async function showView(view) {
-  document.querySelectorAll('main > article[id]').forEach(article => { article.hidden = article.id !== view; });
+  // Each view is an article, e.g., #settings-view, so the fragment, e.g., #settings, does not scroll to it
+  document.querySelectorAll('main > article[id]').forEach(article => { article.hidden = article.id !== `${view}-view`; });
   // Styles can follow the view, e.g., the header search is not shown on the search view, which has its own
   document.body.dataset.view = view;
   // Views can reset what lasts only while they are shown
@@ -226,7 +243,7 @@ async function showView(view) {
     }
   });
   // Views without a link in the sidebar, e.g., search, are named by their heading
-  label ||= document.querySelector(`#${view} > h1`)?.textContent.trim();
+  label ||= document.querySelector(`#${view}-view > h1`)?.textContent.trim();
   document.title = label ? `${label} - dokieli` : 'dokieli';
 
   if (shownViews.has(view)) return;
