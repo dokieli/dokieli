@@ -2800,9 +2800,10 @@ export function showNewDocument(e) {
     const formValues = getFormValues(form);
     // console.log(formValues)
 
-    // Workspace pages are not documents, so start it in a page of its own
+    // Workspace pages are not documents, so the dialog closes and the document starts in a new tab: new at the site's root, next to the workspace, e.g., ../new#template=article
     if (Config.WorkspacePage) {
-      window.location.assign('new?template=' + encodeURIComponent((formValues[id] || 'new-document-article').replace('new-document-', '')));
+      document.getElementById('new-document')?.remove();
+      window.open('../new#template=' + encodeURIComponent((formValues[id] || 'new-document-article').replace('new-document-', '')), '_blank', 'noopener');
       return;
     }
 
