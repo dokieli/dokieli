@@ -140,10 +140,11 @@ function handleEntryRoutes() {
   const params = new URLSearchParams(window.location.search);
   const routeKeys = ['open', 'notifications', 'annotation', 'url', 'text', 'title'];
 
-  // annotation=<IRI> opens the notifications panel at that annotation, e.g., ?open=<document>&annotation=<IRI>
-  const revealIRI = getUrlParams('annotation').find(value => /^https?:\/\//.test(value));
+  // annotation=<IRI> opens the notifications panel at that annotation, e.g., #open=<document>&annotation=<IRI>; both are read at startup, since opening the document rewrites the fragment
+  const modes = Config.DocumentModes || {};
+  const revealIRI = (modes.annotation || getUrlParams('annotation')).find(value => /^https?:\/\//.test(value));
   const wantsNotifications = getUrlParams('notifications').length > 0 || !!revealIRI;
-  const opened = params.get('open');
+  const opened = (modes.open || [])[0] || params.get('open');
   const wantsOpenDialog = params.has('open') && !params.get('open');
   const sharedText = params.get('text') || '';
   const sharedURL = params.get('url') || sharedText.match(/https?:\/\/\S+/)?.[0];
@@ -2587,9 +2588,9 @@ function downloadBlobAsFile(blob, filename) {
 export async function openResource(iri, options) {
   options = options || {};
 
-  // Workspace pages are not documents, so open it in a page of its own
+  // Workspace pages are not documents, so open it in a page of its own, e.g., /#open=<iri>
   if (Config.WorkspacePage) {
-    window.location.assign('/?open=' + encodeURIComponent(iri));
+    window.location.assign('/#open=' + encodeURIComponent(iri));
     return;
   }
   // The page is already at the document's address, so there is no need to add it to the URL

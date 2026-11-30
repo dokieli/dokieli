@@ -242,7 +242,8 @@ async function isStandInPage() {
 }
 
 export function setDocumentModeParams() {
-  const params = ['author', 'diff', 'graph', 'graph-view', 'login', 'open', 'output', 'social', 'style', 'template'];
+  // Read before opening a document rewrites the address to #open=<iri>, e.g., annotation in #open=<document>&annotation=<IRI>
+  const params = ['annotation', 'author', 'diff', 'graph', 'graph-view', 'login', 'open', 'output', 'social', 'style', 'template'];
   Config['DocumentModes'] =  {};
   params.forEach((p) => Config['DocumentModes'][p] = getUrlParams(p));
 }

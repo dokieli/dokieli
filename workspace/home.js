@@ -404,14 +404,13 @@ function getNoteTimeHTML(note) {
   return `<a href="${htmlEncode(note.iri)}" title="${htmlEncode(i18n.t('workspace.note.a.title'))}">${time}</a>`;
 }
 
-// Opens the document in dokieli with the notifications panel at this annotation, e.g., /?open=<document>&annotation=<IRI>
+// Opens the document in dokieli with the notifications panel at this annotation, in the fragment, e.g., /#open=<document>&annotation=<IRI>
 function getNoteOpenHTML(note) {
   const documentURL = getNoteDocumentURL(note);
   if (!documentURL || !/^https?:/.test(note.iri || '')) return '';
   const script = document.querySelector('script[src*="scripts/workspace.js"]');
   const url = new URL('../', script?.src || window.location.href);
-  url.searchParams.set('open', documentURL);
-  url.searchParams.set('annotation', note.iri);
+  url.hash = new URLSearchParams({ open: documentURL, annotation: note.iri }).toString();
   const label = htmlEncode(i18n.t('workspace.open-annotation.a.title'));
   return `<a aria-label="${label}" class="open-annotation" href="${htmlEncode(url.href)}" title="${label}">${Icon['.fas.fa-upright-from-square'].replace('<svg ', '<svg aria-hidden="true" ')}</a>`;
 }
