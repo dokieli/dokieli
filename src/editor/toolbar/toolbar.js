@@ -1369,19 +1369,6 @@ if (typeof document !== 'undefined') {
     });
   });
 
-  // Fit the menu in the room above it
-  document.addEventListener('toggle', (e) => {
-    const menu = e.target;
-    if (!menu.matches?.('.resource-visibility-menu') || !menu.open) return;
-    const list = menu.querySelector('fieldset');
-    list.style.maxHeight = '';
-    let clip = menu.parentElement;
-    while (clip && clip !== document.body && !/(auto|scroll|hidden)/.test(getComputedStyle(clip).overflowY)) clip = clip.parentElement;
-    const top = clip && clip !== document.body ? Math.max(clip.getBoundingClientRect().top, 0) : 0;
-    const room = menu.querySelector('summary').getBoundingClientRect().top - top - 8;
-    if (list.offsetHeight > room) list.style.maxHeight = `${Math.max(room, 0)}px`;
-  }, true);
-
   // Escape closes the menu, not the form
   document.addEventListener('keydown', (e) => {
     const menu = e.target.closest?.('.resource-visibility-menu[open]');

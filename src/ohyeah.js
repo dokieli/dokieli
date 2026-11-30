@@ -1066,8 +1066,8 @@ function getClaimHTML(item, numberFormat, checkedAt) {
       <div rel="oa:hasBody" resource="#${annotationId}-review">
         <div about="#${annotationId}-review" typeof="schema:ClaimReview">
           <p class="ohyeah-card-meta" rel="schema:reviewRating" resource="#${annotationId}-rating" typeof="schema:Rating">
-            <span class="ohyeah-claim-label"${state.scope === 'document' ? ' hidden=""' : ''}><span property="schema:name">${htmlEncode(getClaimLabel(code))}</span> <span class="ohyeah-code">(<span property="schema:alternateName">${htmlEncode(code)}</span>)</span></span>
-            <span rel="schema:additionalProperty" resource="#${annotationId}-confidence" typeof="schema:PropertyValue"><span content="confidence" property="schema:name"></span><span data-i18n="panel.ohyeah.claimcheck.confidence" title="${i18n.t('panel.ohyeah.claimcheck.confidence.title')}">${i18n.t('panel.ohyeah.claimcheck.confidence.textContent')} <data datatype="xsd:decimal" property="schema:value" value="${Number.isFinite(confidence) ? confidence : ''}">${Number.isFinite(confidence) ? numberFormat.format(confidence) : ''}</data></span></span>
+            <span class="ohyeah-check-label"${state.scope === 'document' ? ' hidden=""' : ''}><span property="schema:name">${htmlEncode(getClaimLabel(code))}</span> <span class="ohyeah-code">(<span property="schema:alternateName">${htmlEncode(code)}</span>)</span></span>
+            <span rel="schema:additionalProperty" resource="#${annotationId}-confidence" typeof="schema:PropertyValue"><span content="confidence" property="schema:name"></span><span data-i18n="panel.ohyeah.check.confidence" title="${i18n.t('panel.ohyeah.check.confidence.title')}">${i18n.t('panel.ohyeah.check.confidence.textContent')} <data datatype="xsd:decimal" property="schema:value" value="${Number.isFinite(confidence) ? confidence : ''}">${Number.isFinite(confidence) ? numberFormat.format(confidence) : ''}</data></span></span>
           </p>
           <blockquote class="ohyeah-card-text"><p property="schema:claimReviewed">${htmlEncode(item.sentence)}</p></blockquote>
           ${explanationHTML}
@@ -1265,7 +1265,9 @@ function showPartError(section, error, errorKey) {
 const ACTIVITY_PREFIXES = 'prov: http://www.w3.org/ns/prov# oa: http://www.w3.org/ns/oa# schema: http://schema.org/ dcterms: http://purl.org/dc/terms/ rdf: http://www.w3.org/1999/02/22-rdf-syntax-ns# xsd: http://www.w3.org/2001/XMLSchema#';
 
 function getCheckDocTitle(type) {
-  return i18n.t(`panel.ohyeah.${type === 'claim' ? 'claimcheck' : 'fallacycheck'}.h3.textContent`);
+  const checkLabel = i18n.t(`panel.ohyeah.${type === 'claim' ? 'claimcheck' : 'fallacycheck'}.h3.textContent`);
+  const sourceTitle = (document.title || selectArticleNode(document)?.querySelector('h1')?.textContent || '').trim() || Config.DocumentURL;
+  return `${sourceTitle} ${checkLabel}`;
 }
 
 // The run's prov:Activity as a standalone resource; fragment IRIs resolve against the new URL
@@ -1568,8 +1570,8 @@ function getFallacyHTML(item, numberFormat, checkedAt) {
       <div rel="oa:hasBody" resource="#${annotationId}-review">
         <div about="#${annotationId}-review" typeof="schema:Review">
           <p class="ohyeah-card-meta" rel="schema:reviewRating" resource="#${annotationId}-rating" typeof="schema:Rating">
-            <span class="ohyeah-claim-label">${getFallacyLabelHTML(code)}</span>
-            <span rel="schema:additionalProperty" resource="#${annotationId}-confidence" typeof="schema:PropertyValue"><span content="confidence" property="schema:name"></span><span data-i18n="panel.ohyeah.claimcheck.confidence" title="${i18n.t('panel.ohyeah.claimcheck.confidence.title')}">${i18n.t('panel.ohyeah.claimcheck.confidence.textContent')} <data datatype="xsd:decimal" property="schema:value" value="${Number.isFinite(confidence) ? confidence : ''}">${Number.isFinite(confidence) ? numberFormat.format(confidence) : ''}</data></span></span>
+            <span class="ohyeah-check-label">${getFallacyLabelHTML(code)}</span>
+            <span rel="schema:additionalProperty" resource="#${annotationId}-confidence" typeof="schema:PropertyValue"><span content="confidence" property="schema:name"></span><span data-i18n="panel.ohyeah.check.confidence" title="${i18n.t('panel.ohyeah.check.confidence.title')}">${i18n.t('panel.ohyeah.check.confidence.textContent')} <data datatype="xsd:decimal" property="schema:value" value="${Number.isFinite(confidence) ? confidence : ''}">${Number.isFinite(confidence) ? numberFormat.format(confidence) : ''}</data></span></span>
           </p>
           <blockquote class="ohyeah-card-text"><p>${htmlEncode(item.sentence)}</p></blockquote>
           ${definitionHTML}

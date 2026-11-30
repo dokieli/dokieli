@@ -3693,11 +3693,11 @@ overflow-wrap:anywhere;
 #document-ohyeah .fallacies li[data-start] {
 cursor:pointer;
 }
-#document-ohyeah .ohyeah-claim-label {
+#document-ohyeah .ohyeah-check-label {
 font-weight:bold;
 color:var(--do-color-fg);
 }
-#document-ohyeah .claim-cfs .ohyeah-claim-label:before {
+#document-ohyeah .claim-cfs .ohyeah-check-label:before {
 content:"";
 display:inline-block;
 width:1em;
@@ -3705,7 +3705,7 @@ margin-right:0.4em;
 border-bottom:2px solid var(--do-color-warning-solid);
 vertical-align:middle;
 }
-#document-ohyeah .ohyeah-card.fallacy .ohyeah-claim-label:before {
+#document-ohyeah .ohyeah-card.fallacy .ohyeah-check-label:before {
 content:"";
 display:inline-block;
 width:1em;
@@ -8943,17 +8943,25 @@ input.passphrase-mismatch + button.toggle-passphrase svg {
 .do .resource-visibility-menu fieldset {
   display: block;
   position: absolute;
-  z-index: 2;
+  z-index: 2147483646;
   bottom: calc(100% + 0.25em);
   left: 0;
-  max-width: calc(100vw - 2em);
+  width: max-content;
+  min-width: 16em;
+  max-width: min(22em, calc(100vw - 2em));
   margin: 0;
   padding: 5px 0;
   border: 1px solid rgba(0, 0, 0, 0.12);
   border-radius: 0.5em;
   background-color: var(--do-color-bg);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.08);
-  overflow-y: auto;
+}
+aside.do .resource-visibility-menu fieldset {
+  top: calc(100% + 0.25em);
+  bottom: auto;
+}
+aside[id^="save-resource"].do.on {
+  overflow: visible;
 }
 .do .resource-visibility-menu legend {
   float: left;
@@ -8970,6 +8978,13 @@ input.passphrase-mismatch + button.toggle-passphrase svg {
   box-sizing: border-box;
   flex-wrap: nowrap;
   margin: 0;
+}
+.do .resource-visibility details.resource-visibility-menu fieldset label {
+  display: flex;
+  flex-direction: row;
+}
+.do .resource-visibility details.resource-visibility-menu fieldset legend {
+  padding: 0.5em 1em;
 }
 .do .resource-visibility-menu label > svg {
   width: 1.25em;
