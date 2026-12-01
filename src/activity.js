@@ -37,6 +37,7 @@ import { setPublicRead, setContainerACL, ensureSettingsDocument } from './wac.js
 import { isJWE } from './crypto.js';
 import { isUnlocked, decryptWithSession } from './keystore.js';
 import { lazyImport } from './utils/lazy.js';
+import { parseWacAllow } from '@dokieli/web-access-control';
 import { queryNanopubAnnotations } from './nanopub-query.js';
 
 var deleteListenerAttached = false;
@@ -927,6 +928,12 @@ function getAnnotationIndexEntries(g) {
     .map(q => ({ iri: q.subject.value, target: q.object.value, context: contexts.get(q.subject.value) }));
 }
 
+function getAccessVisibility(response) {
+  const value = response?.headers?.get('wac-allow');
+  if (!value) return;
+  return parseWacAllow(value).public?.has('Read') ? 'public' : 'private';
+}
+
 function isAboutDocument(target) {
   if (!target) return false;
   const documentURL = Config.DocumentURL;
@@ -987,8 +994,9 @@ async function getAnnotationNotes(iris, options = {}) {
     .map(q => q.subject.value));
 
   await Promise.allSettled(iris.map(async iri => {
-    const { graph: g } = await gatedGetResourceOnlyRDF(iri);
+    const { graph: g, response } = await gatedGetResourceOnlyRDF(iri);
     if (!g) return;
+    const visibility = getAccessVisibility(response);
     const quads = Array.from(g.dataset);
     // Only annotations whose target is in this graph; a notification may type the annotation it announces without including it
     const annotations = typeOf(quads, [ns.oa.Annotation.value])
@@ -1004,7 +1012,7 @@ async function getAnnotationNotes(iris, options = {}) {
       return;
     }
 
-    await Promise.allSettled(annotations.map(noteIRI => showAnnotation(noteIRI, g, { anyTarget: true, onNote })));
+    await Promise.allSettled(annotations.map(noteIRI => showAnnotation(noteIRI, g, { anyTarget: true, onNote: noteData => onNote({ ...noteData, visibility }) })));
   }));
 
   return notes.sort((a, b) => (b.datetime || '').localeCompare(a.datetime || ''));

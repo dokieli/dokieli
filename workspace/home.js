@@ -19,7 +19,7 @@ import Config from '../src/config.js';
 import { i18n } from '../src/i18n.js';
 import { getDeviceStorageDocuments, getDeviceStorageItem, setDeviceStorageItem } from '../src/storage.js';
 import { getUserInboxNotes, getUserAnnotationNotes, getUserRecentDocuments } from '../src/activity.js';
-import { createNoteDataHTML, getItemVisibility, getResourceImageHTML } from '../src/doc.js';
+import { createNoteDataHTML, getResourceImageHTML } from '../src/doc.js';
 import { addUserKnows } from '../src/profile.js';
 import { removeChildren } from '../src/utils/html.js';
 import { lazyImport } from '../src/utils/lazy.js';
@@ -328,7 +328,6 @@ function renderNotes(list, kind, notes) {
   removeChildren(list);
   // Visibility classes as in the notifications panel; recent annotations also get a line with the site, visibility and tags
   const items = notes.map(note => {
-    note.visibility ||= getItemVisibility(note.iri);
     const liClass = note.visibility ? ` class="${note.visibility}-item"` : '';
     const noteHTML = `<blockquote cite="${htmlEncode(note.iri)}">${createNoteDataHTML(note)}</blockquote>`;
     // A reply is shown as in the notifications panel: the annotation it replies to, with the reply in its responses
