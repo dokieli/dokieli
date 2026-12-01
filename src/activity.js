@@ -21,7 +21,7 @@ import { applyMarksFromTextQuote, applyMarkFromSelector } from '@dokieli/web-ann
 import { Icon } from './ui/icons.js'
 import { getButtonHTML } from './ui/buttons.js'
 import { getPathURL, isHttpOrHttpsProtocol, stripFragmentFromString, currentLocation, getFragmentFromString, forceTrailingSlash } from './uri.js';
-import { serializeDataToPreferredContentType, getGraphTitle, getGraphLanguage, getGraphLicense, getGraphRights, getGraphTypes, getGraphDate, getGraphImage, getResourceGraph, getResourceOnlyRDF, getAgentTypeIndex, getUserContacts, getAgentName, getSubjectInfo, getItemsList, parseAnnotationFromGraph, jsonldNodesFromData } from './graph.js';
+import { serializeDataToPreferredContentType, getGraphTitle, getGraphLanguage, getGraphLicense, getGraphRights, getGraphTypes, getGraphDate, getGraphImage, getResourceGraph, getResourceOnlyRDF, getAgentTypeIndex, getUserContacts, getAgentName, getSubjectInfo, getItemsList, parseAnnotationFromGraph, jsonldNodesFromData, getAuxiliaryResources } from './graph.js';
 import { activityTypeToken, createNotification, discoverInbox, getAcceptPost, getInboxContents, postNotification, serializeNotificationToHTML } from '@dokieli/notifications';
 import { storageFetch } from './storage/backend.js';
 import Config from './config.js';
@@ -820,7 +820,8 @@ async function writeAnnotationIndex(kind, items, store) {
     }
   }
 
-  let indexIRI = getAnnotationRegistration(Config.User.TypeIndex, kind, ns.solid.instance.value);
+  const indexes = getAnnotationRegistrations(Config.User.TypeIndex, kind, ns.solid.instance.value);
+  let indexIRI = (store && indexes.find(index => index.startsWith(forceTrailingSlash(store)))) || indexes[0];
   const create = !indexIRI;
 
   if (create) {
@@ -948,14 +949,17 @@ function isAboutDocument(target) {
 }
 
 // Loads the annotations an index lists for this document, then offers the ones in the stores that the index does not list
-async function showAnnotationSources(agent, visibility, { instances, containers }, { refresh } = {}) {
-  const options = { agent: agent.IRI, visibility };
-  // Only the user's own index can be written to
-  const indexKind = agent.IRI === Config.User.IRI ? visibility : undefined;
+async function showAnnotationSources(agent, sources, { refresh } = {}) {
+  const own = agent.IRI === Config.User.IRI;
+  const visibilities = Object.keys(sources);
+  const instances = uniqueArray(visibilities.flatMap(visibility => sources[visibility].instances));
   const indexed = new Set();
+  const auxiliary = new Set();
 
-  await Promise.allSettled(instances.map(async indexIRI => {
-    const { graph: g } = await gatedGetResourceOnlyRDF(indexIRI, { noCache: refresh });
+  await Promise.allSettled(visibilities.flatMap(visibility => sources[visibility].instances.map(async indexIRI => {
+    const options = { agent: agent.IRI, visibility };
+    const { graph: g, response } = await gatedGetResourceOnlyRDF(indexIRI, { noCache: refresh });
+    getAuxiliaryResources(response, indexIRI).forEach(url => auxiliary.add(url));
     if (!g) return;
     const entries = getAnnotationIndexEntries(g);
     entries.forEach(entry => indexed.add(stripFragmentFromString(entry.iri)));
@@ -965,20 +969,28 @@ async function showAnnotationSources(agent, visibility, { instances, containers 
       ...relevant.map(iri => showActivities(iri, options)),
       ...responses.map(entry => showActivities(stripFragmentFromString(entry.iri), { ...options, targetAnnotation: entry.target }))
     ]);
-  }));
+  })));
+
+  const containers = uniqueArray(visibilities.flatMap(visibility => sources[visibility].containers));
+  const scanOptions = container => ({
+    agent: agent.IRI,
+    activityType: 'instanceContainer',
+    visibilityFromAccess: true,
+    indexKinds: own ? visibilities.filter(visibility => sources[visibility].containers.includes(container)) : []
+  });
 
   if (!instances.length) {
     // Without an index the store is checked in batches, and each checked batch starts or extends the index
-    return Promise.allSettled(containers.map(container => showActivitiesSources(container, { ...options, activityType: 'instanceContainer', indexKind })));
+    return Promise.allSettled(containers.map(container => showActivitiesSources(container, scanOptions(container))));
   }
 
   return Promise.allSettled(containers.map(async container => {
     if (collectionScans.has(container)) return;
     const items = await withReadRetry(() => getItemsList(container));
-    const unindexed = items.filter(iri => !instances.includes(iri) && !indexed.has(stripFragmentFromString(iri)));
+    const unindexed = items.filter(iri => !instances.includes(iri) && !auxiliary.has(iri) && !indexed.has(stripFragmentFromString(iri)));
     if (!unindexed.length || collectionScans.has(container)) return;
 
-    const state = { items: unindexed, offset: 0, batch: Config.CollectionItemsLimit, unindexed: true, options: { ...options, activityType: 'instanceContainer', indexKind } };
+    const state = { items: unindexed, offset: 0, batch: Config.CollectionItemsLimit, unindexed: true, options: scanOptions(container) };
     collectionScans.set(container, state);
     offerActivities(container, state);
   }));
@@ -1335,7 +1347,7 @@ function offerActivities(url, state) {
   }
   const list = info.querySelector('section.load-more-activities ul');
   list.querySelector(`button.load-more-activities[data-url="${CSS.escape(url)}"]`)?.parentNode.remove();
-  const indexOption = state.unindexed && state.options.indexKind
+  const indexOption = state.unindexed && state.options.indexKinds?.length
     ? `<label><input${state.options.indexing === false ? '' : ' checked=""'} class="index-activities" type="checkbox" /> <span data-i18n="activities.unindexed.index.label">${i18n.t('activities.unindexed.index.label.textContent')}</span></label>`
     : '';
   sanitizeInsertAdjacentHTML(list, 'beforeend', `<li><button class="load-more-activities" data-url="${url}"${title} type="button">${Icon['.fas.fa-inbox']}<span><span>${label}</span><span>${url.replace(/^https?:\/\//, '')}</span></span></button>${indexOption}</li>`);
@@ -1394,9 +1406,13 @@ async function showActivitiesSourcesUncached(url, options = {}) {
 
   await Promise.all(Array.from({ length: concurrency }, worker));
 
-  if (state.options.indexKind && state.options.indexing !== false) {
-    addToAnnotationIndex(state.options.indexKind, getAnnotationIndexItems(queue))
-      .catch(e => console.log('Could not index annotations:', e));
+  if (state.options.indexKinds?.length && state.options.indexing !== false) {
+    state.options.indexKinds.forEach(kind => {
+      const items = getAnnotationIndexItems(queue.filter(iri => Config.Activity[iri]?.Visibility === kind));
+      if (!items.length) return;
+      addToAnnotationIndex(kind, items, url)
+        .catch(e => console.log('Could not index annotations:', e));
+    });
   }
 
   if (state.offset < state.items.length) offerActivities(url, state);
@@ -1502,7 +1518,7 @@ function showActivitiesUncached(url, options = {}) {
     //   // return [];
     //   throw e;
     // })
-    .then(({ graph: g }) => {
+    .then(({ graph: g, response }) => {
       // console.log(g)
       if (!g) return;
 
@@ -1514,6 +1530,10 @@ function showActivitiesUncached(url, options = {}) {
       else {
         Config.Activity[url] = {};
         Config.Activity[url]['Graph'] = g;
+        Config.Activity[url]['Visibility'] = getAccessVisibility(response);
+        if (options.visibilityFromAccess) {
+          options = { ...options, visibility: Config.Activity[url]['Visibility'] };
+        }
       }
 
       var currentPathURL = getPathURL(documentURL);
@@ -1969,9 +1989,10 @@ export function processAgentTypeIndex(agent, options = {}) {
   ];
 
   var recognisedTypes = [];
+  var annotationSources = {};
 
   registries.forEach(([visibility, registrations]) => {
-    var annotationSources = { instances: [], containers: [] };
+    annotationSources[visibility] = { instances: [], containers: [] };
 
     Object.values(registrations).forEach(typeRegistration => {
       var forClass = typeRegistration[ns.solid.forClass.value];
@@ -1983,8 +2004,8 @@ export function processAgentTypeIndex(agent, options = {}) {
 
         // Annotation indexes and stores are read together so the index can be compared with the stores
         if (forClass === ns.oa.Annotation.value) {
-          if (instance) annotationSources.instances.push(instance);
-          if (instanceContainer) annotationSources.containers.push(instanceContainer);
+          if (instance) annotationSources[visibility].instances.push(instance);
+          if (instanceContainer) annotationSources[visibility].containers.push(instanceContainer);
           return;
         }
 
@@ -1998,10 +2019,11 @@ export function processAgentTypeIndex(agent, options = {}) {
       }
     });
 
-    if (annotationSources.instances.length || annotationSources.containers.length) {
-      promises.push(showAnnotationSources(agent, visibility, annotationSources, options));
-    }
   });
+
+  if (Object.values(annotationSources).some(({ instances, containers }) => instances.length || containers.length)) {
+    promises.push(showAnnotationSources(agent, annotationSources, options));
+  }
 
   //       TODO: Need proper filtering of storage/outbox matching an object of interest
   //       if (recognisedTypes.length == 0) {

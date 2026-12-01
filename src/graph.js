@@ -1963,6 +1963,14 @@ export function sortGraphTriples(g, options) {
   return quads;
 }
 
+export function getAuxiliaryResources(response, url) {
+  const value = response?.headers?.get('link');
+  if (!value) return [];
+  return LinkHeader.parse(value).refs
+    .filter(ref => ['acl', 'describedby'].includes(ref.rel.toLowerCase()))
+    .map(ref => new URL(ref.uri, response.url || url).href);
+}
+
 export function getItemsList(url, options) {
   url = url || Config.DocumentURL || currentLocation();
   options = options || {};
@@ -1984,8 +1992,10 @@ export function getItemsList(url, options) {
 
   return getResourceGraph(url, options.headers, options)
     .then(
-      function({ graph: g }) {
+      function({ graph: g, response }) {
         if (!g) return [];
+
+        var auxiliary = getAuxiliaryResources(response, url);
 
         var s = g.node(rdf.namedNode(url));
         // console.log(s.toString());
@@ -2032,7 +2042,7 @@ export function getItemsList(url, options) {
                 const hasPrefix = types.some(url => url.startsWith(mediaTypeURIPrefix));
                 const mediaTypeFound = hasPrefix && types.some(item => mediaTypeURIs.includes(item));
                 
-                if (mediaTypeFound || !hasPrefix) {
+                if ((mediaTypeFound || !hasPrefix) && !auxiliary.includes(resource)) {
                   options.resourceItems.push(resource);
                   options.resourceModified = options.resourceModified || {};
                   options.resourceModified[resource] = r.out(ns.dcterms.modified).values[0] || r.out(ns.as.updated).values[0] || r.out(ns.as.published).values[0] || '';

@@ -15,10 +15,37 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import { sendNotifications, showActivities, showActivitiesSources, showAnnotation } from 'src/activity.js';
+import { Parser } from 'n3';
+import { processAgentTypeIndex, sendNotifications, showActivities, showActivitiesSources, showAnnotation } from 'src/activity.js';
 import { setupMockFetch, resetMockFetch } from '../utils/mockFetch';
 import Config from '../../src/config';
 import MockGrapoi from '../utils/mockGrapoi';
+
+const scanBase = 'https://alice.example/';
+const scanStore = `${scanBase}annotations/`;
+const scanDoc = `${scanBase}articles/private.html`;
+const scanResources = {};
+
+vi.mock('../../src/graph.js', async (importOriginal) => {
+  const original = await importOriginal();
+  const rdf = (await import('rdf-ext')).default;
+  return {
+    ...original,
+    getResourceOnlyRDF: vi.fn(async (url, options) => {
+      const resource = scanResources[url];
+      if (!resource) return original.getResourceOnlyRDF(url, options);
+      const dataset = rdf.dataset(new Parser({ baseIRI: url }).parse(resource.body));
+      return { graph: rdf.grapoi({ dataset, term: rdf.namedNode(url) }), response: new Response(null, { headers: resource.headers }) };
+    }),
+    getItemsList: vi.fn(async (url, options) => url === scanStore
+      ? [`${scanStore}.acl`, `${scanStore}index.ttl`, `${scanStore}index-public.ttl`, `${scanStore}listed-public`, `${scanStore}listed-private`, `${scanStore}new-public`, `${scanStore}new-private`]
+      : original.getItemsList(url, options))
+  };
+});
+vi.mock('../../src/wac.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  setPublicRead: vi.fn(async () => {})
+}));
 
 describe('activity read dedup', () => {
   beforeEach(() => {
@@ -153,5 +180,53 @@ describe('sendNotifications', () => {
     expect(querySelectorSpy).toHaveBeenCalledWith('.progress[data-to="https://example.com/inbox"]');
     expect(querySelectorSpy).toHaveBeenCalledWith('.progress[data-to="https://example.com/inbox1"]');
     expect(setHTMLUnsafeSpy).toHaveBeenCalled();
+  });
+});
+
+const publicAccess = { 'wac-allow': 'user="read write control", public="read"', link: '<.acl>; rel="acl"' };
+const privateAccess = { 'wac-allow': 'user="read write control"', link: '<.acl>; rel="acl"' };
+const annotation = `@prefix oa: <http://www.w3.org/ns/oa#> . <> a oa:Annotation ; oa:hasTarget <${scanDoc}> .`;
+const indexOf = iri => `@prefix oa: <http://www.w3.org/ns/oa#> . <${iri}> a oa:Annotation ; oa:hasTarget <${scanDoc}> .`;
+
+scanResources[`${scanStore}index-public.ttl`] = { body: indexOf(`${scanStore}listed-public`), headers: { ...publicAccess, link: '<index-public.ttl.acl>; rel="acl"' } };
+scanResources[`${scanStore}index.ttl`] = { body: indexOf(`${scanStore}listed-private`), headers: privateAccess };
+scanResources[`${scanStore}listed-public`] = { body: annotation, headers: publicAccess };
+scanResources[`${scanStore}listed-private`] = { body: annotation, headers: privateAccess };
+scanResources[`${scanStore}new-public`] = { body: annotation, headers: publicAccess };
+scanResources[`${scanStore}new-private`] = { body: annotation, headers: privateAccess };
+
+const registration = instance => ({ [Config.ns.solid.forClass.value]: Config.ns.oa.Annotation.value, [Config.ns.solid.instance.value]: instance, [Config.ns.solid.instanceContainer.value]: scanStore });
+
+describe('annotations not in an index', () => {
+  it('offers only annotations no index lists, and indexes each one by its own access in its own folder', async () => {
+    const patch = vi.fn(async () => new Response(null, { status: 205 }));
+    Config.Storage = { ...Config.Storage, patchWithConneg: patch };
+    Config.DocumentURL = scanDoc;
+    Config.User = {
+      ...Config.User,
+      IRI: `${scanBase}profile/card#me`,
+      TypeIndex: {
+        [Config.ns.solid.publicTypeIndex.value]: { [`${scanBase}settings/publicTypeIndex.ttl#a`]: registration(`${scanStore}index-public.ttl`) },
+        [Config.ns.solid.privateTypeIndex.value]: { [`${scanBase}settings/privateTypeIndex.ttl#a`]: registration(`${scanStore}index.ttl`) }
+      }
+    };
+
+    globalThis.CSS ||= { escape: value => value.replace(/["\\]/g, '\\$&') };
+    document.body.insertAdjacentHTML('beforeend', '<aside id="document-notifications"><div><div class="info"></div><ul></ul></div></aside>');
+    await Promise.allSettled(processAgentTypeIndex(Config.User));
+
+    const button = document.querySelector(`button.load-more-activities[data-url="${scanStore}"]`);
+    expect(button.textContent).toContain('2');
+    expect(document.querySelectorAll('button.load-more-activities')).toHaveLength(1);
+
+    button.click();
+    await vi.waitFor(() => expect(patch).toHaveBeenCalledTimes(2));
+
+    const writes = Object.fromEntries(patch.mock.calls.map(([url, { insert }]) => [url, insert]));
+    expect(Object.keys(writes).sort()).toEqual([`${scanStore}index-public.ttl`, `${scanStore}index.ttl`]);
+    expect(writes[`${scanStore}index-public.ttl`]).toContain(`${scanStore}new-public`);
+    expect(writes[`${scanStore}index-public.ttl`]).not.toContain(`${scanStore}new-private`);
+    expect(writes[`${scanStore}index.ttl`]).toContain(`${scanStore}new-private`);
+    expect(writes[`${scanStore}index.ttl`]).not.toContain(`${scanStore}new-public`);
   });
 });
