@@ -232,11 +232,8 @@ export function showUserIdentityInput () {
     return;
   }
 
-  var signInUser = document.querySelector('#document-menu button.signin-user');
-
-  if (signInUser) {
-    signInUser.disabled = true;
-  }
+  var signInButtons = document.querySelectorAll('button.signin-user');
+  signInButtons.forEach(button => { button.disabled = true; });
 
   var buttonClose = getButtonHTML({ key: 'dialog.signin.close.button', button: 'close', buttonClass: 'close', iconSize: 'fa-2x' });
 
@@ -327,9 +324,7 @@ export function showUserIdentityInput () {
 
   aside.addEventListener('click', e => {
     if (e.target.closest('button.close')) {
-      if (signInUser) {
-        signInUser.disabled = false;
-      }
+      document.querySelectorAll('button.signin-user').forEach(button => { button.disabled = false; });
       return;
     }
 

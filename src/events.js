@@ -86,6 +86,7 @@ export function eventButtonSignOut() {
       if (workspaceUserInfo) {
         await userInfoSignOut(workspaceUserInfo);
       }
+      document.dispatchEvent(new Event('dokieli:signed-out'));
     }
   });
 }

@@ -27,6 +27,7 @@ import { showUserSigninSignout } from '../src/auth.js';
 import { emitDocEvent, eventButtonClose, eventButtonInfo, eventButtonSignIn, eventButtonSignOut } from '../src/events.js';
 import { lazyImport } from '../src/utils/lazy.js';
 import { removeChildren } from '../src/utils/html.js';
+import { i18n } from '../src/i18n.js';
 import { initNotifications } from './notifications.js';
 import { initAccountMenu, showAccountMenu } from './account.js';
 
@@ -72,6 +73,7 @@ export async function initWorkspace(url) {
 
   showWorkspaceUserInfo();
   document.addEventListener('dokieli:auth-ready', showWorkspaceUserInfo);
+  document.addEventListener('dokieli:signed-out', () => window.location.reload());
   initNotifications();
   initAccountMenu();
 
@@ -219,6 +221,15 @@ function getView(url) {
 }
 
 let currentView;
+let currentLabel;
+
+function setTitle() {
+  const name = Config.User.Name;
+  document.title = !currentLabel
+    ? i18n.t('workspace.title.textContent')
+    : i18n.t(name ? 'workspace.title.view-name.textContent' : 'workspace.title.view.textContent', { view: currentLabel, name, interpolation: { escapeValue: false } });
+}
+
 async function showView(view) {
   // Each view is an article, e.g., #settings-view, so the fragment, e.g., #settings, does not scroll to it
   document.querySelectorAll('main > article[id]').forEach(article => { article.hidden = article.id !== `${view}-view`; });
@@ -242,7 +253,8 @@ async function showView(view) {
   });
   // Views without a link in the sidebar, e.g., search, are named by their heading
   label ||= document.querySelector(`#${view}-view > h1`)?.textContent.trim();
-  document.title = label ? `${label} - dokieli` : 'dokieli';
+  currentLabel = label;
+  setTitle();
 
   if (shownViews.has(view)) return;
   shownViews.add(view);
@@ -251,6 +263,7 @@ async function showView(view) {
 
 // Signed in, the user's menu; signed out, the sign in button
 function showWorkspaceUserInfo() {
+  setTitle();
   const node = document.getElementById('workspace-user-info');
   if (!node) return;
   removeChildren(node);

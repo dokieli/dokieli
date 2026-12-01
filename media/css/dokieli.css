@@ -10026,8 +10026,8 @@ body.do-workspace #workspace-notifications li {
   font-size: 1rem;
 }
 
-body.do-workspace #workspace-notifications li.unread {
-  background-color: var(--do-color-bg-subtle);
+body.do-workspace #workspace-notifications li.unread p {
+  font-weight: 600;
 }
 
 /* dokieli.css makes li > p:first-child inline with !important */
@@ -10065,6 +10065,22 @@ body.do-workspace #workspace-notifications li > .message-type svg {
   width: 1em;
   height: 1em;
   fill: currentColor;
+}
+
+body.do-workspace #workspace-notifications li.info-message {
+  background-color: var(--do-color-info-bg);
+}
+
+body.do-workspace #workspace-notifications li.success-message {
+  background-color: var(--do-color-accent-bg);
+}
+
+body.do-workspace #workspace-notifications li.warning-message {
+  background-color: var(--do-color-warning-bg);
+}
+
+body.do-workspace #workspace-notifications li.error-message {
+  background-color: var(--do-color-error-bg);
 }
 
 body.do-workspace #workspace-notifications li.info-message > .message-type {
