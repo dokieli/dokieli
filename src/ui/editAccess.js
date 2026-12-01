@@ -15,16 +15,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Edit buttons use aria-disabled instead of disabled, so clicking them can explain why editing is not allowed.
-
 import Config from '../config.js';
 import { i18n } from '../i18n.js';
 import { accessModePossiblyAllowed } from '../access.js';
 import { domSanitize } from '../utils/sanitization.js';
 import { buttonIcons } from './buttons.js';
 import { Icon } from './icons.js';
-
-const EDIT_BUTTONS = '#document-menu button.editor-enable, .editor-toolbar button.editor-mode-toggle-btn[data-target-mode="author"]';
 
 let messageId = null;
 let unsubscribeAnswer = null;
@@ -38,18 +34,11 @@ export function editNotAllowed() {
   return !accessModePossiblyAllowed(null, 'write');
 }
 
-export function markEditButton(button, blocked = editNotAllowed()) {
-  if (blocked) {
-    button.setAttribute('aria-disabled', 'true');
-  }
-  else {
-    button.removeAttribute('aria-disabled');
-  }
-}
-
-export function updateEditButtons() {
-  const blocked = editNotAllowed();
-  document.querySelectorAll(EDIT_BUTTONS).forEach(button => markEditButton(button, blocked));
+// A new document with this one's content, at dokieli's new page, e.g., https://dokie.li/new#copy=<document>
+export function getCopyURL(documentURL = Config.DocumentURL) {
+  const url = new URL('../new', Config.Workspace.URL);
+  url.hash = new URLSearchParams({ copy: documentURL }).toString();
+  return url.href;
 }
 
 // doc.js and accessRequest.js are imported dynamically to avoid an import cycle through the toolbar
@@ -64,14 +53,16 @@ export async function showEditNotAllowed() {
 
   const text = i18n.t('edit-access.not-allowed.span.textContent');
   let action;
+  const requestButton = (attributes) => `<button class="request-access" data-i18n="edit-access.request-access.button" ${attributes} title="${i18n.t('edit-access.request-access.button.title')}" type="button">${i18n.t('edit-access.request-access.button.textContent')}</button>`;
+  const makeCopy = `<a class="make-copy" data-i18n="edit-access.make-copy.a" href="${getCopyURL()}" rel="noopener" target="_blank" title="${i18n.t('edit-access.make-copy.a.title')}">${i18n.t('edit-access.make-copy.a.textContent')}</a>`;
   if (!Config.User.IRI) {
-    action = `<span data-i18n="edit-access.sign-in.span">${i18n.t('edit-access.sign-in.span.textContent')}</span>`;
+    action = `<span data-i18n="edit-access.sign-in.span">${i18n.t('edit-access.sign-in.span.textContent')}</span> <span class="edit-access-actions">${makeCopy}</span>`;
   }
   else if (inbox) {
-    action = `<button class="request-access" data-i18n="edit-access.request-access.button" data-inbox="${inbox}" title="${i18n.t('edit-access.request-access.button.title')}" type="button">${i18n.t('edit-access.request-access.button.textContent')}</button>`;
+    action = `<span class="edit-access-actions">${requestButton(`data-inbox="${inbox}"`)} ${makeCopy}</span>`;
   }
   else {
-    action = `<span data-i18n="edit-access.request-access.unavailable.span">${i18n.t('edit-access.request-access.unavailable.span.textContent')}</span>`;
+    action = `<span data-i18n="edit-access.request-access.unavailable.span">${i18n.t('edit-access.request-access.unavailable.span.textContent')}</span> <span class="edit-access-actions">${requestButton('disabled="disabled"')} ${makeCopy}</span>`;
   }
 
   addMessageToLog({ content: text, type: 'error' }, Config.MessageLog);
@@ -81,7 +72,7 @@ export async function showEditNotAllowed() {
     timer: null,
   });
 
-  const button = document.querySelector(`#${messageId} button.request-access`);
+  const button = document.querySelector(`#${messageId} button.request-access:not([disabled])`);
   button?.addEventListener('click', () => sendAccessRequest(button));
 }
 
@@ -153,7 +144,6 @@ async function showAnswer(answer, documentURL) {
   if (answer.accepted) {
     const { mayEditNow } = await import('../collab.js');
     await mayEditNow(documentURL).catch(() => {});
-    updateEditButtons();
   }
 
   const { addMessageToLog, showActionMessage } = await import('../doc.js');

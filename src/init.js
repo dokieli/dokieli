@@ -37,7 +37,7 @@ import { initCV } from './ui/templates/cv.js';
 import { initSpecification } from './ui/templates/specification.js';
 import { initQuestionnaire } from './ui/templates/questionnaire.js';
 import './ui/anchors.js';
-import { openResource, initDocumentMenu, spawnDokieli, showDocumentMenu, initSlideshowInteraction, initDocumentDoEvents, showNewDocument, createNewDocument, createNewSlideshow, createNewCV, createNewSpecification, createNewQuestionnaire } from './dialog.js';
+import { openResource, initDocumentMenu, spawnDokieli, showDocumentMenu, initSlideshowInteraction, initDocumentDoEvents, showNewDocument, createNewDocument, createNewSlideshow, createNewCV, createNewSpecification, createNewQuestionnaire, createDocumentCopy } from './dialog.js';
 import { Icon } from './ui/icons.js';
 import { eventButtonClose, eventButtonSignIn, eventButtonSignOut, eventButtonNotificationsToggle, eventButtonInfo, emitDocEvent } from './events.js';
 import { hasNonWhitespaceText, getDocumentContentNode, selectArticleNode } from "./utils/html.js";
@@ -243,7 +243,7 @@ async function isStandInPage() {
 
 export function setDocumentModeParams() {
   // Read before opening a document rewrites the address to #open=<iri>, e.g., annotation in #open=<document>&annotation=<IRI>
-  const params = ['annotation', 'author', 'diff', 'graph', 'graph-view', 'login', 'open', 'output', 'social', 'style', 'template'];
+  const params = ['annotation', 'author', 'copy', 'diff', 'graph', 'graph-view', 'login', 'open', 'output', 'social', 'style', 'template'];
   Config['DocumentModes'] =  {};
   params.forEach((p) => Config['DocumentModes'][p] = getUrlParams(p));
 }
@@ -510,7 +510,13 @@ export async function initDocumentMode(mode) {
       'questionnaire': createNewQuestionnaire
     };
 
-    if (templates[paramTemplate] && !paramOpen.length) {
+    const paramCopy = Config['DocumentModes']['copy'][0];
+
+    if (paramCopy && !paramOpen.length) {
+      stripUrlSearchHash();
+      createDocumentCopy(paramCopy);
+    }
+    else if (templates[paramTemplate] && !paramOpen.length) {
       templates[paramTemplate]();
     }
     else if (!hasContent && !Config.EditorEnabled) {

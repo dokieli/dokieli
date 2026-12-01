@@ -248,7 +248,7 @@ export class Editor {
     let node;
     let anchor = null;
 
-    if (options?.template === 'new' || options?.template === 'new-slideshow' || options?.template === 'new-cv' || options?.template === 'new-specification' || options?.template === 'new-questionnaire') {
+    if (options?.template === 'new' || options?.template === 'new-slideshow' || options?.template === 'new-cv' || options?.template === 'new-specification' || options?.template === 'new-questionnaire' || options?.template === 'new-copy') {
       Config.Editor['new'] = true;
       this.setTemplate(mode, options);
     }

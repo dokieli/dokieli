@@ -16,7 +16,6 @@ limitations under the License.
 */
 
 import { accessModeAllowed, accessModePossiblyAllowed } from "../access.js";
-import { updateEditButtons } from './editAccess.js';
 import { warnIfNoInbox } from './inboxNotice.js';
 import { watchAccessRequests } from './accessRequests.js';
 import { Icon} from "./icons.js";
@@ -867,7 +866,6 @@ export function updateButtons(selectors) {
     node.disabled = !buttonEnabled;
   });
 
-  updateEditButtons();
   warnIfNoInbox();
   watchAccessRequests();
 }

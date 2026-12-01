@@ -4564,6 +4564,32 @@ font-weight: normal;
 margin-bottom:0 !important;
 padding-bottom:0 !important;
 }
+#document-action-message .edit-access-actions {
+display:flex;
+flex-wrap:wrap;
+align-items:center;
+gap:0.5em 1em;
+margin-top:0.75em;
+}
+#document-action-message .edit-access-actions :is(button.request-access, a.make-copy) {
+background-color:var(--do-color-accent-solid);
+border:none;
+border-radius:0.25rem;
+color:var(--do-color-on-color);
+cursor:pointer;
+display:inline-block;
+font-size:1em;
+font-weight:bold;
+line-height:1;
+margin:0 !important;
+padding:0.75em 1em !important;
+text-decoration:none;
+}
+#document-action-message .edit-access-actions button[disabled] {
+background-color:var(--do-color-bg-muted);
+color:var(--do-color-fg-muted);
+cursor:not-allowed;
+}
 #document-action-message .load-more-activities {
 display:block;
 width:fit-content;

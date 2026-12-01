@@ -3918,6 +3918,39 @@ export function createNewDocument(e) {
   updateButtons();
 }
 
+// Starts a new document with the content of another, e.g., new#copy=<document>
+export async function createDocumentCopy(sourceURL) {
+  hideDocumentMenu();
+
+  let html;
+  try {
+    const response = await Config.Storage.get(sourceURL, { 'Accept': 'text/html,application/xhtml+xml' });
+    html = await response.text();
+  }
+  catch (error) {
+    const message = { 'content': i18n.t('message.copy-not-opened.innerHTML', { url: sourceURL }), 'type': 'error', 'timer': null };
+    addMessageToLog(message, Config.MessageLog);
+    showActionMessage(document.body, message);
+    return;
+  }
+
+  const source = document.implementation.createHTMLDocument('template');
+  source.documentElement.setHTMLUnsafe(html);
+
+  const documentMenu = document.getElementById('document-menu');
+  document.body.replaceChildren(fragmentFromString(domSanitize(source.body.getHTML())));
+  if (documentMenu) document.body.prepend(documentMenu);
+  document.title = source.title;
+  setDocumentRelation(document, [{ 'rel': 'prov:wasDerivedFrom', 'href': sourceURL }], { 'id': 'document-derived-from', 'title': 'Derived From' });
+
+  Config.DocumentAction = 'new';
+  Config.Editor.toggleEditor('author', { template: 'new-copy' });
+
+  disableAutoSave(Config.DocumentURL, {'method': 'IndexedDB'});
+
+  updateButtons();
+}
+
 export function createNewSlideshow(e) {
   hideDocumentMenu();
 
