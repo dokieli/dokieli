@@ -41,7 +41,7 @@ export function getDocumentIndexURL() {
   return getTypeRegistrations(Config.User.TypeIndex, 'private', DocumentClass, ns.solid.instance.value)[0];
 }
 
-function isSafeIRI(iri) {
+export function isSafeIRI(iri) {
   return typeof iri === 'string' && /^https?:\/\/[^\s<>"{}|\\^`]+$/.test(iri);
 }
 

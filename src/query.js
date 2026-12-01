@@ -15,13 +15,13 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// SPARQL over the user's data: sent to a SPARQL endpoint when the storage has one, otherwise run in the browser over index documents
-import { QueryEngine } from '@comunica/query-sparql-rdfjs';
-import { RdfStore } from 'rdf-stores';
+// Search over the user's data: sent to a SPARQL endpoint when the storage has one, otherwise matched in the browser over index documents
+import rdf from 'rdf-ext';
 import Config from './config.js';
 import { getTypeRegistrations } from './activity.js';
 import { getLinkRelation, getResourceGraph, getResourceOnlyRDF } from './graph.js';
-import { DocumentClass, PeopleRoles } from './searchIndex.js';
+import { getGraphContributorsRole } from './doc.js';
+import { DocumentClass, PeopleRoles, isSafeIRI } from './searchIndex.js';
 import { getDeviceStorageItem, setDeviceStorageItem } from './storage.js';
 import { isJWE } from './crypto.js';
 import { forceTrailingSlash, stripFragmentFromString } from './uri.js';
@@ -39,18 +39,12 @@ const TextsFreshFor = 24 * 60 * 60 * 1000;
 const TextsKeptFor = 7 * 24 * 60 * 60 * 1000;
 const ReadConcurrency = 6;
 
-let engine;
 // Index documents as read, by URL, until the cache is cleared
 const indexQuads = new Map();
-let indexStore;
+let indexGraph;
 
 if (typeof window !== 'undefined') {
   window.addEventListener('dokieli:index-changed', e => invalidateQueryCache(e.detail?.url));
-}
-
-function getEngine() {
-  engine ||= new QueryEngine();
-  return engine;
 }
 
 // Signed in requests go through the session, so private data can be read
@@ -89,46 +83,111 @@ async function getIndexQuads(url) {
   return indexQuads.get(url);
 }
 
-// Sources are index document URLs, RDF/JS datasets, or { type: 'sparql', value: endpoint }; resolves an array of plain objects keyed by variable name
-export async function selectQuery(query, sources) {
-  if (!sources?.length) return [];
-  const endpoint = sources.find(source => source?.type === 'sparql');
-  if (endpoint) return selectFromEndpoint(query, endpoint.value);
-
-  const store = await getStore(sources);
-  const bindingsStream = await getEngine().queryBindings(query, { sources: [store] });
-  const bindings = await bindingsStream.toArray();
-  return bindings.map(binding => Object.fromEntries(Array.from(binding, ([variable, term]) => [variable.value, term.value])));
+function graphFromQuads(lists) {
+  const dataset = rdf.dataset();
+  lists.forEach(list => list.forEach(quad => dataset.add(quad)));
+  return rdf.grapoi({ dataset });
 }
 
-function createStore(lists) {
-  const store = RdfStore.createDefault();
-  lists.forEach(list => list.forEach(quad => store.addQuad(quad)));
-  return store;
-}
-
-async function getStore(sources) {
+async function getIndexGraph(sources) {
   const urls = sources.filter(source => typeof source === 'string');
-  const datasets = sources.filter(source => typeof source !== 'string').map(dataset => Array.from(dataset));
-  if (datasets.length) return createStore([...await Promise.all(urls.map(getIndexQuads)), ...datasets]);
+  const datasets = sources.filter(source => typeof source !== 'string' && source?.type !== 'sparql').map(dataset => Array.from(dataset));
+  if (datasets.length) return graphFromQuads([...await Promise.all(urls.map(getIndexQuads)), ...datasets]);
 
   const key = [...urls].sort().join(' ');
-  if (indexStore?.key !== key) {
+  if (indexGraph?.key !== key) {
     const current = { key };
-    current.store = Promise.all(urls.map(getIndexQuads)).then(lists => {
-      if (indexStore === current && !urls.every(url => indexQuads.has(url))) indexStore = undefined;
-      return createStore(lists);
+    current.graph = Promise.all(urls.map(getIndexQuads)).then(lists => {
+      // Drop the cache if a source failed to load, so the next search retries it
+      if (indexGraph === current && !urls.every(url => indexQuads.has(url))) indexGraph = undefined;
+      return graphFromQuads(lists);
     });
-    indexStore = current;
+    indexGraph = current;
   }
-  return indexStore.store;
+  return indexGraph.graph;
+}
+
+function firstValue(node, ...predicates) {
+  for (const predicate of predicates) {
+    const value = node.out(predicate).values[0];
+    if (value !== undefined) return value;
+  }
+}
+
+function getItemPeople(node) {
+  return Object.fromEntries(PeopleRoles.map(role => {
+    const people = getGraphContributorsRole(node, { role }) || [];
+    return [role, people.map(({ uri, name }) => ({ uri, name }))];
+  }));
+}
+
+function documentResult(node, iri) {
+  return {
+    iri,
+    kind: 'document',
+    title: firstValue(node, ns.dcterms.title, ns.schema.name),
+    text: node.out(ns.dcterms.description).values[0],
+    datetime: firstValue(node, ns.dcterms.modified, ns.schema.dateModified),
+    creator: node.out(ns.dcterms.creator).values[0],
+    tags: node.out(ns.schema.keywords).values,
+    people: getItemPeople(node)
+  };
+}
+
+function annotationResult(node, iri) {
+  return {
+    iri,
+    kind: 'annotation',
+    text: node.out(ns.dcterms.description).values[0] || node.out(ns.oa.hasBody).out(ns.rdf.value).values[0],
+    datetime: firstValue(node, ns.dcterms.created, ns.as.published),
+    target: node.out(ns.oa.hasTarget).values[0],
+    motivation: node.out(ns.oa.motivatedBy).values[0],
+    creator: node.out(ns.dcterms.creator).values[0],
+    tags: node.out(ns.schema.keywords).values,
+    people: getItemPeople(node)
+  };
+}
+
+function subjectsOfType(g, type) {
+  const subjects = new Set();
+  for (const quad of g.dataset.match(null, ns.rdf.type, type)) {
+    if (quad.subject.termType === 'NamedNode') subjects.add(quad.subject.value);
+  }
+  return subjects;
+}
+
+async function selectLocal(options, sources) {
+  const g = await getIndexGraph(sources);
+  if (!g) return [];
+
+  const types = options.types || ['document', 'annotation'];
+  const within = isSafeIRI(options.within) ? options.within : undefined;
+  const author = isSafeIRI(options.author) ? options.author : undefined;
+
+  const results = [];
+  if (types.includes('document')) {
+    for (const iri of subjectsOfType(g, rdf.namedNode(DocumentClass))) {
+      results.push(documentResult(g.node(rdf.namedNode(iri)), iri));
+    }
+  }
+  if (types.includes('annotation')) {
+    for (const iri of subjectsOfType(g, ns.oa.Annotation)) {
+      results.push(annotationResult(g.node(rdf.namedNode(iri)), iri));
+    }
+  }
+
+  const limit = Math.max(1, Math.min(500, parseInt(options.limit, 10) || 50));
+  return results
+    .filter(result => (!within || result.iri.startsWith(within)) && (!author || result.creator === author))
+    .sort((a, b) => (b.datetime || '').localeCompare(a.datetime || ''))
+    .slice(0, limit);
 }
 
 // Index documents change as the user saves; without a URL every one is read again
 export function invalidateQueryCache(url) {
   if (url) indexQuads.delete(url);
   else indexQuads.clear();
-  indexStore = undefined;
+  indexGraph = undefined;
 }
 
 // The storage description may give a SPARQL endpoint, with void:sparqlEndpoint or sd:endpoint
@@ -173,10 +232,10 @@ export function buildSearchQuery({ text, types = ['document', 'annotation'], fro
   }
   // Every tag, each matched whole, ignoring case
   tags.map(tag => tag.trim()).filter(Boolean).forEach(tag => filters.push(`EXISTS { ?item schema:keywords ?t . FILTER(LCASE(STR(?t)) = ${lower(tag)}) }`));
-  if (/^https?:\/\/[^\s<>"{}|\\^`]+$/.test(within || '')) filters.push(`STRSTARTS(STR(?item), ${turtleString(within)})`);
+  if (isSafeIRI(within)) filters.push(`STRSTARTS(STR(?item), ${turtleString(within)})`);
   if (from && !isNaN(Date.parse(from))) filters.push(`?date >= "${new Date(from).toISOString()}"^^xsd:dateTime`);
   if (to && !isNaN(Date.parse(to))) filters.push(`?date <= "${new Date(to).toISOString()}"^^xsd:dateTime`);
-  if (/^https?:\/\/[^\s<>"{}|\\^`]+$/.test(author || '')) filters.push(`?creator = <${author}>`);
+  if (isSafeIRI(author)) filters.push(`?creator = <${author}>`);
 
   const branches = [];
   if (types.includes('document')) {
@@ -315,15 +374,14 @@ export async function search(options = {}) {
   const tags = (options.tags || []).map(tag => tag.trim().toLowerCase()).filter(Boolean);
   const { from, to } = options;
 
-  if (sources.some(source => source?.type === 'sparql')) {
+  const endpoint = sources.find(source => source?.type === 'sparql');
+  if (endpoint) {
     const query = buildSearchQuery(options);
-    return query ? (await selectQuery(query, sources)).map(toResult) : [];
+    return query ? (await selectFromEndpoint(query, endpoint.value)).map(toResult) : [];
   }
 
   const filtering = !!(text || tags.length || from || to);
-  const query = buildSearchQuery({ ...options, text: undefined, tags: undefined, from: undefined, to: undefined, limit: filtering ? CandidateLimit : limit });
-  if (!query) return [];
-  const candidates = await addAnnotationDetails((await selectQuery(query, sources)).map(toResult));
+  const candidates = await addAnnotationDetails(await selectLocal({ ...options, limit: filtering ? CandidateLimit : limit }, sources));
   if (!filtering) return candidates;
   return candidates
     .filter(result => (!text || matchesText(result, text)) && (!tags.length || matchesTags(result, tags)) && inRange(result, from, to))
