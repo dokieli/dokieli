@@ -38,7 +38,7 @@ vi.mock('../../src/graph.js', async (importOriginal) => {
       return { graph: rdf.grapoi({ dataset, term: rdf.namedNode(url) }), response: new Response(null, { headers: resource.headers }) };
     }),
     getItemsList: vi.fn(async (url, options) => url === scanStore
-      ? [`${scanStore}.acl`, `${scanStore}index.ttl`, `${scanStore}index-public.ttl`, `${scanStore}listed-public`, `${scanStore}listed-private`, `${scanStore}new-public`, `${scanStore}new-private`]
+      ? [`${scanStore}.acl`, `${scanStore}index.ttl`, `${scanStore}index-public.ttl`, `${scanStore}listed-public`, `${scanStore}listed-private`, `${scanStore}new-public`, `${scanStore}new-private`, `${scanStore}new-reply`]
       : original.getItemsList(url, options))
   };
 });
@@ -194,6 +194,7 @@ scanResources[`${scanStore}listed-public`] = { body: annotation, headers: public
 scanResources[`${scanStore}listed-private`] = { body: annotation, headers: privateAccess };
 scanResources[`${scanStore}new-public`] = { body: annotation, headers: publicAccess };
 scanResources[`${scanStore}new-private`] = { body: annotation, headers: privateAccess };
+scanResources[`${scanStore}new-reply`] = { body: `@prefix oa: <http://www.w3.org/ns/oa#> . <> a oa:Annotation ; oa:hasTarget <${scanStore}listed-public> .`, headers: privateAccess };
 
 const registration = instance => ({ [Config.ns.solid.forClass.value]: Config.ns.oa.Annotation.value, [Config.ns.solid.instance.value]: instance, [Config.ns.solid.instanceContainer.value]: scanStore });
 
@@ -216,7 +217,7 @@ describe('annotations not in an index', () => {
     await Promise.allSettled(processAgentTypeIndex(Config.User));
 
     const button = document.querySelector(`button.load-more-activities[data-url="${scanStore}"]`);
-    expect(button.textContent).toContain('2');
+    expect(button.textContent).toContain('3');
     expect(document.querySelectorAll('button.load-more-activities')).toHaveLength(1);
 
     button.click();
@@ -228,5 +229,6 @@ describe('annotations not in an index', () => {
     expect(writes[`${scanStore}index-public.ttl`]).not.toContain(`${scanStore}new-private`);
     expect(writes[`${scanStore}index.ttl`]).toContain(`${scanStore}new-private`);
     expect(writes[`${scanStore}index.ttl`]).not.toContain(`${scanStore}new-public`);
+    expect(writes[`${scanStore}index.ttl`]).toContain(`<${scanStore}new-reply> a <http://www.w3.org/ns/oa#Annotation> ;\n  <http://www.w3.org/ns/oa#hasTarget> <${scanStore}listed-public> ;\n  <https://www.w3.org/ns/activitystreams#context> <${scanDoc}>`);
   });
 });

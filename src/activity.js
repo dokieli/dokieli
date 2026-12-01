@@ -903,9 +903,11 @@ function getAnnotationIndexItems(iris) {
         .filter(body => body.out(ns.oa.hasPurpose).values[0] === ns.oa.tagging.value || motivation === ns.oa.tagging.value)
         .map(body => body.out(ns.rdf.value).values[0])
         .filter(value => value && !isJWE(value));
+      const target = targetPtr.out(ns.oa.hasSource).values[0] || targetPtr.values[0];
       return {
         iri: subject,
-        target: targetPtr.out(ns.oa.hasSource).values[0] || targetPtr.values[0],
+        target,
+        context: getReplyContext(target),
         created: s.out(ns.dcterms.created).values[0] || s.out(ns.as.published).values[0],
         creator: s.out(ns.dcterms.creator).values[0] || s.out(ns.as.actor).values[0],
         motivation,
@@ -913,6 +915,17 @@ function getAnnotationIndexItems(iris) {
       };
     });
   });
+}
+
+function getAnnotationTarget(iri) {
+  const targetPtr = Config.Activity[stripFragmentFromString(iri)]?.Graph?.node(rdf.namedNode(iri)).out(ns.oa.hasTarget);
+  return targetPtr?.values.length ? targetPtr.out(ns.oa.hasSource).values[0] || targetPtr.values[0] : undefined;
+}
+
+function getReplyContext(target) {
+  if (!target || isAboutDocument(target)) return;
+  const parentTarget = getAnnotationTarget(target);
+  return parentTarget && isAboutDocument(parentTarget) ? Config.DocumentURL : undefined;
 }
 
 // Each entry is <annotation> a oa:Annotation; oa:hasTarget <target>. The graph points at the index itself, so all its statements are read from the dataset
@@ -1405,6 +1418,12 @@ async function showActivitiesSourcesUncached(url, options = {}) {
   };
 
   await Promise.all(Array.from({ length: concurrency }, worker));
+
+  queue.forEach(iri => getAnnotationIndexItems([iri]).filter(item => item.context).forEach(item => {
+    const visibility = options.visibilityFromAccess ? Config.Activity[iri].Visibility : options.visibility;
+    showAnnotation(item.iri, Config.Activity[iri].Graph, { targetAnnotation: item.target, visibility })
+      .catch(e => console.log(item.iri + ': reply could not be shown', e));
+  }));
 
   if (state.options.indexKinds?.length && state.options.indexing !== false) {
     state.options.indexKinds.forEach(kind => {
