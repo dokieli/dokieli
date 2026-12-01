@@ -3918,7 +3918,6 @@ export function createNewDocument(e) {
   updateButtons();
 }
 
-// Starts a new document with the content of another, e.g., new#copy=<document>
 export async function createDocumentCopy(sourceURL) {
   hideDocumentMenu();
 

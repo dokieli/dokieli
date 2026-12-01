@@ -34,7 +34,6 @@ export function editNotAllowed() {
   return !accessModePossiblyAllowed(null, 'write');
 }
 
-// A new document with this one's content, at dokieli's new page, e.g., https://dokie.li/new#copy=<document>
 export function getCopyURL(documentURL = Config.DocumentURL) {
   const url = new URL('../new', Config.Workspace.URL);
   url.hash = new URLSearchParams({ copy: documentURL }).toString();

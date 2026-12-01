@@ -27,7 +27,7 @@ import { storageFetch } from './storage/backend.js';
 import Config from './config.js';
 import { domSanitize, sanitizeInsertAdjacentHTML, htmlEncode } from './utils/sanitization.js';
 import { formatHTMLString } from './utils/normalization.js';
-import { generateAttributeId, uniqueArray, findPreviousDateTime, turtleString } from './util.js';
+import { generateAttributeId, uniqueArray, findPreviousDateTime, notifyIndexChanged, turtleString } from './util.js';
 import { fragmentFromString, getDocumentContentNode, selectArticleNode } from "./utils/html.js";
 import { getTextContentExcludingSups } from './editor/utils/annotation.js';
 import { i18n } from './i18n.js';
@@ -835,6 +835,7 @@ async function writeAnnotationIndex(kind, items, store) {
   }
 
   await Config.Storage.patchWithConneg(indexIRI, { insert: annotationIndexTriples(items) });
+  notifyIndexChanged(indexIRI);
 
   // Public read is not inherited from the store when it already existed or on every server; checked once per session so older indexes get fixed too
   if (kind === 'public' && !publicIndexesChecked.has(indexIRI)) {
@@ -870,6 +871,7 @@ async function removeAnnotationIndexEntries(indexIRI, url) {
   if (!quads.length) return;
   const statements = quads.map(q => `<${q.subject.value}> <${q.predicate.value}> <${q.object.value}> .\n`).join('');
   await Config.Storage.patchWithConneg(indexIRI, { delete: statements });
+  notifyIndexChanged(indexIRI);
 }
 
 // Removes a deleted annotation from the user's public and private indexes

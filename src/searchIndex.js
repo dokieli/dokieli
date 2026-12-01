@@ -24,7 +24,7 @@ import { getGraphContributorsRole } from './doc.js';
 import { getDeviceStorageItem, setDeviceStorageItem } from './storage.js';
 import { ensureSettingsDocument } from './wac.js';
 import { forceTrailingSlash, stripFragmentFromString } from './uri.js';
-import { turtleString } from './util.js';
+import { notifyIndexChanged, turtleString } from './util.js';
 
 const ns = Config.ns;
 export const DocumentClass = ns.schema.CreativeWork.value;
@@ -153,6 +153,7 @@ export function addToDocumentIndex(items, { onlyNew = false } = {}) {
     if (!insert.length) return;
 
     await Config.Storage.patchWithConneg(indexURL, { delete: remove.join('') || undefined, insert: insert.join('') });
+    notifyIndexChanged(indexURL);
     changed.forEach(([url, after]) => current.set(url, after));
   });
 }
@@ -164,6 +165,7 @@ export function removeFromDocumentIndex(url) {
     const before = current.get(url);
     if (!before?.length) return;
     await Config.Storage.patchWithConneg(indexURL, { delete: before.join('') });
+    notifyIndexChanged(indexURL);
     current.delete(url);
   });
 }

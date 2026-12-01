@@ -17,7 +17,7 @@ limitations under the License.
 
 // SPARQL over the user's data: sent to a SPARQL endpoint when the storage has one, otherwise run in the browser over index documents
 import { QueryEngine } from '@comunica/query-sparql-rdfjs';
-import { Store } from 'n3';
+import { RdfStore } from 'rdf-stores';
 import Config from './config.js';
 import { getTypeRegistrations } from './activity.js';
 import { getLinkRelation, getResourceGraph, getResourceOnlyRDF } from './graph.js';
@@ -42,6 +42,11 @@ const ReadConcurrency = 6;
 let engine;
 // Index documents as read, by URL, until the cache is cleared
 const indexQuads = new Map();
+let indexStore;
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('dokieli:index-changed', e => invalidateQueryCache(e.detail?.url));
+}
 
 function getEngine() {
   engine ||= new QueryEngine();
@@ -90,19 +95,40 @@ export async function selectQuery(query, sources) {
   const endpoint = sources.find(source => source?.type === 'sparql');
   if (endpoint) return selectFromEndpoint(query, endpoint.value);
 
-  const store = new Store();
-  const quads = await Promise.all(sources.map(source => typeof source === 'string' ? getIndexQuads(source) : Array.from(source)));
-  quads.forEach(list => store.addQuads(list));
-
+  const store = await getStore(sources);
   const bindingsStream = await getEngine().queryBindings(query, { sources: [store] });
   const bindings = await bindingsStream.toArray();
   return bindings.map(binding => Object.fromEntries(Array.from(binding, ([variable, term]) => [variable.value, term.value])));
+}
+
+function createStore(lists) {
+  const store = RdfStore.createDefault();
+  lists.forEach(list => list.forEach(quad => store.addQuad(quad)));
+  return store;
+}
+
+async function getStore(sources) {
+  const urls = sources.filter(source => typeof source === 'string');
+  const datasets = sources.filter(source => typeof source !== 'string').map(dataset => Array.from(dataset));
+  if (datasets.length) return createStore([...await Promise.all(urls.map(getIndexQuads)), ...datasets]);
+
+  const key = [...urls].sort().join(' ');
+  if (indexStore?.key !== key) {
+    const current = { key };
+    current.store = Promise.all(urls.map(getIndexQuads)).then(lists => {
+      if (indexStore === current && !urls.every(url => indexQuads.has(url))) indexStore = undefined;
+      return createStore(lists);
+    });
+    indexStore = current;
+  }
+  return indexStore.store;
 }
 
 // Index documents change as the user saves; without a URL every one is read again
 export function invalidateQueryCache(url) {
   if (url) indexQuads.delete(url);
   else indexQuads.clear();
+  indexStore = undefined;
 }
 
 // The storage description may give a SPARQL endpoint, with void:sparqlEndpoint or sd:endpoint

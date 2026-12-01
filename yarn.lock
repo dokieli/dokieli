@@ -5886,7 +5886,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"asynciterator@npm:^3.10.0, asynciterator@npm:^3.9.0":
+"asynciterator@npm:^3.10.0, asynciterator@npm:^3.8.0, asynciterator@npm:^3.9.0":
   version: 3.10.0
   resolution: "asynciterator@npm:3.10.0"
   dependencies:
@@ -6459,6 +6459,7 @@ __metadata:
     prosemirror-state: "npm:^1.4.3"
     prosemirror-view: "npm:^1.37.2"
     rdf-ext: "npm:^2.5.2"
+    rdf-stores: "npm:2.10.3"
     rdfa-streaming-parser: "npm:^3.0.2"
     terser-webpack-plugin: "npm:^5.4.0"
     turndown: "npm:^7.2.2"
@@ -9342,6 +9343,18 @@ __metadata:
     rdf-literal: "npm:^2.0.0"
     rdf-string: "npm:^2.0.0"
   checksum: 10c0/b8f6527b711f0f3e285aa12f4975fc0e10f8dffda54da9c402fe3272018efa4baa9f6091ae01aa4569632cf856f6f670e8b4da11c4b66ec7e1b138684af8ac72
+  languageName: node
+  linkType: hard
+
+"rdf-stores@npm:2.10.3":
+  version: 2.10.3
+  resolution: "rdf-stores@npm:2.10.3"
+  dependencies:
+    asynciterator: "npm:^3.8.0"
+    rdf-data-factory: "npm:^2.0.1"
+    rdf-string: "npm:^2.0.0"
+    rdf-terms: "npm:^2.0.0"
+  checksum: 10c0/109752a579d6bf2b8717dd1fa6ae6a96850ef2d52076ea815f3dedf867fe17c3345cef2f15d4aab51a58351cebd06668f76feb307318346da8a738e58fe8cc63
   languageName: node
   linkType: hard
 

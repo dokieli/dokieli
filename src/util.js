@@ -97,6 +97,10 @@ export function escapeRDFLiteral(str) {
   return str.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+export function notifyIndexChanged(url) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('dokieli:index-changed', { detail: { url } }));
+}
+
 // A Turtle string literal on one line, quotes included
 export function turtleString(str) {
   return `"${escapeRDFLiteral(String(str)).replace(/\n/g, '\\n').replace(/\r/g, '\\r')}"`;

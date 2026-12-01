@@ -375,7 +375,6 @@ export function showUserIdentityInput () {
     }
   });
 
-  // Enter in a provider field or the server token presses its button
   aside.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing || !e.target.matches('input')) return;
     var button = e.target.closest('.do-signin-provider-form')?.querySelector('button.do-signin-provider-go')
