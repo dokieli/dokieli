@@ -359,6 +359,7 @@
   "dialog.browse-storage.close.button.aria-label": "Close Browse Storage",
   "dialog.browse-storage.close.button.title": "Close",
   "dialog.browse-storage.h2.textContent": "Browse Storage",
+  "dialog.browse-storage.open.button.textContent": "Open",
   "dialog.browse-storage.select-folder.button.textContent": "Select Folder",
   "dialog.browse-storage.selected-path.label.textContent": "Selected Path",
   "dialog.custom-style-view.close.button.aria-label": "Close custom stylesheet editor",

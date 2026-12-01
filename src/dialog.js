@@ -2852,7 +2852,7 @@ export function openDocument(e) {
   setupResourceBrowser(openDocument , id, action);
   var idSamp = (typeof Config.User.Storage == 'undefined') ? '' : '<p><samp id="' + id + '-' + action + '">https://example.org/path/to/article</samp></p>';
   sanitizeInsertAdjacentHTML(openDocument, 'beforeend', `${idSamp}<button class="open" data-i18n="dialog.open-document.open.button" title="${i18n.t('dialog.open-document.open.button.title')}" type="submit">${i18n.t('dialog.open-document.open.button.textContent')}</button>`);
-  attachBrowseStoragePopup(id, action);
+  attachBrowseStoragePopup(id, action, { buttonKey: 'dialog.browse-storage.open.button', onSelect: () => openDocument.querySelector('button.open')?.click() });
 
   openDocument.addEventListener('click', function (e) {
     if (e.target.closest('button.close')) {

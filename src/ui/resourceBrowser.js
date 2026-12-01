@@ -211,7 +211,8 @@ export function setupResourceBrowser(parent, id, action, options){
   }
 }
 
-export function attachBrowseStoragePopup(id, action) {
+export function attachBrowseStoragePopup(id, action, options = {}) {
+  var selectKey = options.buttonKey || 'dialog.browse-storage.select-folder.button';
   var listingEl = document.getElementById(id + '-listing');
   var listingHome = listingEl?.parentNode;
   if (listingEl) {
@@ -252,7 +253,7 @@ export function attachBrowseStoragePopup(id, action) {
         </div>
         <div class="dialog-form-footer">
           <button class="cancel" type="button" data-i18n="dialog.browse-storage.cancel.button">${i18n.t('dialog.browse-storage.cancel.button.textContent')}</button>
-          <button class="create select-folder" type="button" data-i18n="dialog.browse-storage.select-folder.button">${i18n.t('dialog.browse-storage.select-folder.button.textContent')}</button>
+          <button class="create select-folder" type="button" data-i18n="${selectKey}">${i18n.t(`${selectKey}.textContent`)}</button>
         </div>
       </aside>
     `));
@@ -321,6 +322,7 @@ export function attachBrowseStoragePopup(id, action) {
         ev.preventDefault();
         ev.stopPropagation();
         detachAndRestore();
+        options.onSelect?.();
       }
     });
   });
