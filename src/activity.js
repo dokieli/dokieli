@@ -798,10 +798,11 @@ function isSafeIRI(iri) {
 
 // Pointers with date, author, motivation and tags for search filters; the text stays in the annotation
 function annotationIndexTriples(items) {
-  return items.map(({ iri, target, context, created, creator, motivation, tags }) => {
+  return items.map(({ iri, target, context, created, creator, motivation, tags, modified }) => {
     const statements = [`<${ns.oa.hasTarget.value}> <${target}>`];
     if (isSafeIRI(context)) statements.push(`<${ns.as.context.value}> <${context}>`);
     if (created && !isNaN(Date.parse(created))) statements.push(`<${ns.dcterms.created.value}> "${new Date(created).toISOString()}"^^<${ns.xsd.dateTime.value}>`);
+    if (modified && !isNaN(Date.parse(modified))) statements.push(`<${ns.dcterms.modified.value}> ${turtleString(modified)}^^<${ns.xsd.dateTime.value}>`);
     if (isSafeIRI(creator)) statements.push(`<${ns.dcterms.creator.value}> <${creator}>`);
     if (isSafeIRI(motivation)) statements.push(`<${ns.oa.motivatedBy.value}> <${motivation}>`);
     (tags || []).filter(tag => tag?.trim()).forEach(tag => statements.push(`<${ns.schema.keywords.value}> ${turtleString(tag.trim())}`));
@@ -882,6 +883,43 @@ async function removeAnnotationIndexEntries(indexIRI, url) {
   notifyIndexChanged(indexIRI);
 }
 
+// Stamps entries that predate this check, and refreshes those the listing shows as changed; one batched stamp per index
+function reconcileIndexModified(items, listingModified, indexState) {
+  const stamps = {};
+  items.forEach(iri => {
+    const key = stripFragmentFromString(iri);
+    const state = indexState.get(key);
+    const modified = listingModified[iri];
+    if (!state || !modified || !state.indexIRI) return;
+    if (!state.modified) {
+      (stamps[state.indexIRI] ||= { kind: state.kind, inserts: [] }).inserts.push(`<${key}> <${ns.dcterms.modified.value}> ${turtleString(modified)}^^<${ns.xsd.dateTime.value}> .\n`);
+      state.modified = modified;
+    }
+    else if (state.modified !== modified) {
+      state.modified = modified;
+      queueAnnotationIndexWrite(state.kind, () => refreshAnnotationIndexEntry(state.indexIRI, key, modified));
+    }
+  });
+  Object.entries(stamps).forEach(([indexIRI, { kind, inserts }]) => queueAnnotationIndexWrite(kind, async () => {
+    await Config.Storage.patchWithConneg(indexIRI, { insert: inserts.join('') });
+    notifyIndexChanged(indexIRI);
+  }));
+}
+
+async function refreshAnnotationIndexEntry(indexIRI, url, modified) {
+  const { graph: g } = await gatedGetResourceOnlyRDF(url, { noCache: true });
+  if (!g) return;
+  Config.Activity[url] = Config.Activity[url] || {};
+  Config.Activity[url].Graph = g;
+  const items = getAnnotationIndexItems([url])
+    .filter(item => stripFragmentFromString(item.iri) === url)
+    .map(item => ({ ...item, modified }));
+  await removeAnnotationIndexEntries(indexIRI, url);
+  if (!items.length) return;
+  await Config.Storage.patchWithConneg(indexIRI, { insert: annotationIndexTriples(items) });
+  notifyIndexChanged(indexIRI);
+}
+
 // Removes a deleted annotation from the user's public and private indexes
 export function removeFromAnnotationIndexes(url) {
   url = stripFragmentFromString(url);
@@ -943,9 +981,12 @@ function getAnnotationIndexEntries(g) {
   const contexts = new Map(quads
     .filter(q => q.predicate.value === ns.as.context.value)
     .map(q => [q.subject.value, q.object.value]));
+  const modifieds = new Map(quads
+    .filter(q => q.predicate.value === ns.dcterms.modified.value)
+    .map(q => [q.subject.value, q.object.value]));
   return quads
     .filter(q => q.predicate.value === ns.oa.hasTarget.value && annotations.has(q.subject.value))
-    .map(q => ({ iri: q.subject.value, target: q.object.value, context: contexts.get(q.subject.value) }));
+    .map(q => ({ iri: q.subject.value, target: q.object.value, context: contexts.get(q.subject.value), modified: modifieds.get(q.subject.value) }));
 }
 
 function getAccessVisibility(response) {
@@ -973,6 +1014,7 @@ async function showAnnotationSources(agent, sources, { refresh } = {}) {
   const visibilities = Object.keys(sources);
   const instances = uniqueArray(visibilities.flatMap(visibility => sources[visibility].instances));
   const indexed = new Set();
+  const indexState = new Map();
   const auxiliary = new Set();
 
   await Promise.allSettled(visibilities.flatMap(visibility => sources[visibility].instances.map(async indexIRI => {
@@ -981,7 +1023,11 @@ async function showAnnotationSources(agent, sources, { refresh } = {}) {
     getAuxiliaryResources(response, indexIRI).forEach(url => auxiliary.add(url));
     if (!g) return;
     const entries = getAnnotationIndexEntries(g);
-    entries.forEach(entry => indexed.add(stripFragmentFromString(entry.iri)));
+    entries.forEach(entry => {
+      const key = stripFragmentFromString(entry.iri);
+      indexed.add(key);
+      indexState.set(key, { kind: visibility, indexIRI, modified: entry.modified });
+    });
     const relevant = uniqueArray(entries.filter(entry => isAboutDocument(entry.target)).map(entry => stripFragmentFromString(entry.iri)));
     const responses = entries.filter(entry => !isAboutDocument(entry.target) && isAboutDocument(entry.context));
     await Promise.allSettled([
@@ -1005,7 +1051,11 @@ async function showAnnotationSources(agent, sources, { refresh } = {}) {
 
   return Promise.allSettled(containers.map(async container => {
     if (collectionScans.has(container)) return;
-    const items = await withReadRetry(() => getItemsList(container));
+    const listOptions = {};
+    const items = await withReadRetry(() => getItemsList(container, listOptions));
+
+    if (own) reconcileIndexModified(items, listOptions.resourceModified || {}, indexState);
+
     const unindexed = items.filter(iri => !instances.includes(iri) && !auxiliary.has(iri) && !indexed.has(stripFragmentFromString(iri)));
     if (!unindexed.length || collectionScans.has(container)) return;
 
