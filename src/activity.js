@@ -865,13 +865,19 @@ export function addToAnnotationIndex(kind, items, store) {
   return queueAnnotationIndexWrite(kind, () => writeAnnotationIndex(kind, items, store));
 }
 
-// Deletes the exact statements, since an entry may have more than one target
+// Deletes every statement about the resource; literal objects (created, keywords) need their datatype or language so the patch matches exactly
 async function removeAnnotationIndexEntries(indexIRI, url) {
   const { graph: g } = await getResourceOnlyRDF(indexIRI);
   const quads = Array.from(g.dataset).filter(q =>
-    q.subject.termType === 'NamedNode' && q.object.termType === 'NamedNode' && stripFragmentFromString(q.subject.value) === url);
+    q.subject.termType === 'NamedNode' && q.object.termType !== 'BlankNode' && stripFragmentFromString(q.subject.value) === url);
   if (!quads.length) return;
-  const statements = quads.map(q => `<${q.subject.value}> <${q.predicate.value}> <${q.object.value}> .\n`).join('');
+  const term = t => {
+    if (t.termType !== 'Literal') return `<${t.value}>`;
+    if (t.language) return `${turtleString(t.value)}@${t.language}`;
+    if (t.datatype && ![ns.xsd.string.value, ns.rdf.langString.value].includes(t.datatype.value)) return `${turtleString(t.value)}^^<${t.datatype.value}>`;
+    return turtleString(t.value);
+  };
+  const statements = quads.map(q => `<${q.subject.value}> <${q.predicate.value}> ${term(q.object)} .\n`).join('');
   await Config.Storage.patchWithConneg(indexIRI, { delete: statements });
   notifyIndexChanged(indexIRI);
 }
