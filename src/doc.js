@@ -3224,7 +3224,7 @@ export function getCountryOptionsHTML(options) {
 
   Object.keys(Config.RefCountry).forEach(code => {
     var selected = (code == selectedCode) ? ' selected="selected"' : '';
-    s.push(`<option dir="auto" data-i18n="${`country.${code}.option`}" value="${code}"${selected}">${i18n.t(`country.${code}.option.textContent`)}</option>`);
+    s.push(`<option dir="auto" data-i18n="${`country.${code}.option`}" value="${code}"${selected}>${i18n.t(`country.${code}.option.textContent`)}</option>`);
   })
 
   return s.join('');

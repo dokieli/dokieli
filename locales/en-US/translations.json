@@ -294,6 +294,7 @@
   "contacts.search.input.placeholder": "Name or WebID",
   "contacts.search.label.textContent": "Search contacts",
   "contacts.signed-out.textContent": "Sign in to see your contacts.",
+  "country.choose.option.textContent": "Choose a country",
   "documents.h1.textContent": "Documents",
   "documents.list.h2.textContent": "Your documents",
   "documents.search.label.textContent": "Search documents",
