@@ -17,6 +17,8 @@ limitations under the License.
 
 import Config from '../../config.js';
 import { getBaseURL } from '../../uri.js';
+import { getLinkRelationFromHead } from '../../graph.js';
+import { turtleString } from '../../util.js';
 
 const blobAssets = new Map();
 
@@ -111,10 +113,12 @@ export function rewriteBlobImagesToRelative(rootEl, used = new Set()) {
       candidate = `media/images/${stem}-${n}${ext}`;
     }
     used.add(candidate);
+    const alt = img.getAttribute('alt') || '';
+    const caption = img.getAttribute('title') || '';
     img.setAttribute('src', candidate);
     img.removeAttribute('data-original-filename');
     img.removeAttribute('data-content-type');
-    mapping.push({ blobURL: src, relativePath: candidate, file, contentType: file?.type || storedType || '' });
+    mapping.push({ blobURL: src, relativePath: candidate, file, contentType: file?.type || storedType || '', alt, caption });
   }
   return mapping;
 }
@@ -145,20 +149,36 @@ export function isUploadableTarget(src) {
   return typeof base === 'string' && src.startsWith(base);
 }
 
+export async function describeImage(url, { alt, caption } = {}) {
+  const ns = Config.ns;
+  const statements = [];
+  if (alt) statements.push(`<${ns.dcterms.title.value}> ${turtleString(alt)}`);
+  if (caption) statements.push(`<${ns.dcterms.description.value}> ${turtleString(caption)}`);
+  if (!statements.length) return;
+  const [describedBy] = await getLinkRelationFromHead('describedby', url);
+  await Config.Storage.patchWithConneg(new URL(describedBy, url).href, { insert: `<${url}> ${statements.join(' ;\n  ')} .\n` });
+}
+
+function describeUploadedImage(url, description) {
+  return describeImage(url, description).catch(e => console.log('Could not describe ' + url, e));
+}
+
 // PUT an image file to `pathOrURL` (relative paths resolve against the document).
-export async function uploadImageFile(pathOrURL, file, options = {}) {
+export async function uploadImageFile(pathOrURL, file, options = {}, description = {}) {
   const target = isRelativeTargetPath(pathOrURL)
     ? getBaseURL(Config.DocumentURL) + pathOrURL
     : pathOrURL;
   const buffer = await file.arrayBuffer();
   const contentType = file.type || 'application/octet-stream';
-  return Config.Storage.put(target, buffer, contentType, null, options);
+  const response = await Config.Storage.put(target, buffer, contentType, null, options);
+  await describeUploadedImage(target, description);
+  return response;
 }
 
 export async function uploadBlobAssets(storageIRI, mapping, options = {}) {
   if (!mapping.length) return [];
   const baseURL = getBaseURL(storageIRI);
-  const tasks = mapping.map(async ({ blobURL, relativePath, file, contentType }) => {
+  const tasks = mapping.map(async ({ blobURL, relativePath, file, contentType, alt, caption }) => {
     let blob = file;
     if (!blob) {
       const r = await fetch(blobURL);
@@ -167,7 +187,9 @@ export async function uploadBlobAssets(storageIRI, mapping, options = {}) {
     const buffer = await blob.arrayBuffer();
     const resolvedType = blob.type || contentType || 'application/octet-stream';
     const target = baseURL + relativePath;
-    return Config.Storage.put(target, buffer, resolvedType, null, options);
+    const response = await Config.Storage.put(target, buffer, resolvedType, null, options);
+    await describeUploadedImage(target, { alt, caption });
+    return response;
   });
   return Promise.allSettled(tasks);
 }

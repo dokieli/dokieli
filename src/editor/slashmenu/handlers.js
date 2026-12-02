@@ -294,7 +294,7 @@ export async function formHandlerImg(e) {
   const file = e.target.querySelector('[name="img-file"]')?.files?.[0];
   if (file && isUploadableTarget(src)) {
     try {
-      await uploadImageFile(src, file);
+      await uploadImageFile(src, file, {}, { alt, caption: title });
     } catch (err) {
       console.warn('Image upload failed:', err);
       if (previewImg?.src.startsWith('blob:')) {
