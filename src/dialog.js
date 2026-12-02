@@ -2720,10 +2720,6 @@ export async function openResource(iri, options) {
 
     Config.DocumentAction = 'open';
 
-    var rm = document.querySelector('#document-action-message')
-    if (rm) {
-      rm.parentNode.removeChild(rm)
-    }
     var message = i18n.t('message.resource-opened.innerHTML', { url: iri });
     message = {
       'content': message,
