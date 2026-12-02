@@ -16,6 +16,7 @@ limitations under the License.
 */
 
 import { schema } from "../../schema/base.js"
+import { NodeSelection } from "prosemirror-state";
 import { createNoteData, getSelectedParentElement, restoreSelection } from "../../utils/annotation.js";
 import { toggleBlockquote } from "../../utils/dom.js";
 import { isValidISBN } from "../../../util.js"
@@ -83,6 +84,11 @@ export function formHandlerBlockquote(e) {
   this.clearToolbarButton('blockquote');
 }
 
+export function getSelectedImageAttributes(state) {
+  const selection = state?.selection;
+  return selection instanceof NodeSelection && selection.node.type === schema.nodes.img ? selection.node.attrs.originalAttributes : null;
+}
+
 export async function formHandlerImg(e) {
   e.preventDefault();
   e.stopPropagation();
@@ -92,15 +98,21 @@ export async function formHandlerImg(e) {
   // const p = fragmentFromString('<p>Drag an image here</p>');
 
   const src = formValues['img-src'];
-  const alt = formValues['img-alt'];
-  const title = formValues['img-figcaption'];
+  const alt = e.target.querySelector('[name="img-alt"]').value.trim();
+  const title = e.target.querySelector('[name="img-figcaption"]').value.trim();
 
   let width, height;
 
   const preview = e.target.querySelector('.img-preview');
   const previewImageNode = preview.querySelector('img[src]');
 
-  if (previewImageNode) {
+  const selected = getSelectedImageAttributes(this.editorView.state);
+
+  if (selected && selected.src === src) {
+    width = selected.width;
+    height = selected.height;
+  }
+  else if (previewImageNode) {
     width = previewImageNode.width;
     height = previewImageNode.height;
   }
@@ -114,7 +126,10 @@ export async function formHandlerImg(e) {
   // if (title.length) {
   // }
 
+  const { width: _width, height: _height, ...kept } = selected || {};
+
   const attrs = {
+    ...kept,
     alt,
     ...(height !== undefined && height !== null ? { height } : {}),
     src,

@@ -20,7 +20,7 @@ import { wrapInList, liftListItem } from "prosemirror-schema-list"
 import { DOMSerializer, DOMParser, Slice } from "prosemirror-model"
 import { TextSelection, NodeSelection } from "prosemirror-state"
 import { schema, allowedEmptyAttributes } from "./../../schema/base.js"
-import { formHandlerLanguage, formHandlerA, formHandlerAnnotate, formHandlerBlockquote, formHandlerImg, formHandlerQ, formHandlerCitation, formHandlerRequirement, formHandlerSemantics } from "./handlers.js"
+import { getSelectedImageAttributes, formHandlerLanguage, formHandlerA, formHandlerAnnotate, formHandlerBlockquote, formHandlerImg, formHandlerQ, formHandlerCitation, formHandlerRequirement, formHandlerSemantics } from "./handlers.js"
 import { ToolbarView, annotateFormControls, advancedFieldsHTML, formFooterHTML } from "../toolbar.js"
 import { createRDFaHTMLRequirement, getCitationOptionsHTML, getLanguageOptionsHTML, getRequirementLevelOptionsHTML, getRequirementSubjectOptionsHTML } from "../../../doc.js"
 import Config from "../../../config.js";
@@ -49,6 +49,11 @@ export class AuthorToolbar extends ToolbarView {
   handleLinkClick(e) {
     const view = this.editorView;
     if (!view || !view.editable || e.button !== 0 || e.metaKey || e.ctrlKey) return;
+    if (e.target.closest('img')) {
+      this.imageFormPos = null;
+      this.openImageForm(view);
+      return;
+    }
     if (!e.target.closest('a')) return;
     const coords = view.posAtCoords({ left: e.clientX, top: e.clientY });
     if (!coords) return;
@@ -527,6 +532,7 @@ TODO:
 
   // Called when there is a state change, e.g., added something to the DOM or selection change.
   update(view) {
+    if (!getSelectedImageAttributes(view?.state)) this.imageFormPos = null;
     this.selectionUpdate(view);
     // When the toolbar's own form is focused (e.g. the user is filling in the
     // hyperlink or semantics popup), the DOM selection is expectedly collapsed.
@@ -548,6 +554,17 @@ TODO:
       this.blocktypeSelect.value = this.getBlockTypeKey(view.state);
       this.updateBlockTypeOptions(view.state);
     }
+    this.openImageForm(view);
+  }
+
+  openImageForm(view) {
+    const imagePos = getSelectedImageAttributes(view?.state) ? view.state.selection.from : null;
+    if (imagePos === this.imageFormPos) return;
+    this.imageFormPos = imagePos;
+    if (imagePos === null || this.dom.querySelector('.editor-form.editor-form-active')) return;
+    this.dom.querySelector('#editor-button-img')?.classList.add('editor-button-active');
+    this.handlePopups('img');
+    view.focus();
   }
 
   getBlockTypeKey(state) {
@@ -1007,16 +1024,34 @@ nodeToHTML(node, schema) {
     const altInput = node.querySelector('[name="img-alt"]');
     let srcInput = node.querySelector('[name="img-src"]');
 
-    // TODO: prepopulate alt from selection
-    var selectedText = state.doc.textBetween(state.selection.from, state.selection.to, "\n");
+    const selected = getSelectedImageAttributes(state);
+    if (selected) {
+      srcInput.value = selected.src || '';
+      altInput.value = fragmentFromString(selected.alt || '').textContent;
+      node.querySelector('[name="img-figcaption"]').value = fragmentFromString(selected.title || '').textContent;
+      const preview = node.querySelector('.img-preview');
+      const image = document.createElement('img');
+      image.src = selected.src || '';
+      image.alt = '';
+      preview.replaceChildren(image);
+      const toggle = node.querySelector('.editor-form-advanced-toggle');
+      if (toggle && toggle.getAttribute('aria-expanded') !== 'true') toggle.click();
+    }
+    else {
+      // TODO: prepopulate alt from selection
+      var selectedText = state.doc.textBetween(state.selection.from, state.selection.to, "\n");
 
-    try {
-      const selectedURL = new URL(selectedText);
-      srcInput.value = selectedText;
+      try {
+        const selectedURL = new URL(selectedText);
+        srcInput.value = selectedText;
+      }
+      catch(e) {
+        altInput.value = selectedText;
+      }
     }
-    catch(e) {
-      altInput.value = selectedText;
-    }
+
+    if (fileInput.previewWired) return;
+    fileInput.previewWired = true;
 
     fileInput.addEventListener("change", async (e) => {
       const preview = node.querySelector('.img-preview');

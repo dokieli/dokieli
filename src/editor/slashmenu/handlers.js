@@ -21,7 +21,7 @@ import { getFormValues } from "../../utils/html.js";
 import { schema } from "../schema/base.js";
 import { TextSelection } from "prosemirror-state";
 import Config from "../../config.js";
-import { isUploadableTarget, uploadImageFile } from "../utils/imageAssets.js";
+import { isUploadableTarget, uploadImageFile, registerBlobAsset } from "../utils/imageAssets.js";
 import { insertTable } from "../commands/table.js";
 import { getLookupService } from "../../services.js";
 import { csvStringToJson } from "../../csv.js";
@@ -275,8 +275,8 @@ export async function formHandlerImg(e) {
 
   const formValues = getFormValues(e.target);
   const src = formValues['img-src'];
-  const alt = formValues['img-alt'] || '';
-  const title = formValues['img-figcaption'] || '';
+  const alt = e.target.querySelector('[name="img-alt"]')?.value.trim() || '';
+  const title = e.target.querySelector('[name="img-figcaption"]')?.value.trim() || '';
 
   if (!src) return;
 
@@ -297,6 +297,10 @@ export async function formHandlerImg(e) {
       await uploadImageFile(src, file);
     } catch (err) {
       console.warn('Image upload failed:', err);
+      if (previewImg?.src.startsWith('blob:')) {
+        attrs.src = previewImg.src;
+        registerBlobAsset(previewImg.src, file);
+      }
     }
   }
 
