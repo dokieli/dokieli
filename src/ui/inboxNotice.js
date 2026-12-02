@@ -84,16 +84,26 @@ function handleCreateInbox(container, documentURL) {
       watchInbox(inbox, documentURL);
       const text = i18n.t('document-inbox.allowed.span.textContent');
       const done = `${Icon[".fas.fa-check"]} <span data-i18n="document-inbox.allowed.span">${text}</span>`;
+      const timed = [];
       document.querySelectorAll('#document-action-message li').forEach(li => {
         if (!li.querySelector('.inbox-missing-message')) return;
         li.className = 'success';
         li.setHTMLUnsafe(domSanitize(done));
+        timed.push(li);
       });
       // The Save As notice is about the new document
       document.querySelectorAll('.inbox-missing:not(:has(button.set-inbox))').forEach(node => {
         node.setHTMLUnsafe(domSanitize(done));
         node.classList.add('inbox-allowed');
+        timed.push(node);
       });
+      window.setTimeout(() => {
+        timed.forEach(node => {
+          const aside = node.closest('#document-action-message');
+          node.remove();
+          if (aside && !aside.querySelector('ul[aria-live] > li')) aside.remove();
+        });
+      }, 3000);
       const { addMessageToLog } = await import('../doc.js');
       addMessageToLog({ content: text, type: 'success' }, Config.MessageLog);
     }
