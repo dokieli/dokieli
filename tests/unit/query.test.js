@@ -43,7 +43,7 @@ vi.mock('../../src/storage.js', async (importOriginal) => ({
   setDeviceStorageItem: vi.fn(async (key, value) => { deviceStorage.set(key, value); })
 }));
 
-const { buildSearchQuery, search, selectQuery } = await import('../../src/query.js');
+const { buildSearchQuery, search } = await import('../../src/query.js');
 const { getResourceOnlyRDF } = await import('../../src/graph.js');
 
 const base = 'https://alice.example/';
@@ -197,21 +197,20 @@ describe('search query', () => {
     const indexURL = `${base}settings/documents-kept.ttl`;
     const missingURL = `${base}settings/missing.ttl`;
     annotations[indexURL] = index;
-    const query = buildSearchQuery({ types: ['document'] });
     const reads = url => getResourceOnlyRDF.mock.calls.filter(([u]) => u === url).length;
     getResourceOnlyRDF.mockClear();
 
-    expect(await selectQuery(query, [indexURL])).toHaveLength(2);
-    expect(await selectQuery(query, [indexURL])).toHaveLength(2);
+    expect(await search({ types: ['document'], sources: [indexURL] })).toHaveLength(2);
+    expect(await search({ types: ['document'], sources: [indexURL] })).toHaveLength(2);
     expect(reads(indexURL)).toBe(1);
 
     annotations[indexURL] = index.replace(`<${base}notes/b.html> a schema:CreativeWork`, `<${base}notes/b.html> a schema:Thing`);
     window.dispatchEvent(new CustomEvent('dokieli:index-changed', { detail: { url: indexURL } }));
-    expect(await selectQuery(query, [indexURL])).toHaveLength(1);
+    expect(await search({ types: ['document'], sources: [indexURL] })).toHaveLength(1);
     expect(reads(indexURL)).toBe(2);
 
-    await selectQuery(query, [indexURL, missingURL]);
-    await selectQuery(query, [indexURL, missingURL]);
+    await search({ types: ['document'], sources: [indexURL, missingURL] });
+    await search({ types: ['document'], sources: [indexURL, missingURL] });
     expect(reads(missingURL)).toBe(2);
     expect(reads(indexURL)).toBe(2);
   });
