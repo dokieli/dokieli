@@ -1558,10 +1558,11 @@ async function shareResourceWithAgents(tos, note, iri, shareResourceNode) {
     if (!reasons.length) continue;
 
     unreachable.push({ to, reasons });
+    const inline = reasons.filter(r => r.inline).map(r => r.text);
     const li = shareResourceNode.querySelector('[value="' + to + '"]')?.closest('li');
-    if (li && !li.querySelector('.warning')) {
+    if (inline.length && li && !li.querySelector('.warning')) {
       sanitizeInsertAdjacentHTML(li, 'beforeend',
-        '<span class="warning">' + Icon[".fas.fa-triangle-exclamation"] + ' ' + reasons.join(' ') + '</span>');
+        '<span class="warning">' + Icon[".fas.fa-triangle-exclamation"] + ' ' + inline.join(' ') + '</span>');
     }
   }
 
@@ -1569,8 +1570,9 @@ async function shareResourceWithAgents(tos, note, iri, shareResourceNode) {
     const rm = shareResourceNode.querySelector('.response-message');
     if (rm) {
       const listed = unreachable.map(({ to }) => '<li><a href="' + to + '" rel="noopener" target="_blank">' + to + '</a></li>').join('');
+      const permissionsButton = getButtonHTML({ key: 'menu.permissions.button', button: 'permissions', buttonClass: 'resource-permissions' });
       sanitizeInsertAdjacentHTML(rm, 'beforeend',
-        '<p class="warning">' + i18n.t('dialog.share-resource-unreachable.textContent') + '</p><ul>' + listed + '</ul>');
+        '<p class="warning">' + i18n.t('dialog.share-resource-unreachable.textContent') + '</p><ul>' + listed + '</ul><p>' + permissionsButton + '</p>');
     }
   }
 
@@ -1722,10 +1724,10 @@ async function unreachableReasons(documentURL, to) {
   const ctx = cachedACLContext(documentURL);
 
   if (ctx && !agentsWithMode(ctx, 'Read').includes(to) && !ctx.authorizations.some(a => a.mode.includes('Read') && a.agentClass.includes(Public.iri))) {
-    reasons.push(i18n.t('dialog.share-resource-no-read-access.textContent'));
+    reasons.push({ text: i18n.t('dialog.share-resource-no-read-access.textContent'), inline: false });
   }
   if (Config.User.Keys?.Encryption?.Enabled && Config.User.Keys?.Encryption?.DocumentEncrypt && !(await getAgentEncryptionKey(to))) {
-    reasons.push(i18n.t('dialog.share-resource-encryption-no-key.textContent'));
+    reasons.push({ text: i18n.t('dialog.share-resource-encryption-no-key.textContent'), inline: true });
   }
   return reasons;
 }
@@ -1735,10 +1737,11 @@ function markUnreachableContact(input, to) {
   const documentURL = Config.DocumentURL || currentLocation();
 
   unreachableReasons(documentURL, to).then(reasons => {
+    const inline = reasons.filter(r => r.inline).map(r => r.text);
     const li = input.closest('li');
-    if (!reasons.length || !li?.isConnected || li.querySelector('.warning')) return;
+    if (!inline.length || !li?.isConnected || li.querySelector('.warning')) return;
     sanitizeInsertAdjacentHTML(li, 'beforeend',
-      '<span class="warning">' + Icon[".fas.fa-triangle-exclamation"] + ' ' + reasons.join(' ') + '</span>');
+      '<span class="warning">' + Icon[".fas.fa-triangle-exclamation"] + ' ' + inline.join(' ') + '</span>');
   });
 }
 
