@@ -29,18 +29,19 @@ describe('uploadBlobAssets', () => {
   it('describes each uploaded image with its alt and caption in its describedby resource', async () => {
     const put = vi.fn(async () => new Response(null, { status: 201 }));
     const patch = vi.fn(async () => new Response(null, { status: 205 }));
-    Config.Storage = { ...Config.Storage, put, patchWithConneg: patch };
+    Config.Storage = { ...Config.Storage, head: vi.fn(async () => new Response(null, { status: 200 })), put, patchWithConneg: patch };
 
     const root = document.createElement('div');
     root.innerHTML = '<img src="blob:https://alice.example/1" alt="A very handsome daddy <3" title="He says &quot;hi&quot;" />';
     registerBlobAsset('blob:https://alice.example/1', { name: 'diagram.png', type: 'image/png', arrayBuffer: async () => new ArrayBuffer(1) });
 
-    const mapping = rewriteBlobImagesToRelative(root);
+    const mapping = rewriteBlobImagesToRelative(root, 'https://alice.example/docs/page.html');
     await uploadBlobAssets('https://alice.example/docs/page.html', mapping);
 
-    expect(put.mock.calls[0][0]).toBe('https://alice.example/docs/media/images/diagram.png');
-    expect(patch).toHaveBeenCalledWith('https://alice.example/docs/media/images/diagram.png.meta', {
-      insert: '<https://alice.example/docs/media/images/diagram.png> <http://purl.org/dc/terms/title> "A very handsome daddy <3" ;\n  <http://purl.org/dc/terms/description> "He says \\"hi\\"" .\n'
+    expect(root.querySelector('img').getAttribute('src')).toBe('page/media/images/diagram.png');
+    expect(put.mock.calls[0][0]).toBe('https://alice.example/docs/page/media/images/diagram.png');
+    expect(patch).toHaveBeenCalledWith('https://alice.example/docs/page/media/images/diagram.png.meta', {
+      insert: '<https://alice.example/docs/page/media/images/diagram.png> <http://purl.org/dc/terms/title> "A very handsome daddy <3" ;\n  <http://purl.org/dc/terms/description> "He says \\"hi\\"" .\n'
     });
   });
 });

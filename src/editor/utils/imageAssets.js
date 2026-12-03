@@ -19,6 +19,7 @@ import Config from '../../config.js';
 import { getBaseURL } from '../../uri.js';
 import { getLinkRelationFromHead } from '../../graph.js';
 import { turtleString } from '../../util.js';
+import { AssetFolderAccessError, assetFolderPath, assetFolderURL, ensureAssetFolder } from '../../assetFolder.js';
 
 const blobAssets = new Map();
 
@@ -86,8 +87,10 @@ export function describeBlobAsset(blobURL) {
   return { name: file.name || '', type: file.type || '' };
 }
 
-export function rewriteBlobImagesToRelative(rootEl, used = new Set()) {
+export function rewriteBlobImagesToRelative(rootEl, documentURL) {
   restoreResolvedImageSources(rootEl);
+  const folder = assetFolderPath(documentURL);
+  const used = new Set();
   const mapping = [];
   const imgs = rootEl.querySelectorAll('img[src^="blob:"]');
   for (const img of imgs) {
@@ -99,11 +102,11 @@ export function rewriteBlobImagesToRelative(rootEl, used = new Set()) {
     let { stem, ext } = splitExt(baseName);
     if (!ext) ext = extFromType(file?.type || storedType);
     const finalBase = `${stem}${ext}`;
-    let candidate = `media/images/${finalBase}`;
+    let candidate = `${folder}media/images/${finalBase}`;
     let n = 1;
     while (used.has(candidate)) {
       n += 1;
-      candidate = `media/images/${stem}-${n}${ext}`;
+      candidate = `${folder}media/images/${stem}-${n}${ext}`;
     }
     used.add(candidate);
     const alt = img.getAttribute('alt') || '';
@@ -124,7 +127,7 @@ export function defaultImageTargetPath(file) {
   const baseName = sanitizeFilename(file?.name || 'image');
   let { stem, ext } = splitExt(baseName);
   if (!ext) ext = extFromType(file?.type);
-  return getBaseURL(Config.DocumentURL) + `media/images/${stem}${ext || ''}`;
+  return assetFolderURL(Config.DocumentURL) + `media/images/${stem}${ext || ''}`;
 }
 
 // A src that is not an absolute URL (nor data:/blob:) — a relative path.
@@ -161,6 +164,10 @@ export async function uploadImageFile(pathOrURL, file, options = {}, description
   const target = isRelativeTargetPath(pathOrURL)
     ? getBaseURL(Config.DocumentURL) + pathOrURL
     : pathOrURL;
+  if (assetFolderPath(Config.DocumentURL) && target.startsWith(assetFolderURL(Config.DocumentURL))) {
+    const unsaved = Config.Editor?.['new'] || Config.DocumentAction === 'new';
+    await ensureAssetFolder(Config.DocumentURL).catch(unsaved ? error => { throw error; } : offerAssetFolderAccess);
+  }
   const buffer = await file.arrayBuffer();
   const contentType = file.type || 'application/octet-stream';
   const response = await Config.Storage.put(target, buffer, contentType, null, options);
@@ -170,6 +177,13 @@ export async function uploadImageFile(pathOrURL, file, options = {}, description
 
 export async function uploadBlobAssets(storageIRI, mapping, options = {}) {
   if (!mapping.length) return [];
+  try {
+    await ensureAssetFolder(storageIRI);
+  }
+  catch (error) {
+    offerAssetFolderAccess(error).catch(() => {});
+    return [];
+  }
   const baseURL = getBaseURL(storageIRI);
   const tasks = mapping.map(async ({ blobURL, relativePath, file, contentType, alt, caption }) => {
     let blob = file;
@@ -185,6 +199,14 @@ export async function uploadBlobAssets(storageIRI, mapping, options = {}) {
     return response;
   });
   return Promise.allSettled(tasks);
+}
+
+async function offerAssetFolderAccess(error) {
+  if (error instanceof AssetFolderAccessError) {
+    const { showAssetFolderNotAllowed } = await import('../../ui/assetFolderAccess.js');
+    showAssetFolderNotAllowed(error);
+  }
+  throw error;
 }
 
 function isSignedInStorage(url) {

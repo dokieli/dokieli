@@ -19,6 +19,8 @@ import rdf from 'rdf-ext';
 import LinkHeader from "http-link-header";
 import { editNotAllowed, showEditNotAllowed } from './ui/editAccess.js';
 import { requestAccess as sendAccessRequest } from './accessRequest.js';
+import { assetFolderPath, ensureAssetFolder, syncAssetFolderAccess } from './assetFolder.js';
+import { showAssetFolderNotAllowed } from './ui/assetFolderAccess.js';
 import { addMissingInboxNotice, addSaveAsInboxNotice } from './ui/inboxNotice.js';
 import { i18n } from './i18n.js';
 import { getButtonHTML, updateButtons, setMenuButtonDisabled } from './ui/buttons.js';
@@ -1146,6 +1148,7 @@ export function showResourcePermissions(listenerEvent, iri) {
           }
 
           await getACLContext(documentURL).catch(error => { console.warn('dokieli: could not re-read the ACL', error); });
+          await syncAssetFolderAccess(documentURL);
 
           // Recipients come from the ACL at save time, so re-save to update the ciphertext
           if (Config.User.Keys?.Encryption?.Enabled && Config.User.Keys?.Encryption?.DocumentEncrypt) {
@@ -1823,6 +1826,7 @@ function showAccessModeSelection(node, id, accessSubject, subjectType, options) 
         .catch(error => { console.log(error); })
         //This also ensures that we track the current resource's effective ACL resource
         .then(() => getACLContext(documentURL).catch(error => { console.log(error); }))
+        .then(() => syncAssetFolderAccess(documentURL))
         .then(() => { removeProgressIndicator(e.target); });
     }
     else {
@@ -1854,6 +1858,7 @@ export async function ensureEncryptedDocumentACL(documentURL) {
     await applyACLPlan(planRevoke(ctx, Public));
     await getACLContext(documentURL);
   }
+  await syncAssetFolderAccess(documentURL);
 }
 
 //TODO: Check environment variable for issuerCondition information that's enforced per dokieli instance.
@@ -3689,7 +3694,7 @@ export async function saveAsDocument(e) {
 
     var blobImageMapping = [];
     if (hasUploadTarget()) {
-      blobImageMapping = rewriteBlobImagesToRelative(html);
+      blobImageMapping = rewriteBlobImagesToRelative(html, storageIRI);
     }
 
     var baseURLSelectionChecked = saveAsDocument.querySelector('input[name="base-url"]:checked');
@@ -3700,7 +3705,7 @@ export async function saveAsDocument(e) {
       const savedImages = new Set(blobImageMapping.map(({ relativePath }) => relativePath));
       nodes = [...html.querySelectorAll('head link, [src], object[data]')].filter(node => !savedImages.has(node.getAttribute('src')))
       var base = html.querySelector('head base[href]');
-      var baseOptions = {'baseURLType': baseURLType};
+      var baseOptions = {'baseURLType': baseURLType, 'prefix': assetFolderPath(storageIRI)};
       if (base) {
         baseOptions['iri'] = base.href;
       }
@@ -3732,7 +3737,10 @@ export async function saveAsDocument(e) {
         progress.parentNode.removeChild(progress)
 
         if (baseURLType == 'base-url-relative') {
-          copyRelativeResources(storageIRI, nodes)
+          ensureAssetFolder(storageIRI)
+            .then(() => copyRelativeResources(storageIRI, nodes, assetFolderPath(storageIRI)))
+            .then(results => results.filter(result => result.status === 'rejected').forEach(result => console.log('Could not copy an asset:', result.reason)))
+            .catch(showAssetFolderNotAllowed);
         }
 
         if (blobImageMapping.length) {

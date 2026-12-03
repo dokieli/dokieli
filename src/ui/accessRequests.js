@@ -24,6 +24,7 @@ import Config from '../config.js';
 import { i18n } from '../i18n.js';
 import { accessModeAllowed } from '../access.js';
 import { stripFragmentFromString } from '../uri.js';
+import { assetFolderURL } from '../assetFolder.js';
 import { domSanitize } from '../utils/sanitization.js';
 import { Icon } from './icons.js';
 
@@ -102,14 +103,15 @@ async function readAccessRequest(url, documentURL) {
   for (const { subject: activity } of dataset.match(null, ns.rdf.type, ns.as.Request)) {
     const actor = [...dataset.match(activity, ns.as.actor, null)][0]?.object.value;
     for (const { object } of dataset.match(activity, ns.as.object, null)) {
-      const accessTo = objectsOf(dataset, object, 'accessTo');
-      if (!accessTo.some(iri => stripFragmentFromString(iri) === documentURL)) continue;
+      const accessTo = objectsOf(dataset, object, 'accessTo').map(iri => stripFragmentFromString(iri));
+      const folder = accessTo.includes(assetFolderURL(documentURL));
+      if (!folder && !accessTo.includes(documentURL)) continue;
       const agent = objectsOf(dataset, object, 'agent')[0] || actor;
       const modes = objectsOf(dataset, object, 'mode')
         .map(iri => modeFromIRI(iri))
         .filter(mode => ['Read', 'Write', 'Append'].includes(mode));
       if (agent && modes.length) {
-        return { url, actor: actor || agent, agent, modes };
+        return { url, actor: actor || agent, agent, modes, folder };
       }
     }
   }
@@ -119,7 +121,7 @@ async function readAccessRequest(url, documentURL) {
 async function alreadyAllowed(request, documentURL) {
   try {
     const { getACLContext } = await import('../wac.js');
-    const ctx = await getACLContext(documentURL);
+    const ctx = await getACLContext(request.folder ? assetFolderURL(documentURL) : documentURL);
     const modes = modesFor(ctx, { type: 'agent', iri: request.agent });
     return request.modes.every(mode => modes.has(mode));
   }
@@ -147,7 +149,7 @@ async function showRequest(request, documentURL) {
   const { addMessageToLog, showActionMessage } = await import('../doc.js');
   const name = escapeHTML(await agentLabel(request.agent));
   const who = `<a href="${escapeHTML(request.agent)}" rel="noopener" target="_blank">${name}</a>`;
-  const key = request.modes.includes('Write') ? 'access-request.edit.span' : 'access-request.read.span';
+  const key = request.folder ? 'access-request.files.span' : request.modes.includes('Write') ? 'access-request.edit.span' : 'access-request.read.span';
   const text = i18n.t(`${key}.textContent`, { name: who, interpolation: { escapeValue: false } });
 
   addMessageToLog({ content: i18n.t(`${key}.textContent`, { name }), type: 'info' }, Config.MessageLog);
@@ -178,7 +180,15 @@ async function answer(item, request, documentURL, allow, name) {
     if (allow) {
       const { getACLContext, applyACLPlan } = await import('../wac.js');
       const ctx = await getACLContext(documentURL);
-      await applyACLPlan(planGrant(ctx, { type: 'agent', iri: request.agent }, request.modes));
+      const subject = { type: 'agent', iri: request.agent };
+      const granted = modesFor(ctx, subject);
+      if (!request.modes.every(mode => granted.has(mode))) {
+        await applyACLPlan(planGrant(ctx, subject, request.modes));
+        await getACLContext(documentURL);
+      }
+      const { ensureAssetFolder, syncAssetFolderAccess } = await import('../assetFolder.js');
+      if (request.folder) await ensureAssetFolder(documentURL);
+      await syncAssetFolderAccess(documentURL);
     }
   }
   catch (error) {

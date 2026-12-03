@@ -2396,7 +2396,7 @@ export async function updateMutableResource(url, data, options) {
   const inMarkdownMode = !!document.querySelector('[data-markdown-mode]');
   if (!data && hasUploadTarget() && !isMarkdownTarget(url) && !inMarkdownMode && document.querySelector('img[src^="blob:"]')) {
     const clone = document.documentElement.cloneNode(true);
-    blobImageMapping = rewriteBlobImagesToRelative(clone);
+    blobImageMapping = rewriteBlobImagesToRelative(clone, url);
     payload = { data: getDocument(clone, documentOptions), contentType: 'text/html' };
   } else {
     payload = getSavePayload(url, documentOptions);
@@ -4421,7 +4421,7 @@ export function setBaseURL(url, options) {
         }
         break;
       case 'base-url-relative':
-        url = matches[3].replace(/^\//g, '');
+        url = (options.prefix || '') + matches[3].replace(/^\//g, '');
 // console.log(url)
         break;
     }
@@ -4430,9 +4430,30 @@ export function setBaseURL(url, options) {
   return url;
 }
 
-export function copyRelativeResources(storageIRI, relativeNodes) {
+async function copyResource(fromURL, toURL, copied = new Set()) {
+  if (copied.has(fromURL)) return [];
+  copied.add(fromURL);
+  const response = await fetch(fromURL);
+  if (!response.ok) throw new Error('Could not fetch ' + fromURL + ': ' + response.status);
+  const contentType = (response.headers.get('Content-Type') || 'application/octet-stream').split(';')[0].trim();
+  if (contentType !== 'text/css') {
+    return [await Config.Storage.put(toURL, await response.arrayBuffer(), contentType)];
+  }
+  const css = await response.text();
+  const references = [...css.matchAll(/url\(\s*(['"]?)([^'")\s]+)\1\s*\)/g)]
+    .map(match => match[2])
+    .filter(reference => !/^([a-z][a-z0-9+.-]*:|\/\/|\/|#)/i.test(reference));
+  return Promise.all([
+    Config.Storage.put(toURL, css, contentType),
+    ...[...new Set(references)].map(reference => copyResource(new URL(reference, fromURL).href, new URL(reference, toURL).href, copied))
+  ]);
+}
+
+export function copyRelativeResources(storageIRI, relativeNodes, prefix = '') {
   var ref = '';
   var baseURL = getBaseURL(storageIRI);
+  var copies = [];
+  var copied = new Set();
 
   for (var i = 0; i < relativeNodes.length; i++) {
     var node = relativeNodes[i];
@@ -4449,6 +4470,9 @@ export function copyRelativeResources(storageIRI, relativeNodes) {
     }
 
     var fromURL = node.getAttribute(ref).trim();
+    if (prefix && fromURL.startsWith(prefix)) {
+      fromURL = fromURL.slice(prefix.length);
+    }
     var pathToFile = '';
     var s = fromURL.split(':')[0];
 
@@ -4458,19 +4482,21 @@ export function copyRelativeResources(storageIRI, relativeNodes) {
         var toURL = baseURL + fromURL.substr(2)
       }
       else if (fromURL.startsWith('/')) {
-        pathToFile = setBaseURL(fromURL, {'baseURLType': 'base-url-relative'});
+        pathToFile = setBaseURL(fromURL, {'baseURLType': 'base-url-relative', prefix});
         fromURL = document.location.origin + fromURL
         toURL = baseURL + pathToFile
       }
       else {
-        pathToFile = setBaseURL(fromURL, {'baseURLType': 'base-url-relative'});
+        pathToFile = setBaseURL(fromURL, {'baseURLType': 'base-url-relative', prefix});
         fromURL = getBaseURL(document.location.href) + fromURL
         toURL = baseURL + pathToFile
       }
 
-      Config.Storage.copy(fromURL, toURL);
+      copies.push(copyResource(fromURL, toURL, copied));
     }
   }
+
+  return Promise.allSettled(copies);
 }
 
 //TODO: Review grapoi
