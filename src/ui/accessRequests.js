@@ -187,6 +187,7 @@ async function showRequest(request, documentURL) {
       <p class="access-request">
       <button class="access-request-allow" data-i18n="access-request.allow.button" type="button">${i18n.t('access-request.allow.button.textContent')}</button>
       <button class="access-request-decline" data-i18n="access-request.decline.button" type="button">${i18n.t('access-request.decline.button.textContent')}</button>
+      <button class="access-request-ignore" data-i18n="access-request.ignore.button" title="${i18n.t('access-request.ignore.button.title')}" type="button">${i18n.t('access-request.ignore.button.textContent')}</button>
       </p>`,
     type: 'info',
     timer: null,
@@ -196,6 +197,28 @@ async function showRequest(request, documentURL) {
   if (!item) return;
   item.querySelector('.access-request-allow').addEventListener('click', () => answer(item, request, documentURL, true, name));
   item.querySelector('.access-request-decline').addEventListener('click', () => answer(item, request, documentURL, false, name));
+  item.querySelector('.access-request-ignore').addEventListener('click', () => ignore(item, request, name));
+}
+
+async function ignore(item, request, name) {
+  item.querySelectorAll('button').forEach(button => { button.disabled = true; });
+  const status = document.createElement('span');
+  status.className = 'progress';
+  status.setHTMLUnsafe(domSanitize(Icon[".fas.fa-circle-notch.fa-spin.fa-fw"]));
+  item.querySelector('.access-request').append(' ', status);
+
+  try {
+    await Config.Storage.delete(request.url);
+  }
+  catch (error) {
+    console.log('Could not remove the request from the inbox:', error);
+    status.setHTMLUnsafe(domSanitize(`${Icon[".fas.fa-times-circle.fa-fw"]} <span data-i18n="access-request.not-removed.span">${i18n.t('access-request.not-removed.span.textContent')}</span>`));
+    item.querySelectorAll('button').forEach(button => { button.disabled = false; });
+    return;
+  }
+
+  item.className = 'info';
+  item.setHTMLUnsafe(domSanitize(`${Icon[".fas.fa-circle-info"]} <span>${i18n.t('access-request.ignored.span.textContent', { name, interpolation: { escapeValue: false } })}</span>`));
 }
 
 async function answer(item, request, documentURL, allow, name) {
