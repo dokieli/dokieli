@@ -47,23 +47,26 @@ export function requestAccess(inbox, accessTo) {
   });
 }
 
-export function requestToSave(inbox, documentURL, files) {
-  const objectId = '#' + generateAttributeId();
+export function requestChanges(inbox, documentURL, { create = [], update = [], folder } = {}) {
   const agent = Config.User.IRI;
-  const fileItems = files.map(file => `<dd><a href="${file}" property="${ns.as.object.value}">${file}</a></dd>`).join('');
+  const intents = [
+    ...(create.length ? [{ type: ns.as.Create.value, label: 'Create', objects: create }] : []),
+    ...(update.length ? [{ type: ns.as.Update.value, label: 'Update', objects: update }] : []),
+    ...(folder ? [{ type: ns.as.Update.value, label: 'Update', objects: [folder] }] : [])
+  ].map(intent => ({ ...intent, id: '#' + generateAttributeId() }));
 
-  const statements = `<dl about="${objectId}">
-<dt>Object type</dt><dd><a about="${objectId}" href="${ns.as.Create.value}" typeof="${ns.as.Create.value}">Create</a></dd>
+  const statements = intents.map(({ id, type, label, objects }) => `<dl about="${id}">
+<dt>Object type</dt><dd><a about="${id}" href="${type}" typeof="${type}">${label}</a></dd>
 <dt>Actor</dt><dd><a href="${agent}" property="${ns.as.actor.value}">${agent}</a></dd>
-<dt>Files</dt>${fileItems}
+<dt>Objects</dt>${objects.map(object => `<dd><a href="${object}" property="${ns.as.object.value}">${object}</a></dd>`).join('')}
 <dt>Document</dt><dd><a href="${documentURL}" property="${ns.as.context.value}">${documentURL}</a></dd>
 </dl>
-`;
+`).join('');
 
   return notifyInbox({
     type: ['as:Request'],
     inbox,
-    object: objectId,
+    object: intents[0].id,
     statements,
   });
 }

@@ -102,14 +102,11 @@ export async function readAccessRequest(url, documentURL) {
 
   for (const { subject: activity } of dataset.match(null, ns.rdf.type, ns.as.Request)) {
     const actor = [...dataset.match(activity, ns.as.actor, null)][0]?.object.value;
+    const changes = changesIn(dataset, assetFolderURL(documentURL));
+    if (changes) {
+      return actor ? { url, actor, agent: actor, modes: ['Read', 'Write'], folder: true, changes } : null;
+    }
     for (const { object } of dataset.match(activity, ns.as.object, null)) {
-      if (dataset.match(object, ns.rdf.type, ns.as.Create).size) {
-        const files = [...dataset.match(object, ns.as.object, null)].map(q => q.object.value);
-        if (actor && files.length && files.every(file => file.startsWith(assetFolderURL(documentURL)))) {
-          return { url, actor, agent: actor, modes: ['Read', 'Write'], folder: true, files };
-        }
-        continue;
-      }
       const accessTo = objectsOf(dataset, object, 'accessTo').map(iri => stripFragmentFromString(iri));
       const folder = accessTo.includes(assetFolderURL(documentURL));
       if (!folder && !accessTo.includes(documentURL)) continue;
@@ -123,6 +120,22 @@ export async function readAccessRequest(url, documentURL) {
     }
   }
   return null;
+}
+
+function changesIn(dataset, folderURL) {
+  const changes = { create: [], update: [], folder: false };
+  let found = false;
+  for (const [type, kind] of [[ns.as.Create, 'create'], [ns.as.Update, 'update']]) {
+    for (const { subject } of dataset.match(null, ns.rdf.type, type)) {
+      for (const { object } of dataset.match(subject, ns.as.object, null)) {
+        found = true;
+        if (!object.value.startsWith(folderURL)) return null;
+        if (object.value === folderURL) changes.folder = true;
+        else changes[kind].push(object.value);
+      }
+    }
+  }
+  return found ? changes : null;
 }
 
 async function alreadyAllowed(request, documentURL) {
@@ -156,15 +169,21 @@ async function showRequest(request, documentURL) {
   const { addMessageToLog, showActionMessage } = await import('../doc.js');
   const name = escapeHTML(await agentLabel(request.agent));
   const who = `<a href="${escapeHTML(request.agent)}" rel="noopener" target="_blank">${name}</a>`;
-  const key = request.folder ? 'access-request.files.span' : request.modes.includes('Write') ? 'access-request.edit.span' : 'access-request.read.span';
-  const text = i18n.t(`${key}.textContent`, { name: who, interpolation: { escapeValue: false } });
-  const files = request.files?.length
-    ? `<ul>${request.files.map(file => `<li><a href="${escapeHTML(file)}" rel="noopener" target="_blank">${escapeHTML(file)}</a></li>`).join('')}</ul>`
-    : '';
+  const list = files => `<ul>${files.map(file => `<li><a href="${escapeHTML(file)}" rel="noopener" target="_blank">${escapeHTML(file)}</a></li>`).join('')}</ul>`;
+  const folderURL = escapeHTML(assetFolderURL(documentURL));
+  const folderLink = `<a href="${folderURL}" rel="noopener" target="_blank">${folderURL}</a>`;
+  const { changes } = request;
+  const parts = [];
+  if (changes?.create.length) parts.push(['access-request.files.span', list(changes.create)]);
+  if (changes?.update.length) parts.push(['access-request.change-files.span', list(changes.update)]);
+  if (changes?.folder || (request.folder && !changes)) parts.push(['access-request.change-folder.span', '']);
+  if (!parts.length) parts.push([request.modes.includes('Write') ? 'access-request.edit.span' : 'access-request.read.span', '']);
+  const key = parts[0][0];
+  const text = parts.map(([partKey, files]) => `<p>${i18n.t(`${partKey}.textContent`, { name: who, folder: folderLink, interpolation: { escapeValue: false } })}</p>${files}`).join('');
 
-  addMessageToLog({ content: i18n.t(`${key}.textContent`, { name }), type: 'info' }, Config.MessageLog);
+  addMessageToLog({ content: i18n.t(`${key}.textContent`, { name, folder: assetFolderURL(documentURL) }), type: 'info' }, Config.MessageLog);
   const id = showActionMessage(document.body, {
-    content: `<p>${text}</p>${files}
+    content: `${text}
       <p class="access-request">
       <button class="access-request-allow" data-i18n="access-request.allow.button" type="button">${i18n.t('access-request.allow.button.textContent')}</button>
       <button class="access-request-decline" data-i18n="access-request.decline.button" type="button">${i18n.t('access-request.decline.button.textContent')}</button>

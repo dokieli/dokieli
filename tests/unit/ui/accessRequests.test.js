@@ -24,6 +24,10 @@ const request = files => `@prefix as: <https://www.w3.org/ns/activitystreams#>.
 
 const resources = {
   'https://alice.example/inbox/save': request(['https://alice.example/notes/trip/media/images/map.png', 'https://alice.example/notes/trip/media/css/basic.css']),
+  'https://alice.example/inbox/change': `@prefix as: <https://www.w3.org/ns/activitystreams#>.
+<#request> a as:Request; as:actor <https://bob.example/profile#me>; as:object <#files>.
+<#files> a as:Update; as:object <https://alice.example/notes/trip/media/images/map.png>.
+<#folder> a as:Update; as:object <https://alice.example/notes/trip/>.`,
   'https://alice.example/inbox/elsewhere': request(['https://alice.example/notes/other.png'])
 };
 
@@ -40,7 +44,13 @@ describe('requests to save files for a document', () => {
     const result = await readAccessRequest('https://alice.example/inbox/save', 'https://alice.example/notes/trip.html');
 
     expect(result).toMatchObject({ agent: 'https://bob.example/profile#me', modes: ['Read', 'Write'], folder: true });
-    expect(result.files).toEqual(['https://alice.example/notes/trip/media/images/map.png', 'https://alice.example/notes/trip/media/css/basic.css']);
+    expect(result.changes).toEqual({ create: ['https://alice.example/notes/trip/media/images/map.png', 'https://alice.example/notes/trip/media/css/basic.css'], update: [], folder: false });
+  });
+
+  it('read changes to existing files and to the folder as such', async () => {
+    const result = await readAccessRequest('https://alice.example/inbox/change', 'https://alice.example/notes/trip.html');
+
+    expect(result.changes).toEqual({ create: [], update: ['https://alice.example/notes/trip/media/images/map.png'], folder: true });
   });
 
   it('are left alone when a file is outside the folder of the document', async () => {

@@ -709,6 +709,14 @@ export function showActionMessage(node, message, options = {}) {
   return id;
 }
 
+export function removeActionMessage(id) {
+  const item = id && document.getElementById(id);
+  if (!item) return;
+  const aside = item.closest('#document-action-message');
+  item.remove();
+  if (aside && !aside.querySelector('ul[aria-live] > li')) aside.remove();
+}
+
 export function insertDocumentLevelHTML(rootNode, h, options) {
   rootNode = rootNode || document;
   options = options || {};
@@ -2413,7 +2421,7 @@ export async function updateMutableResource(url, data, options) {
   return Config.Storage.save(url, null, data, options)
     .then(async (resolved) => {
       if (blobImageMapping.length) {
-        keepUploadedBlobAssets(blobImageMapping, await uploadBlobAssets(url, blobImageMapping));
+        keepUploadedBlobAssets(blobImageMapping, await uploadBlobAssets(url, blobImageMapping), url);
       }
       handleActionMessage(resolved);
       import('./documentInbox.js').then(({ syncInboxMetadata }) => syncInboxMetadata(url, data));

@@ -17,12 +17,20 @@ limitations under the License.
 
 import Config from '../config.js';
 import { i18n } from '../i18n.js';
-import { AssetFolderAccessError } from '../assetFolder.js';
+import { AssetFolderAccessError, assetFolderURL } from '../assetFolder.js';
 import { domSanitize } from '../utils/sanitization.js';
 import { Icon } from './icons.js';
 
 const shown = new Map();
-const pendingFiles = new Map();
+const pendingChanges = new Map();
+
+export function takeAssetFolderMessage(documentURL) {
+  const folderURL = assetFolderURL(documentURL);
+  const id = shown.get(folderURL);
+  shown.delete(folderURL);
+  pendingChanges.delete(folderURL);
+  return id;
+}
 
 export async function showAssetFolderNotAllowed(error) {
   if (!(error instanceof AssetFolderAccessError)) {
@@ -31,8 +39,11 @@ export async function showAssetFolderNotAllowed(error) {
   }
 
   const { folderURL, documentURL } = error;
-  if (!pendingFiles.has(folderURL)) pendingFiles.set(folderURL, new Set());
-  error.files.forEach(file => pendingFiles.get(folderURL).add(file));
+  if (!pendingChanges.has(folderURL)) pendingChanges.set(folderURL, { create: new Set(), update: new Set(), folder: false });
+  const pending = pendingChanges.get(folderURL);
+  error.changes.create.forEach(file => pending.create.add(file));
+  error.changes.update.forEach(file => pending.update.add(file));
+  pending.folder = pending.folder || error.changes.folder;
   if (shown.has(folderURL) && (shown.get(folderURL) === null || document.getElementById(shown.get(folderURL)))) return;
   shown.set(folderURL, null);
 
@@ -75,13 +86,19 @@ async function sendRequest(button, documentURL, folderURL) {
     status.setHTMLUnsafe(domSanitize(`${Icon[icon]} <span data-i18n="${key}">${i18n.t(`${key}.textContent`)}</span>`));
   };
 
-  const { requestToSave } = await import('../accessRequest.js');
+  const { requestChanges } = await import('../accessRequest.js');
   try {
     const { watchAccessAnswers } = await import('./accessAnswers.js');
     await watchAccessAnswers();
-    const files = [...pendingFiles.get(folderURL)];
-    await requestToSave(button.dataset.inbox, documentURL, files.length ? files : [folderURL]);
+    const pending = pendingChanges.get(folderURL);
+    const changes = (pending.folder || !(pending.create.size || pending.update.size))
+      ? { create: [], update: [], folder: folderURL }
+      : { create: [...pending.create], update: [...pending.update] };
+    await requestChanges(button.dataset.inbox, documentURL, changes);
     show(".fas.fa-check-circle.fa-fw", 'edit-access.request-access.sent.span');
+    const { removeActionMessage } = await import('../doc.js');
+    const item = button.closest('li');
+    setTimeout(() => removeActionMessage(item?.id), 3000);
   }
   catch (error) {
     console.log('Error notifying the inbox:', error);

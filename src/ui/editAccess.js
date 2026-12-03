@@ -104,6 +104,8 @@ async function sendAccessRequest(button) {
       const icon = item.querySelector(':scope > svg');
       if (icon) icon.outerHTML = domSanitize(buttonIcons.success.icon);
     }
+    const { removeActionMessage } = await import('../doc.js');
+    setTimeout(() => removeActionMessage(item?.id), 3000);
   }
   catch (error) {
     console.log('Error notifying the inbox:', error);

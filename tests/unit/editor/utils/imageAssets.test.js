@@ -19,6 +19,8 @@ import { describe, it, expect, vi } from 'vitest';
 import Config from '../../../../src/config.js';
 import { registerBlobAsset, rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, resolveAuthenticatedImages, restoreResolvedImageSources } from '../../../../src/editor/utils/imageAssets.js';
 import { ImageResizeView } from '../../../../src/editor/nodeviews/imageResize.js';
+import { schema } from '../../../../src/editor/schema/base.js';
+import { EditorState } from 'prosemirror-state';
 
 const showAssetFolderNotAllowed = vi.fn();
 vi.mock('../../../../src/ui/assetFolderAccess.js', () => ({ showAssetFolderNotAllowed: (...args) => showAssetFolderNotAllowed(...args) }));
@@ -29,19 +31,35 @@ vi.mock('../../../../src/graph.js', async (importOriginal) => ({
 }));
 
 describe('uploadBlobAssets', () => {
-  it('offers to ask for saving the images it was not allowed to save', async () => {
+  it('asks to add the images it was not allowed to save, and to change the folder when it cannot tell', async () => {
     const refused = Object.assign(new Error('Forbidden'), { status: 403 });
-    Config.Storage = { ...Config.Storage, head: vi.fn(async () => new Response(null, { status: 200 })), put: vi.fn(async () => { throw refused; }) };
+    const head = vi.fn(async url => {
+      if (url.endsWith('/trip/') || url.endsWith('.png') && url.includes('old')) return new Response(null, { status: 200 });
+      if (url.includes('hidden')) throw Object.assign(new Error('Forbidden'), { status: 403 });
+      throw Object.assign(new Error('Not found'), { status: 404 });
+    });
+    Config.Storage = { ...Config.Storage, head, put: vi.fn(async () => { throw refused; }) };
     registerBlobAsset('blob:https://alice.example/4', { name: 'map.png', type: 'image/png', arrayBuffer: async () => new ArrayBuffer(1) });
+    registerBlobAsset('blob:https://alice.example/6', { name: 'old.png', type: 'image/png', arrayBuffer: async () => new ArrayBuffer(1) });
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
     const root = document.createElement('div');
-    root.innerHTML = '<img src="blob:https://alice.example/4" />';
+    root.innerHTML = '<img src="blob:https://alice.example/4" /><img src="blob:https://alice.example/6" /><img src="blob:https://alice.example/gone" />';
 
-    await uploadBlobAssets('https://bob.example/notes/trip.html', rewriteBlobImagesToRelative(root, 'https://bob.example/notes/trip.html'));
+    const results = await uploadBlobAssets('https://bob.example/notes/trip.html', rewriteBlobImagesToRelative(root, 'https://bob.example/notes/trip.html'));
 
     await vi.waitFor(() => expect(showAssetFolderNotAllowed).toHaveBeenCalled());
-    const [error] = showAssetFolderNotAllowed.mock.calls[0];
+    const [error] = showAssetFolderNotAllowed.mock.calls.at(-1);
     expect(error.documentURL).toBe('https://bob.example/notes/trip.html');
-    expect(error.files).toEqual(['https://bob.example/notes/trip/media/images/map.png']);
+    expect(error.changes).toEqual({ create: ['https://bob.example/notes/trip/media/images/map.png'], update: ['https://bob.example/notes/trip/media/images/old.png'], folder: false });
+    expect(results[2].status).toBe('rejected');
+
+    showAssetFolderNotAllowed.mockClear();
+    registerBlobAsset('blob:https://alice.example/7', { name: 'hidden.png', type: 'image/png', arrayBuffer: async () => new ArrayBuffer(1) });
+    root.innerHTML = '<img src="blob:https://alice.example/7" />';
+    await uploadBlobAssets('https://bob.example/notes/trip.html', rewriteBlobImagesToRelative(root, 'https://bob.example/notes/trip.html'));
+    await vi.waitFor(() => expect(showAssetFolderNotAllowed).toHaveBeenCalled());
+    expect(showAssetFolderNotAllowed.mock.calls[0][0].changes).toEqual({ create: [], update: [], folder: true });
+    vi.restoreAllMocks();
   });
 
   it('describes each uploaded image with its alt and caption in its describedby resource', async () => {
@@ -127,6 +145,20 @@ describe('resolveAuthenticatedImages', () => {
 });
 
 describe('keepUploadedBlobAssets', () => {
+  it('gives the images in the editor their saved address, so shared editing does not keep the local copy', () => {
+    registerBlobAsset('blob:https://alice.example/5', { name: 'boat.png', type: 'image/png' });
+    const img = schema.nodes.img.create({ originalAttributes: { alt: 'A boat', src: 'blob:https://alice.example/5' } });
+    let state = EditorState.create({ schema, doc: schema.nodes.doc.create(null, schema.nodes.p.create(null, img)) });
+    Config.Editor = { editorView: { get state() { return state; }, dispatch: tr => { state = state.apply(tr); } } };
+    Config.DocumentURL = 'https://alice.example/notes/trip.html';
+    const root = document.createElement('div');
+    root.innerHTML = '<img src="blob:https://alice.example/5" />';
+
+    keepUploadedBlobAssets(rewriteBlobImagesToRelative(root, Config.DocumentURL), [{ status: 'fulfilled' }], Config.DocumentURL);
+
+    expect(state.doc.firstChild.firstChild.attrs.originalAttributes).toEqual({ alt: 'A boat', src: 'trip/media/images/boat.png' });
+  });
+
   it('keeps showing uploaded images and saves them at their uploaded address next time', () => {
     registerBlobAsset('blob:https://alice.example/2', { name: 'cat.png', type: 'image/png' });
     registerBlobAsset('blob:https://alice.example/3', { name: 'dog.png', type: 'image/png' });

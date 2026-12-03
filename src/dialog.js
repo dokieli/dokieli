@@ -20,7 +20,6 @@ import LinkHeader from "http-link-header";
 import { editNotAllowed, showEditNotAllowed } from './ui/editAccess.js';
 import { requestAccess as sendAccessRequest } from './accessRequest.js';
 import { assetFolderPath, assetFolderURL, ensureAssetFolder, syncAssetFolderAccess } from './assetFolder.js';
-import { showAssetFolderNotAllowed } from './ui/assetFolderAccess.js';
 import { addMissingInboxNotice, addSaveAsInboxNotice } from './ui/inboxNotice.js';
 import { i18n } from './i18n.js';
 import { getButtonHTML, updateButtons, setMenuButtonDisabled } from './ui/buttons.js';
@@ -61,7 +60,7 @@ import { setupResourceBrowser, attachBrowseStoragePopup } from './ui/resourceBro
 import { buttonSubscribeNotificationChannel, getCommunicationOptions } from './ui/notificationChannels.js';
 import { csvStringToJson, jsonToHtmlTableString } from './csv.js';
 import { restoreYjsContent, addYjsVersion, getYjsVersions, getYjsVersionsFromIDB, getCurrentVersionKey, onYjsVersionsChanged } from "./editor/editor.js";
-import { rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, hasUploadTarget, resolveAuthenticatedImages } from "./editor/utils/imageAssets.js";
+import { rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, hasUploadTarget, resolveAuthenticatedImages, offerToSave } from "./editor/utils/imageAssets.js";
 import { createKeystore, unlockKeystore, isUnlocked, getSessionKid, getSessionPublicKey, hasKeystore, publishPublicKeyToProfile, getAgentEncryptionKey, exportKeyDocument, exportKeyDocuments, exportKeyPair, importKeyDocuments, importPrivateKeyPEM, verifyPassphrase, hasAnyKeys, listKeys, KEY_AGREEMENT, ASSERTION } from './keystore.js';
 
 const versionItemCache = new Map();
@@ -3740,16 +3739,13 @@ export async function saveAsDocument(e) {
           ensureAssetFolder(storageIRI)
             .then(() => copyRelativeResources(storageIRI, nodes, assetFolderPath(storageIRI)))
             .then(results => results.filter(result => result.status === 'rejected').forEach(result => console.log('Could not copy an asset:', result.reason)))
-            .catch(error => {
-              error.files = nodes
-                .map(node => new URL(node.getAttribute(node.hasAttribute('href') ? 'href' : node.hasAttribute('data') ? 'data' : 'src'), storageIRI).href)
-                .filter(file => file.startsWith(assetFolderURL(storageIRI)));
-              showAssetFolderNotAllowed(error);
-            });
+            .catch(error => offerToSave(storageIRI, nodes
+              .map(node => new URL(node.getAttribute(node.hasAttribute('href') ? 'href' : node.hasAttribute('data') ? 'data' : 'src'), storageIRI).href)
+              .filter(file => file.startsWith(assetFolderURL(storageIRI))), error));
         }
 
         if (blobImageMapping.length) {
-          keepUploadedBlobAssets(blobImageMapping, await uploadBlobAssets(storageIRI, blobImageMapping));
+          keepUploadedBlobAssets(blobImageMapping, await uploadBlobAssets(storageIRI, blobImageMapping), storageIRI);
         }
 
         let url = response.headers?.get?.('Location') || response.url || storageIRI

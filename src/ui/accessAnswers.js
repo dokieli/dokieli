@@ -101,19 +101,21 @@ async function showAnswer(item) {
   markShown(item);
 
   const target = escapeHTML(answer.target);
-  const options = {};
-  if (answer.accepted && stripFragmentFromString(Config.DocumentURL || '') === answer.target) {
-    const { mayEditNow } = await import('../collab.js');
-    await mayEditNow(answer.target).catch(() => {});
-    const { takeEditNotAllowedMessage } = await import('./editAccess.js');
-    const clearId = takeEditNotAllowedMessage();
-    if (clearId) options.clearId = clearId;
+  const { addMessageToLog, removeActionMessage, showActionMessage } = await import('../doc.js');
+  if (answer.accepted) {
+    const { takeAssetFolderMessage } = await import('./assetFolderAccess.js');
+    removeActionMessage(takeAssetFolderMessage(answer.target));
+    if (stripFragmentFromString(Config.DocumentURL || '') === answer.target) {
+      const { mayEditNow } = await import('../collab.js');
+      await mayEditNow(answer.target).catch(() => {});
+      const { takeEditNotAllowedMessage } = await import('./editAccess.js');
+      removeActionMessage(takeEditNotAllowedMessage());
+    }
   }
 
-  const { addMessageToLog, showActionMessage } = await import('../doc.js');
   const key = answer.accepted ? 'access-request.reply.allowed' : 'access-request.reply.declined';
   const type = answer.accepted ? 'success' : 'info';
   addMessageToLog({ content: i18n.t(`${key}.textContent`, { document: answer.target }), type }, Config.MessageLog);
   const text = i18n.t(`${key}.textContent`, { document: `<a href="${target}" rel="noopener" target="_blank">${target}</a>`, interpolation: { escapeValue: false } });
-  showActionMessage(document.body, { content: `<span>${text}</span>`, type, timer: null }, options);
+  showActionMessage(document.body, { content: `<span>${text}</span>`, type, timer: null });
 }

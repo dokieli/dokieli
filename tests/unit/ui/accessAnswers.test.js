@@ -50,8 +50,14 @@ vi.mock('../../../src/userInbox.js', () => ({
 }));
 
 const showActionMessage = vi.fn();
+const removeActionMessage = vi.fn();
+
+vi.mock('../../../src/ui/assetFolderAccess.js', () => ({
+  takeAssetFolderMessage: vi.fn(url => url === 'https://friend.example/notes/article/' ? 'cannot-save' : undefined)
+}));
 vi.mock('../../../src/doc.js', () => ({
   addMessageToLog: vi.fn(),
+  removeActionMessage: (...args) => removeActionMessage(...args),
   showActionMessage: (...args) => showActionMessage(...args)
 }));
 
@@ -68,6 +74,7 @@ describe('answers to access requests', () => {
     expect(type).toBe('success');
     expect(content).toContain('href="https://friend.example/notes/article/"');
     expect(content).not.toContain('onerror');
+    expect(removeActionMessage).toHaveBeenCalledWith('cannot-save');
     expect(localStorage.getItem('dokieli:shown-access-answers')).toContain(`${inbox}accepted`);
   });
 });

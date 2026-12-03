@@ -23,12 +23,13 @@ import { getBaseURL } from './uri.js';
 import { generateUUID } from './util.js';
 
 export class AssetFolderAccessError extends Error {
-  constructor(documentURL, folderURL, cause) {
-    super('Cannot create ' + folderURL, { cause });
+  constructor(documentURL, folderURL, cause, missing = false) {
+    super('Cannot save in ' + folderURL, { cause });
     this.name = 'AssetFolderAccessError';
     this.documentURL = documentURL;
     this.folderURL = folderURL;
-    this.files = [];
+    this.missing = missing;
+    this.changes = { create: [], update: [], folder: false };
   }
 }
 
@@ -53,9 +54,9 @@ function hasFolders(url) {
   return !Config.Storage?.backend?.('gitforge')?.matches(new URL(url).host);
 }
 
-async function folderStatus(folderURL) {
+export async function resourceStatus(url) {
   try {
-    await Config.Storage.head(folderURL);
+    await Config.Storage.head(url);
     return 200;
   }
   catch (error) {
@@ -110,7 +111,7 @@ export function ensureAssetFolder(documentURL) {
 }
 
 async function createAssetFolder(documentURL, folderURL) {
-  const status = await folderStatus(folderURL);
+  const status = await resourceStatus(folderURL);
   if (status >= 200 && status < 300) return folderURL;
   if (status !== 404) throw new AssetFolderAccessError(documentURL, folderURL);
 
@@ -118,7 +119,7 @@ async function createAssetFolder(documentURL, folderURL) {
     await Config.Storage.put(folderURL, '', 'text/turtle');
   }
   catch (error) {
-    throw new AssetFolderAccessError(documentURL, folderURL, error);
+    throw new AssetFolderAccessError(documentURL, folderURL, error, true);
   }
 
   try {
@@ -126,7 +127,7 @@ async function createAssetFolder(documentURL, folderURL) {
   }
   catch (error) {
     await Config.Storage.delete(folderURL).catch(() => {});
-    throw new AssetFolderAccessError(documentURL, folderURL, error);
+    throw new AssetFolderAccessError(documentURL, folderURL, error, true);
   }
 
   return folderURL;
@@ -134,7 +135,7 @@ async function createAssetFolder(documentURL, folderURL) {
 
 export async function syncAssetFolderAccess(documentURL) {
   const folderURL = assetFolderURL(documentURL);
-  if (!hasFolders(folderURL) || (await folderStatus(folderURL)) === 404) return;
+  if (!hasFolders(folderURL) || (await resourceStatus(folderURL)) === 404) return;
   await copyDocumentAccess(documentURL, folderURL)
     .catch(error => console.log('Could not give ' + folderURL + ' the access of ' + documentURL, error));
 }

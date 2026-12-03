@@ -19,7 +19,7 @@ import Config from '../../config.js';
 import { getBaseURL } from '../../uri.js';
 import { getLinkRelationFromHead } from '../../graph.js';
 import { turtleString } from '../../util.js';
-import { AssetFolderAccessError, assetFolderPath, assetFolderURL, ensureAssetFolder } from '../../assetFolder.js';
+import { AssetFolderAccessError, assetFolderPath, assetFolderURL, ensureAssetFolder, resourceStatus } from '../../assetFolder.js';
 
 const blobAssets = new Map();
 
@@ -37,10 +37,29 @@ export function getBlobAsset(blobURL) {
   return blobAssets.get(blobURL);
 }
 
-export function keepUploadedBlobAssets(mapping, results) {
+export function keepUploadedBlobAssets(mapping, results, storageIRI) {
+  const saved = new Map();
   mapping.forEach(({ blobURL, relativePath }, i) => {
-    if (results[i]?.status === 'fulfilled') registerAuthResolvedBlob(blobURL, relativePath);
+    if (results[i]?.status !== 'fulfilled') return;
+    const address = storageIRI && storageIRI !== Config.DocumentURL ? getBaseURL(storageIRI) + relativePath : relativePath;
+    registerAuthResolvedBlob(blobURL, address);
+    resolvedImages.set(new URL(address, storageIRI || document.baseURI).href, Promise.resolve(blobURL));
+    saved.set(blobURL, address);
   });
+  useSavedImageAddresses(saved);
+}
+
+function useSavedImageAddresses(saved) {
+  const view = Config.Editor?.editorView;
+  if (!saved.size || !view || view.isDestroyed) return;
+  const tr = view.state.tr;
+  view.state.doc.descendants((node, pos) => {
+    const attributes = node.attrs?.originalAttributes;
+    if (node.type.name === 'img' && saved.has(attributes?.src)) {
+      tr.setNodeMarkup(pos, null, { ...node.attrs, originalAttributes: { ...attributes, src: saved.get(attributes.src) } });
+    }
+  });
+  if (tr.docChanged) view.dispatch(tr);
 }
 
 export function hasUploadTarget() {
@@ -187,19 +206,19 @@ export async function uploadBlobAssets(storageIRI, mapping, options = {}) {
   if (!mapping.length) return [];
   const baseURL = getBaseURL(storageIRI);
   const targets = mapping.map(({ relativePath }) => baseURL + relativePath);
+  const blobs = await Promise.all(mapping.map(({ blobURL, file }) => file || fetch(blobURL).then(r => r.blob()).catch(() => null)));
+  const available = targets.filter((target, i) => blobs[i]);
+  if (!available.length) return mapping.map(() => ({ status: 'rejected', reason: new Error('No longer available') }));
   try {
     await ensureAssetFolder(storageIRI);
   }
   catch (error) {
-    offerToSave(storageIRI, targets, error);
+    offerToSave(storageIRI, available, error);
     return [];
   }
-  const tasks = mapping.map(async ({ blobURL, file, contentType, alt, caption }, i) => {
-    let blob = file;
-    if (!blob) {
-      const r = await fetch(blobURL);
-      blob = await r.blob();
-    }
+  const tasks = mapping.map(async ({ contentType, alt, caption }, i) => {
+    const blob = blobs[i];
+    if (!blob) throw new Error('No longer available: ' + mapping[i].blobURL);
     const buffer = await blob.arrayBuffer();
     const resolvedType = blob.type || contentType || 'application/octet-stream';
     const response = await Config.Storage.put(targets[i], buffer, resolvedType, null, options);
@@ -217,12 +236,27 @@ function isNotAllowed(error) {
   return status === 401 || status === 403;
 }
 
-function offerToSave(documentURL, files, error) {
-  const notAllowed = error instanceof AssetFolderAccessError ? error : new AssetFolderAccessError(documentURL, assetFolderURL(documentURL), error);
-  if (!error || error instanceof AssetFolderAccessError || isNotAllowed(error)) {
-    notAllowed.files = files;
-    import('../../ui/assetFolderAccess.js').then(({ showAssetFolderNotAllowed }) => showAssetFolderNotAllowed(notAllowed));
+async function changesTo(files) {
+  const statuses = await Promise.all(files.map(resourceStatus));
+  if (statuses.some(status => status !== 404 && (status < 200 || status >= 300))) {
+    return { create: [], update: [], folder: true };
   }
+  return {
+    create: files.filter((file, i) => statuses[i] === 404),
+    update: files.filter((file, i) => statuses[i] !== 404),
+    folder: false
+  };
+}
+
+export async function offerToSave(documentURL, files, error) {
+  if (error && !(error instanceof AssetFolderAccessError) && !isNotAllowed(error)) {
+    console.log('Could not save the images and files of the document:', error);
+    return;
+  }
+  const notAllowed = error instanceof AssetFolderAccessError ? error : new AssetFolderAccessError(documentURL, assetFolderURL(documentURL), error);
+  notAllowed.changes = notAllowed.missing ? { create: files, update: [], folder: false } : await changesTo(files);
+  const { showAssetFolderNotAllowed } = await import('../../ui/assetFolderAccess.js');
+  showAssetFolderNotAllowed(notAllowed);
 }
 
 function isSignedInStorage(url) {
