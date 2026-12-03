@@ -87,18 +87,12 @@ export function describeBlobAsset(blobURL) {
 }
 
 export function rewriteBlobImagesToRelative(rootEl, used = new Set()) {
+  restoreResolvedImageSources(rootEl);
   const mapping = [];
   const imgs = rootEl.querySelectorAll('img[src^="blob:"]');
   for (const img of imgs) {
     const src = img.getAttribute('src');
-    const entry = blobAssets.get(src);
-
-    if (entry?.kind === 'auth') {
-      img.setAttribute('src', entry.originalSrc);
-      continue;
-    }
-
-    const file = entry?.file;
+    const file = blobAssets.get(src)?.file;
     const storedName = img.getAttribute('data-original-filename') || '';
     const storedType = img.getAttribute('data-content-type') || '';
     const baseName = sanitizeFilename(file?.name || storedName || 'image');
@@ -209,35 +203,55 @@ function loadsWithoutSignIn(img) {
   });
 }
 
-export async function resolveAuthenticatedImages(rootEl) {
+const resolvedImages = new Map();
+
+async function resolveImage(img, original) {
+  if (!original || original.startsWith('blob:') || original.startsWith('data:')) return null;
+  let absolute;
+  try {
+    absolute = new URL(original, document.baseURI).href;
+  } catch {
+    return null;
+  }
   const gitforge = Config.Storage?.backend?.('gitforge');
-  const imgs = Array.from(rootEl.querySelectorAll('img[src]'));
-  await Promise.all(imgs.map(async (img) => {
-    const original = img.getAttribute('src');
-    if (!original || original.startsWith('blob:') || original.startsWith('data:')) return;
-    let absolute;
-    try {
-      absolute = new URL(original, document.baseURI).href;
-    } catch {
-      return;
-    }
-    let host;
-    try { host = new URL(absolute).host; } catch { return; }
-    let fetchImage;
-    if (gitforge?.matches(host)) {
-      fetchImage = () => gitforge.get(absolute);
-    }
-    else if (isSignedInStorage(absolute) && !(await loadsWithoutSignIn(img))) {
-      fetchImage = () => Config.Storage.get(absolute, { 'Accept': 'image/*' });
-    }
-    if (!fetchImage) return;
-    try {
-      const response = await fetchImage();
-      if (!response.ok) return;
-      const blob = await response.blob();
-      const blobURL = URL.createObjectURL(blob);
-      img.src = blobURL;
-      registerAuthResolvedBlob(blobURL, original);
-    } catch {}
-  }));
+  let fetchImage;
+  if (gitforge?.matches(new URL(absolute).host)) {
+    fetchImage = () => gitforge.get(absolute);
+  }
+  else if (isSignedInStorage(absolute) && (resolvedImages.has(absolute) || !(await loadsWithoutSignIn(img)))) {
+    fetchImage = () => Config.Storage.get(absolute, { 'Accept': 'image/*' });
+  }
+  if (!fetchImage) return null;
+  if (!resolvedImages.has(absolute)) {
+    resolvedImages.set(absolute, fetchImage()
+      .then(async response => {
+        if (!response.ok) return null;
+        const blobURL = URL.createObjectURL(await response.blob());
+        registerAuthResolvedBlob(blobURL, original);
+        return blobURL;
+      })
+      .catch(() => null)
+      .then(blobURL => {
+        if (!blobURL) resolvedImages.delete(absolute);
+        return blobURL;
+      }));
+  }
+  return resolvedImages.get(absolute);
+}
+
+export async function showResolvedImage(img) {
+  const original = img.getAttribute('src');
+  const blobURL = await resolveImage(img, original);
+  if (blobURL && img.getAttribute('src') === original) img.setAttribute('src', blobURL);
+}
+
+export async function resolveAuthenticatedImages(rootEl) {
+  await Promise.all(Array.from(rootEl.querySelectorAll('img[src]')).map(showResolvedImage));
+}
+
+export function restoreResolvedImageSources(rootEl) {
+  rootEl.querySelectorAll('img[src^="blob:"]').forEach(img => {
+    const entry = blobAssets.get(img.getAttribute('src'));
+    if (entry?.kind === 'auth') img.setAttribute('src', entry.originalSrc);
+  });
 }

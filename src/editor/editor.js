@@ -32,6 +32,7 @@ import { refreshDocumentAnchors } from "../ui/anchors.js";
 import { documentStructurePlugin } from "./plugins/documentStructure.js";
 import { slideshowDecorationsPlugin } from "./plugins/slideshowDecorations.js";
 import { ImageResizeView } from "./nodeviews/imageResize.js";
+import { restoreResolvedImageSources, resolveAuthenticatedImages } from "./utils/imageAssets.js";
 import { DetailsView } from "./nodeviews/details.js";
 import { InputView } from "./nodeviews/input.js";
 import { SelectView } from "./nodeviews/select.js";
@@ -450,6 +451,7 @@ export class Editor {
   parseRoot.querySelectorAll('#document-editor, #review-changes').forEach(n => n.remove());
   this.removeEditorWidgets(parseRoot);
   applyEditorParseTransforms(parseRoot);
+  restoreResolvedImageSources(parseRoot);
   originalDoc = DOMParser.fromSchema(schema).parse(parseRoot);
 
   let pmDoc;
@@ -1012,6 +1014,7 @@ export class Editor {
       }
       // Read mode gets the generated section numbers and self-links back as markup.
       refreshDocumentAnchors(selectArticleNode(document));
+      resolveAuthenticatedImages(document.body);
 
       // this.restrictedNodes.forEach(node => {
       //   document.body.appendChild(node);

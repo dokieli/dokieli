@@ -16,6 +16,7 @@ limitations under the License.
 */
 
 import { allowedEmptyAttributes } from "../schema/base.js";
+import { showResolvedImage } from "../utils/imageAssets.js";
 
 // Skips empty attributes except allowed ones, e.g., alt="" marking a decorative image.
 function setImgAttributes(img, attrs) {
@@ -38,6 +39,7 @@ export class ImageResizeView {
     const attrs = node.attrs.originalAttributes || {};
     this.img = document.createElement("img");
     setImgAttributes(this.img, attrs);
+    showResolvedImage(this.img);
     this.dom.appendChild(this.img);
 
     this.handle = document.createElement("span");
@@ -100,12 +102,17 @@ export class ImageResizeView {
 
   update(node) {
     if (node.type !== this.node.type) return false;
+    if (node.attrs.originalAttributes === this.node.attrs.originalAttributes) {
+      this.node = node;
+      return true;
+    }
     this.node = node;
     const attrs = node.attrs.originalAttributes || {};
     for (const attr of [...this.img.attributes]) {
       this.img.removeAttribute(attr.name);
     }
     setImgAttributes(this.img, attrs);
+    showResolvedImage(this.img);
     return true;
   }
 

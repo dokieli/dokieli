@@ -17,7 +17,8 @@ limitations under the License.
 
 import { describe, it, expect, vi } from 'vitest';
 import Config from '../../../../src/config.js';
-import { registerBlobAsset, rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, resolveAuthenticatedImages } from '../../../../src/editor/utils/imageAssets.js';
+import { registerBlobAsset, rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, resolveAuthenticatedImages, restoreResolvedImageSources } from '../../../../src/editor/utils/imageAssets.js';
+import { ImageResizeView } from '../../../../src/editor/nodeviews/imageResize.js';
 
 vi.mock('../../../../src/graph.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -65,6 +66,31 @@ describe('resolveAuthenticatedImages', () => {
     expect(root.querySelector('img').getAttribute('src')).toBe('blob:https://alice.example/resolved');
     rewriteBlobImagesToRelative(root);
     expect(root.querySelector('img').getAttribute('src')).toBe('https://alice.example/docs/media/images/bike.png');
+  });
+
+  it('gives the editor the address of an image shown from the signed-in storage', async () => {
+    signIn(vi.fn(async () => new Response('png', { status: 200 })));
+    const root = document.createElement('div');
+    root.innerHTML = '<img src="https://alice.example/docs/media/images/car.png" />';
+    root.querySelectorAll('img').forEach(img => Object.defineProperty(img, 'complete', { value: true }));
+
+    await resolveAuthenticatedImages(root);
+    expect(root.querySelector('img').getAttribute('src')).toBe('blob:https://alice.example/resolved');
+
+    restoreResolvedImageSources(root);
+    expect(root.querySelector('img').getAttribute('src')).toBe('https://alice.example/docs/media/images/car.png');
+  });
+
+  it('shows the editor image from the signed-in storage and keeps its address in the node', async () => {
+    signIn(vi.fn(async () => new Response('png', { status: 200 })));
+    const node = { type: 'img', attrs: { originalAttributes: { src: 'https://alice.example/docs/media/images/van.png' } } };
+    const imagePrototype = Object.getPrototypeOf(document.createElement('img'));
+    vi.spyOn(imagePrototype, 'complete', 'get').mockReturnValue(true);
+    const view = new ImageResizeView(node, {}, () => 0);
+    vi.restoreAllMocks();
+
+    await vi.waitFor(() => expect(view.img.getAttribute('src')).toBe('blob:https://alice.example/resolved'));
+    expect(node.attrs.originalAttributes.src).toBe('https://alice.example/docs/media/images/van.png');
   });
 
   it('leaves images that load without signing in, and images elsewhere', async () => {
