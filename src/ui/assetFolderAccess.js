@@ -74,6 +74,8 @@ async function sendRequest(button, folderURL) {
 
   const { requestAccess } = await import('../accessRequest.js');
   try {
+    const { watchAccessAnswers } = await import('./accessAnswers.js');
+    await watchAccessAnswers();
     await requestAccess(button.dataset.inbox, folderURL);
     show(".fas.fa-check-circle.fa-fw", 'edit-access.request-access.sent.span');
   }

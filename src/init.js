@@ -69,6 +69,7 @@ export async function init (url) {
       if (Config.User.IRI) {
         rediscoverCollabService(Config.DocumentURL);
         resolveAuthenticatedImages(document.body);
+        import('./ui/accessAnswers.js').then(({ watchAccessAnswers }) => watchAccessAnswers());
       }
     });
     setWebExtensionURL();
