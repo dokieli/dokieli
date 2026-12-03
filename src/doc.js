@@ -106,6 +106,7 @@ export function getDocument(cn, options = {}) {
   };
 
   node = node.cloneNode(true);
+  rewriteBlobImagesToRelative(node, Config.DocumentURL);
 
   //In case `node` type is DocumentFragment
   const div = document.createElement('div');

@@ -38,6 +38,7 @@ import {
   getReferenceLabel,
 } from "../../src/doc";
 import Config from "../../src/config";
+import { registerBlobAsset, registerAuthResolvedBlob } from "../../src/editor/utils/imageAssets.js";
 import MockGrapoi from "../utils/mockGrapoi";
 import rdf from "rdf-ext";
 import { vi } from "vitest";
@@ -140,6 +141,23 @@ describe("getDocument", () => {
 
     expect(result).not.toContain("yjs-selection");
     expect(result).toContain("Hello shared world");
+  });
+
+  it("gives images shown from local copies their address", () => {
+    Config.DocumentURL = "https://alice.example/notes/article.html";
+    registerBlobAsset("blob:https://alice.example/inserted", { name: "Bike Ride.png", type: "image/png" });
+    registerAuthResolvedBlob("blob:https://alice.example/private", "https://alice.example/notes/article/media/images/car.png");
+    document.documentElement.innerHTML = `
+      <head></head>
+      <body><main><article><p><span class="do editor-image-resize"><img alt="A bike" src="blob:https://alice.example/inserted" /></span><img alt="A car" src="blob:https://alice.example/private" /></p></article></main></body>
+    `;
+
+    const result = getDocument(document.documentElement);
+
+    expect(result).not.toContain("blob:");
+    expect(result).toContain('src="article/media/images/bike-ride.png"');
+    expect(result).toContain('src="https://alice.example/notes/article/media/images/car.png"');
+    expect(document.querySelector('img').getAttribute('src')).toBe("blob:https://alice.example/inserted");
   });
 });
 
