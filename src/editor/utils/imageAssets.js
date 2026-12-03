@@ -164,28 +164,37 @@ export async function uploadImageFile(pathOrURL, file, options = {}, description
   const target = isRelativeTargetPath(pathOrURL)
     ? getBaseURL(Config.DocumentURL) + pathOrURL
     : pathOrURL;
-  if (assetFolderPath(Config.DocumentURL) && target.startsWith(assetFolderURL(Config.DocumentURL))) {
-    const unsaved = Config.Editor?.['new'] || Config.DocumentAction === 'new';
-    await ensureAssetFolder(Config.DocumentURL).catch(unsaved ? error => { throw error; } : offerAssetFolderAccess);
+  const inAssetFolder = assetFolderPath(Config.DocumentURL) && target.startsWith(assetFolderURL(Config.DocumentURL));
+  const unsaved = Config.Editor?.['new'] || Config.DocumentAction === 'new';
+  const offer = error => {
+    if (inAssetFolder && !unsaved) offerToSave(Config.DocumentURL, [target], error);
+    throw error;
+  };
+  if (inAssetFolder) {
+    await ensureAssetFolder(Config.DocumentURL).catch(offer);
   }
   const buffer = await file.arrayBuffer();
   const contentType = file.type || 'application/octet-stream';
-  const response = await Config.Storage.put(target, buffer, contentType, null, options);
+  const response = await Config.Storage.put(target, buffer, contentType, null, options).catch(error => {
+    if (isNotAllowed(error)) offer(error);
+    throw error;
+  });
   await describeUploadedImage(target, description);
   return response;
 }
 
 export async function uploadBlobAssets(storageIRI, mapping, options = {}) {
   if (!mapping.length) return [];
+  const baseURL = getBaseURL(storageIRI);
+  const targets = mapping.map(({ relativePath }) => baseURL + relativePath);
   try {
     await ensureAssetFolder(storageIRI);
   }
   catch (error) {
-    offerAssetFolderAccess(error).catch(() => {});
+    offerToSave(storageIRI, targets, error);
     return [];
   }
-  const baseURL = getBaseURL(storageIRI);
-  const tasks = mapping.map(async ({ blobURL, relativePath, file, contentType, alt, caption }) => {
+  const tasks = mapping.map(async ({ blobURL, file, contentType, alt, caption }, i) => {
     let blob = file;
     if (!blob) {
       const r = await fetch(blobURL);
@@ -193,20 +202,27 @@ export async function uploadBlobAssets(storageIRI, mapping, options = {}) {
     }
     const buffer = await blob.arrayBuffer();
     const resolvedType = blob.type || contentType || 'application/octet-stream';
-    const target = baseURL + relativePath;
-    const response = await Config.Storage.put(target, buffer, resolvedType, null, options);
-    await describeUploadedImage(target, { alt, caption });
+    const response = await Config.Storage.put(targets[i], buffer, resolvedType, null, options);
+    await describeUploadedImage(targets[i], { alt, caption });
     return response;
   });
-  return Promise.allSettled(tasks);
+  const results = await Promise.allSettled(tasks);
+  const refused = targets.filter((target, i) => results[i].status === 'rejected' && isNotAllowed(results[i].reason));
+  if (refused.length) offerToSave(storageIRI, refused);
+  return results;
 }
 
-async function offerAssetFolderAccess(error) {
-  if (error instanceof AssetFolderAccessError) {
-    const { showAssetFolderNotAllowed } = await import('../../ui/assetFolderAccess.js');
-    showAssetFolderNotAllowed(error);
+function isNotAllowed(error) {
+  const status = error?.status ?? error?.response?.status;
+  return status === 401 || status === 403;
+}
+
+function offerToSave(documentURL, files, error) {
+  const notAllowed = error instanceof AssetFolderAccessError ? error : new AssetFolderAccessError(documentURL, assetFolderURL(documentURL), error);
+  if (!error || error instanceof AssetFolderAccessError || isNotAllowed(error)) {
+    notAllowed.files = files;
+    import('../../ui/assetFolderAccess.js').then(({ showAssetFolderNotAllowed }) => showAssetFolderNotAllowed(notAllowed));
   }
-  throw error;
 }
 
 function isSignedInStorage(url) {

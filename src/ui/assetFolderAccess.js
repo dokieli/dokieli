@@ -22,6 +22,7 @@ import { domSanitize } from '../utils/sanitization.js';
 import { Icon } from './icons.js';
 
 const shown = new Map();
+const pendingFiles = new Map();
 
 export async function showAssetFolderNotAllowed(error) {
   if (!(error instanceof AssetFolderAccessError)) {
@@ -30,7 +31,9 @@ export async function showAssetFolderNotAllowed(error) {
   }
 
   const { folderURL, documentURL } = error;
-  if (shown.has(folderURL) && document.getElementById(shown.get(folderURL))) return;
+  if (!pendingFiles.has(folderURL)) pendingFiles.set(folderURL, new Set());
+  error.files.forEach(file => pendingFiles.get(folderURL).add(file));
+  if (shown.has(folderURL) && (shown.get(folderURL) === null || document.getElementById(shown.get(folderURL)))) return;
   shown.set(folderURL, null);
 
   const { addMessageToLog, showActionMessage } = await import('../doc.js');
@@ -43,7 +46,7 @@ export async function showAssetFolderNotAllowed(error) {
     action = `<span data-i18n="edit-access.sign-in.span">${i18n.t('edit-access.sign-in.span.textContent')}</span>`;
   }
   else if (inbox) {
-    action = `<button class="request-access" data-i18n="edit-access.request-access.button" data-inbox="${inbox}" title="${i18n.t('asset-folder.request-access.button.title')}" type="button">${i18n.t('edit-access.request-access.button.textContent')}</button>`;
+    action = `<button class="request-access" data-i18n="asset-folder.request-save.button" data-inbox="${inbox}" title="${i18n.t('asset-folder.request-save.button.title')}" type="button">${i18n.t('asset-folder.request-save.button.textContent')}</button>`;
   }
   else {
     action = `<span data-i18n="edit-access.request-access.unavailable.span">${i18n.t('edit-access.request-access.unavailable.span.textContent')}</span>`;
@@ -58,10 +61,10 @@ export async function showAssetFolderNotAllowed(error) {
   shown.set(folderURL, id);
 
   const button = document.querySelector(`#${id} button.request-access`);
-  button?.addEventListener('click', () => sendRequest(button, folderURL));
+  button?.addEventListener('click', () => sendRequest(button, documentURL, folderURL));
 }
 
-async function sendRequest(button, folderURL) {
+async function sendRequest(button, documentURL, folderURL) {
   button.disabled = true;
   const status = document.createElement('span');
   status.className = 'progress';
@@ -72,11 +75,12 @@ async function sendRequest(button, folderURL) {
     status.setHTMLUnsafe(domSanitize(`${Icon[icon]} <span data-i18n="${key}">${i18n.t(`${key}.textContent`)}</span>`));
   };
 
-  const { requestAccess } = await import('../accessRequest.js');
+  const { requestToSave } = await import('../accessRequest.js');
   try {
     const { watchAccessAnswers } = await import('./accessAnswers.js');
     await watchAccessAnswers();
-    await requestAccess(button.dataset.inbox, folderURL);
+    const files = [...pendingFiles.get(folderURL)];
+    await requestToSave(button.dataset.inbox, documentURL, files.length ? files : [folderURL]);
     show(".fas.fa-check-circle.fa-fw", 'edit-access.request-access.sent.span');
   }
   catch (error) {

@@ -90,7 +90,7 @@ function objectsOf(dataset, subject, name) {
   return aclTerm(name).flatMap(predicate => [...dataset.match(subject, predicate, null)].map(q => q.object.value));
 }
 
-async function readAccessRequest(url, documentURL) {
+export async function readAccessRequest(url, documentURL) {
   const { getResourceGraph } = await import('../graph.js');
   let dataset;
   try {
@@ -103,6 +103,13 @@ async function readAccessRequest(url, documentURL) {
   for (const { subject: activity } of dataset.match(null, ns.rdf.type, ns.as.Request)) {
     const actor = [...dataset.match(activity, ns.as.actor, null)][0]?.object.value;
     for (const { object } of dataset.match(activity, ns.as.object, null)) {
+      if (dataset.match(object, ns.rdf.type, ns.as.Create).size) {
+        const files = [...dataset.match(object, ns.as.object, null)].map(q => q.object.value);
+        if (actor && files.length && files.every(file => file.startsWith(assetFolderURL(documentURL)))) {
+          return { url, actor, agent: actor, modes: ['Read', 'Write'], folder: true, files };
+        }
+        continue;
+      }
       const accessTo = objectsOf(dataset, object, 'accessTo').map(iri => stripFragmentFromString(iri));
       const folder = accessTo.includes(assetFolderURL(documentURL));
       if (!folder && !accessTo.includes(documentURL)) continue;
@@ -151,10 +158,13 @@ async function showRequest(request, documentURL) {
   const who = `<a href="${escapeHTML(request.agent)}" rel="noopener" target="_blank">${name}</a>`;
   const key = request.folder ? 'access-request.files.span' : request.modes.includes('Write') ? 'access-request.edit.span' : 'access-request.read.span';
   const text = i18n.t(`${key}.textContent`, { name: who, interpolation: { escapeValue: false } });
+  const files = request.files?.length
+    ? `<ul>${request.files.map(file => `<li><a href="${escapeHTML(file)}" rel="noopener" target="_blank">${escapeHTML(file)}</a></li>`).join('')}</ul>`
+    : '';
 
   addMessageToLog({ content: i18n.t(`${key}.textContent`, { name }), type: 'info' }, Config.MessageLog);
   const id = showActionMessage(document.body, {
-    content: `<p>${text}</p>
+    content: `<p>${text}</p>${files}
       <p class="access-request">
       <button class="access-request-allow" data-i18n="access-request.allow.button" type="button">${i18n.t('access-request.allow.button.textContent')}</button>
       <button class="access-request-decline" data-i18n="access-request.decline.button" type="button">${i18n.t('access-request.decline.button.textContent')}</button>

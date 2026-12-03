@@ -20,12 +20,30 @@ import Config from '../../../../src/config.js';
 import { registerBlobAsset, rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, resolveAuthenticatedImages, restoreResolvedImageSources } from '../../../../src/editor/utils/imageAssets.js';
 import { ImageResizeView } from '../../../../src/editor/nodeviews/imageResize.js';
 
+const showAssetFolderNotAllowed = vi.fn();
+vi.mock('../../../../src/ui/assetFolderAccess.js', () => ({ showAssetFolderNotAllowed: (...args) => showAssetFolderNotAllowed(...args) }));
+
 vi.mock('../../../../src/graph.js', async (importOriginal) => ({
   ...(await importOriginal()),
   getLinkRelationFromHead: vi.fn(async () => ['diagram.png.meta'])
 }));
 
 describe('uploadBlobAssets', () => {
+  it('offers to ask for saving the images it was not allowed to save', async () => {
+    const refused = Object.assign(new Error('Forbidden'), { status: 403 });
+    Config.Storage = { ...Config.Storage, head: vi.fn(async () => new Response(null, { status: 200 })), put: vi.fn(async () => { throw refused; }) };
+    registerBlobAsset('blob:https://alice.example/4', { name: 'map.png', type: 'image/png', arrayBuffer: async () => new ArrayBuffer(1) });
+    const root = document.createElement('div');
+    root.innerHTML = '<img src="blob:https://alice.example/4" />';
+
+    await uploadBlobAssets('https://bob.example/notes/trip.html', rewriteBlobImagesToRelative(root, 'https://bob.example/notes/trip.html'));
+
+    await vi.waitFor(() => expect(showAssetFolderNotAllowed).toHaveBeenCalled());
+    const [error] = showAssetFolderNotAllowed.mock.calls[0];
+    expect(error.documentURL).toBe('https://bob.example/notes/trip.html');
+    expect(error.files).toEqual(['https://bob.example/notes/trip/media/images/map.png']);
+  });
+
   it('describes each uploaded image with its alt and caption in its describedby resource', async () => {
     const put = vi.fn(async () => new Response(null, { status: 201 }));
     const patch = vi.fn(async () => new Response(null, { status: 205 }));

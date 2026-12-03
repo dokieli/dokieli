@@ -47,6 +47,27 @@ export function requestAccess(inbox, accessTo) {
   });
 }
 
+export function requestToSave(inbox, documentURL, files) {
+  const objectId = '#' + generateAttributeId();
+  const agent = Config.User.IRI;
+  const fileItems = files.map(file => `<dd><a href="${file}" property="${ns.as.object.value}">${file}</a></dd>`).join('');
+
+  const statements = `<dl about="${objectId}">
+<dt>Object type</dt><dd><a about="${objectId}" href="${ns.as.Create.value}" typeof="${ns.as.Create.value}">Create</a></dd>
+<dt>Actor</dt><dd><a href="${agent}" property="${ns.as.actor.value}">${agent}</a></dd>
+<dt>Files</dt>${fileItems}
+<dt>Document</dt><dd><a href="${documentURL}" property="${ns.as.context.value}">${documentURL}</a></dd>
+</dl>
+`;
+
+  return notifyInbox({
+    type: ['as:Request'],
+    inbox,
+    object: objectId,
+    statements,
+  });
+}
+
 /**
  * Resolves to the inbox of the document, or null.
  */

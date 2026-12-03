@@ -19,7 +19,7 @@ import rdf from 'rdf-ext';
 import LinkHeader from "http-link-header";
 import { editNotAllowed, showEditNotAllowed } from './ui/editAccess.js';
 import { requestAccess as sendAccessRequest } from './accessRequest.js';
-import { assetFolderPath, ensureAssetFolder, syncAssetFolderAccess } from './assetFolder.js';
+import { assetFolderPath, assetFolderURL, ensureAssetFolder, syncAssetFolderAccess } from './assetFolder.js';
 import { showAssetFolderNotAllowed } from './ui/assetFolderAccess.js';
 import { addMissingInboxNotice, addSaveAsInboxNotice } from './ui/inboxNotice.js';
 import { i18n } from './i18n.js';
@@ -3740,7 +3740,12 @@ export async function saveAsDocument(e) {
           ensureAssetFolder(storageIRI)
             .then(() => copyRelativeResources(storageIRI, nodes, assetFolderPath(storageIRI)))
             .then(results => results.filter(result => result.status === 'rejected').forEach(result => console.log('Could not copy an asset:', result.reason)))
-            .catch(showAssetFolderNotAllowed);
+            .catch(error => {
+              error.files = nodes
+                .map(node => new URL(node.getAttribute(node.hasAttribute('href') ? 'href' : node.hasAttribute('data') ? 'data' : 'src'), storageIRI).href)
+                .filter(file => file.startsWith(assetFolderURL(storageIRI)));
+              showAssetFolderNotAllowed(error);
+            });
         }
 
         if (blobImageMapping.length) {

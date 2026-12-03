@@ -20,6 +20,7 @@ import Config from './config.js';
 import { getLinkRelationFromHead } from './graph.js';
 import { getACLContext } from './wac.js';
 import { getBaseURL } from './uri.js';
+import { generateUUID } from './util.js';
 
 export class AssetFolderAccessError extends Error {
   constructor(documentURL, folderURL, cause) {
@@ -27,6 +28,7 @@ export class AssetFolderAccessError extends Error {
     this.name = 'AssetFolderAccessError';
     this.documentURL = documentURL;
     this.folderURL = folderURL;
+    this.files = [];
   }
 }
 
@@ -64,8 +66,8 @@ async function folderStatus(folderURL) {
 export function folderAccessQuads(authorizations, folderURL, aclURL) {
   const folder = namedNode(folderURL);
   const quads = [];
-  authorizations.forEach((authorization, i) => {
-    const rule = namedNode(`${aclURL}#access-${i}`);
+  authorizations.forEach(authorization => {
+    const rule = namedNode(`${aclURL}#${generateUUID()}`);
     quads.push(
       quad(rule, namedNode(RDF_TYPE), namedNode(ACL + 'Authorization')),
       quad(rule, namedNode(ACL + 'accessTo'), folder),
@@ -75,8 +77,8 @@ export function folderAccessQuads(authorizations, folderURL, aclURL) {
     ['agent', 'agentClass', 'agentGroup', 'origin'].forEach(property => {
       authorization[property].forEach(iri => quads.push(quad(rule, namedNode(ACL + property), namedNode(iri))));
     });
-    authorization.condition.forEach((condition, j) => {
-      const conditionNode = namedNode(`${aclURL}#access-${i}-condition-${j}`);
+    authorization.condition.forEach(condition => {
+      const conditionNode = namedNode(`${aclURL}#${generateUUID()}`);
       quads.push(quad(rule, namedNode(ACL + 'condition'), conditionNode));
       Object.entries(condition.properties).forEach(([predicate, objects]) => {
         objects.forEach(value => quads.push(quad(conditionNode, namedNode(predicate), namedNode(value))));

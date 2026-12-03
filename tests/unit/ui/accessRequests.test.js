@@ -1,0 +1,49 @@
+/*!
+Copyright 2012-2026 Sarven Capadisli <https://csarven.ca/>
+Copyright 2023-2026 Virginia Balseiro <https://virginiabalseiro.com/>
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+import { describe, it, expect, vi } from 'vitest';
+import { readAccessRequest } from '../../../src/ui/accessRequests.js';
+
+const request = files => `@prefix as: <https://www.w3.org/ns/activitystreams#>.
+<#request> a as:Request; as:actor <https://bob.example/profile#me>; as:object <#intent>.
+<#intent> a as:Create; as:actor <https://bob.example/profile#me>; ${files.map(file => `as:object <${file}>`).join('; ')}; as:context <https://alice.example/notes/trip.html>.`;
+
+const resources = {
+  'https://alice.example/inbox/save': request(['https://alice.example/notes/trip/media/images/map.png', 'https://alice.example/notes/trip/media/css/basic.css']),
+  'https://alice.example/inbox/elsewhere': request(['https://alice.example/notes/other.png'])
+};
+
+vi.mock('../../../src/graph.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getResourceGraph: vi.fn(async url => ({ graph: await actual.getGraphFromData(resources[url], { subjectURI: url, contentType: 'text/turtle' }) }))
+  };
+});
+
+describe('requests to save files for a document', () => {
+  it('are read as asking to read and write the files in the folder of the document', async () => {
+    const result = await readAccessRequest('https://alice.example/inbox/save', 'https://alice.example/notes/trip.html');
+
+    expect(result).toMatchObject({ agent: 'https://bob.example/profile#me', modes: ['Read', 'Write'], folder: true });
+    expect(result.files).toEqual(['https://alice.example/notes/trip/media/images/map.png', 'https://alice.example/notes/trip/media/css/basic.css']);
+  });
+
+  it('are left alone when a file is outside the folder of the document', async () => {
+    expect(await readAccessRequest('https://alice.example/inbox/elsewhere', 'https://alice.example/notes/trip.html')).toBeNull();
+  });
+});
