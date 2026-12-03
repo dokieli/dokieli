@@ -34,7 +34,7 @@ import { applyDocumentTransforms, registerDocumentTransform } from './utils/docu
 import { formatHTML, fragmentFromString, getDoctype, getDocumentContentNode, selectArticleNode, getDocumentNodeFromString, stringFromFragment, createHTML, getOffset, htmlToMarkdown } from './utils/html.js';
 import { i18n } from './i18n.js';
 import { getRegistryURL } from './nanopub.js';
-import { rewriteBlobImagesToRelative, uploadBlobAssets, clearBlobAssets, hasUploadTarget } from './editor/utils/imageAssets.js';
+import { rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, hasUploadTarget } from './editor/utils/imageAssets.js';
 import { getSelectedParentElement, getInboxOfClosestNodeWithSelector } from './editor/utils/annotation.js';
 import { serializeAnnotationToHTML, serializeAnnotationToJSONLD } from '@dokieli/web-annotation';
 import { createNotification, serializeNotificationToJSONLD } from '@dokieli/notifications';
@@ -2412,8 +2412,7 @@ export async function updateMutableResource(url, data, options) {
   return Config.Storage.save(url, null, data, options)
     .then(async (resolved) => {
       if (blobImageMapping.length) {
-        await uploadBlobAssets(url, blobImageMapping);
-        clearBlobAssets();
+        keepUploadedBlobAssets(blobImageMapping, await uploadBlobAssets(url, blobImageMapping));
       }
       handleActionMessage(resolved);
       import('./documentInbox.js').then(({ syncInboxMetadata }) => syncInboxMetadata(url, data));

@@ -36,11 +36,10 @@ export function getBlobAsset(blobURL) {
   return blobAssets.get(blobURL);
 }
 
-export function clearBlobAssets() {
-  for (const url of blobAssets.keys()) {
-    try { URL.revokeObjectURL(url); } catch {}
-  }
-  blobAssets.clear();
+export function keepUploadedBlobAssets(mapping, results) {
+  mapping.forEach(({ blobURL, relativePath }, i) => {
+    if (results[i]?.status === 'fulfilled') registerAuthResolvedBlob(blobURL, relativePath);
+  });
 }
 
 export function hasUploadTarget() {
@@ -194,9 +193,24 @@ export async function uploadBlobAssets(storageIRI, mapping, options = {}) {
   return Promise.allSettled(tasks);
 }
 
+function isSignedInStorage(url) {
+  if (!Config.Session?.isActive) return false;
+  const origin = new URL(url).origin;
+  return [...(Config.User?.Storage || []), Config.DocumentURL].some(location => {
+    try { return new URL(location).origin === origin; } catch { return false; }
+  });
+}
+
+function loadsWithoutSignIn(img) {
+  if (img.complete) return Promise.resolve(img.naturalWidth > 0);
+  return new Promise(resolve => {
+    img.addEventListener('load', () => resolve(true), { once: true });
+    img.addEventListener('error', () => resolve(false), { once: true });
+  });
+}
+
 export async function resolveAuthenticatedImages(rootEl) {
   const gitforge = Config.Storage?.backend?.('gitforge');
-  if (!gitforge) return;
   const imgs = Array.from(rootEl.querySelectorAll('img[src]'));
   await Promise.all(imgs.map(async (img) => {
     const original = img.getAttribute('src');
@@ -209,9 +223,16 @@ export async function resolveAuthenticatedImages(rootEl) {
     }
     let host;
     try { host = new URL(absolute).host; } catch { return; }
-    if (!gitforge.matches(host)) return;
+    let fetchImage;
+    if (gitforge?.matches(host)) {
+      fetchImage = () => gitforge.get(absolute);
+    }
+    else if (isSignedInStorage(absolute) && !(await loadsWithoutSignIn(img))) {
+      fetchImage = () => Config.Storage.get(absolute, { 'Accept': 'image/*' });
+    }
+    if (!fetchImage) return;
     try {
-      const response = await gitforge.get(absolute);
+      const response = await fetchImage();
       if (!response.ok) return;
       const blob = await response.blob();
       const blobURL = URL.createObjectURL(blob);

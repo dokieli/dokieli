@@ -17,7 +17,7 @@ limitations under the License.
 
 import { describe, it, expect, vi } from 'vitest';
 import Config from '../../../../src/config.js';
-import { registerBlobAsset, rewriteBlobImagesToRelative, uploadBlobAssets } from '../../../../src/editor/utils/imageAssets.js';
+import { registerBlobAsset, rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, resolveAuthenticatedImages } from '../../../../src/editor/utils/imageAssets.js';
 
 vi.mock('../../../../src/graph.js', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -41,5 +41,59 @@ describe('uploadBlobAssets', () => {
     expect(patch).toHaveBeenCalledWith('https://alice.example/docs/media/images/diagram.png.meta', {
       insert: '<https://alice.example/docs/media/images/diagram.png> <http://purl.org/dc/terms/title> "A very handsome daddy <3" ;\n  <http://purl.org/dc/terms/description> "He says \\"hi\\"" .\n'
     });
+  });
+});
+
+describe('resolveAuthenticatedImages', () => {
+  const signIn = get => {
+    Config.Session = { isActive: true };
+    Config.User = { ...Config.User, Storage: ['https://alice.example/'] };
+    Config.Storage = { ...Config.Storage, get };
+    globalThis.URL.createObjectURL = vi.fn(() => 'blob:https://alice.example/resolved');
+  };
+
+  it('shows images on the signed-in storage that do not load without signing in, and saves their address', async () => {
+    const get = vi.fn(async () => new Response('png', { status: 200 }));
+    signIn(get);
+    const root = document.createElement('div');
+    root.innerHTML = '<img src="https://alice.example/docs/media/images/bike.png" alt="A bike" />';
+    root.querySelectorAll('img').forEach(img => Object.defineProperty(img, 'complete', { value: true }));
+
+    await resolveAuthenticatedImages(root);
+
+    expect(get).toHaveBeenCalledWith('https://alice.example/docs/media/images/bike.png', { 'Accept': 'image/*' });
+    expect(root.querySelector('img').getAttribute('src')).toBe('blob:https://alice.example/resolved');
+    rewriteBlobImagesToRelative(root);
+    expect(root.querySelector('img').getAttribute('src')).toBe('https://alice.example/docs/media/images/bike.png');
+  });
+
+  it('leaves images that load without signing in, and images elsewhere', async () => {
+    const get = vi.fn();
+    signIn(get);
+    const root = document.createElement('div');
+    root.innerHTML = '<img src="https://alice.example/public.png" /><img src="https://bob.example/private.png" />';
+    root.querySelectorAll('img').forEach(img => Object.defineProperty(img, 'complete', { value: true }));
+    Object.defineProperty(root.querySelector('img'), 'naturalWidth', { value: 10 });
+
+    await resolveAuthenticatedImages(root);
+
+    expect(get).not.toHaveBeenCalled();
+  });
+});
+
+describe('keepUploadedBlobAssets', () => {
+  it('keeps showing uploaded images and saves them at their uploaded address next time', () => {
+    registerBlobAsset('blob:https://alice.example/2', { name: 'cat.png', type: 'image/png' });
+    registerBlobAsset('blob:https://alice.example/3', { name: 'dog.png', type: 'image/png' });
+    const root = document.createElement('div');
+    root.innerHTML = '<img src="blob:https://alice.example/2" /><img src="blob:https://alice.example/3" />';
+    const mapping = rewriteBlobImagesToRelative(root);
+
+    keepUploadedBlobAssets(mapping, [{ status: 'fulfilled' }, { status: 'rejected' }]);
+
+    root.innerHTML = '<img src="blob:https://alice.example/2" /><img src="blob:https://alice.example/3" />';
+    const again = rewriteBlobImagesToRelative(root);
+    expect(root.querySelectorAll('img')[0].getAttribute('src')).toBe('media/images/cat.png');
+    expect(again.map(({ relativePath }) => relativePath)).toEqual(['media/images/dog.png']);
   });
 });

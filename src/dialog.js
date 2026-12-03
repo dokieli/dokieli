@@ -59,7 +59,7 @@ import { setupResourceBrowser, attachBrowseStoragePopup } from './ui/resourceBro
 import { buttonSubscribeNotificationChannel, getCommunicationOptions } from './ui/notificationChannels.js';
 import { csvStringToJson, jsonToHtmlTableString } from './csv.js';
 import { restoreYjsContent, addYjsVersion, getYjsVersions, getYjsVersionsFromIDB, getCurrentVersionKey, onYjsVersionsChanged } from "./editor/editor.js";
-import { rewriteBlobImagesToRelative, uploadBlobAssets, clearBlobAssets, hasUploadTarget, resolveAuthenticatedImages } from "./editor/utils/imageAssets.js";
+import { rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, hasUploadTarget, resolveAuthenticatedImages } from "./editor/utils/imageAssets.js";
 import { createKeystore, unlockKeystore, isUnlocked, getSessionKid, getSessionPublicKey, hasKeystore, publishPublicKeyToProfile, getAgentEncryptionKey, exportKeyDocument, exportKeyDocuments, exportKeyPair, importKeyDocuments, importPrivateKeyPEM, verifyPassphrase, hasAnyKeys, listKeys, KEY_AGREEMENT, ASSERTION } from './keystore.js';
 
 const versionItemCache = new Map();
@@ -3697,7 +3697,8 @@ export async function saveAsDocument(e) {
     let nodes;
     if (baseURLSelectionChecked) {
       baseURLType = baseURLSelectionChecked.value
-      nodes = html.querySelectorAll('head link, [src], object[data]')
+      const savedImages = new Set(blobImageMapping.map(({ relativePath }) => relativePath));
+      nodes = [...html.querySelectorAll('head link, [src], object[data]')].filter(node => !savedImages.has(node.getAttribute('src')))
       var base = html.querySelector('head base[href]');
       var baseOptions = {'baseURLType': baseURLType};
       if (base) {
@@ -3735,8 +3736,7 @@ export async function saveAsDocument(e) {
         }
 
         if (blobImageMapping.length) {
-          await uploadBlobAssets(storageIRI, blobImageMapping);
-          clearBlobAssets();
+          keepUploadedBlobAssets(blobImageMapping, await uploadBlobAssets(storageIRI, blobImageMapping));
         }
 
         let url = response.headers?.get?.('Location') || response.url || storageIRI

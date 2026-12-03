@@ -43,6 +43,7 @@ import { eventButtonClose, eventButtonSignIn, eventButtonSignOut, eventButtonNot
 import { hasNonWhitespaceText, getDocumentContentNode, selectArticleNode } from "./utils/html.js";
 import { isUnlocked, getSessionKid, hasKeystore, decryptWithSession } from './keystore.js';
 import { initTableSort } from './tableSort.js';
+import { resolveAuthenticatedImages } from './editor/utils/imageAssets.js';
 
 export async function init (url) {
   initServiceWorker();
@@ -67,6 +68,7 @@ export async function init (url) {
     document.addEventListener('dokieli:auth-ready', () => {
       if (Config.User.IRI) {
         rediscoverCollabService(Config.DocumentURL);
+        resolveAuthenticatedImages(document.body);
       }
     });
     setWebExtensionURL();
