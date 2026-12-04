@@ -89,6 +89,33 @@ export function updateDocumentTitle(nodeDocument) {
   }
 }
 
+const LocalHostname = /^(localhost|127(\.\d{1,3}){3}|\[::1\]|.+\.localhost)$/i;
+
+function isLocalURL(url) {
+  try {
+    return LocalHostname.test(new URL(url).hostname);
+  }
+  catch {
+    return false;
+  }
+}
+
+export function useOnlineAssets(nodeDocument, documentURL) {
+  if (isLocalURL(documentURL)) return;
+  nodeDocument.querySelectorAll('head script[src], head link[href]').forEach((node) => {
+    const attribute = node.hasAttribute('src') ? 'src' : 'href';
+    let url;
+    try {
+      url = new URL(node.getAttribute(attribute));
+    }
+    catch {
+      return;
+    }
+    const path = LocalHostname.test(url.hostname) && url.pathname.match(/\/(?:scripts|media)\/.+$/);
+    if (path) node.setAttribute(attribute, `https://dokie.li${path[0]}${url.search}`);
+  });
+}
+
 export function getDocument(cn, options = {}) {
   let node = cn || document.documentElement;
 
@@ -135,6 +162,8 @@ export function getDocument(cn, options = {}) {
   }
 
   applyDocumentTransforms(nodeDocument);
+
+  useOnlineAssets(nodeDocument, 'documentURL' in options ? options.documentURL : Config.DocumentURL);
 
   updateDocumentTitle(nodeDocument);
 

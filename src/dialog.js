@@ -3608,7 +3608,7 @@ export async function saveAsDocument(e) {
         }
         else if (localChoice === 'reference') {
           rewriteAssetURLsToAbsolute(localHtml);
-          var referencedHtml = getDocument(localHtml, documentOptions);
+          var referencedHtml = getDocument(localHtml, { ...documentOptions, documentURL: '' });
           exportAsDocument(referencedHtml, { filename: localFilename, mediaType: 'text/html' });
         }
         else {
@@ -3667,7 +3667,7 @@ export async function saveAsDocument(e) {
     if (Config.DocumentAction !== 'new') {
       var dokielize = document.querySelector('#dokielize-resource')
       if (dokielize.checked) {
-        html = getDocument(html, documentOptions)
+        html = getDocument(html, { ...documentOptions, documentURL: storageIRI })
         html = await spawnDokieli(document, html, 'text/html', storageIRI, {'init': false})
       }
 
@@ -3720,7 +3720,7 @@ export async function saveAsDocument(e) {
       nodes = rewriteBaseURL(nodes, baseOptions)
     }
 
-    html = getDocument(html, documentOptions)
+    html = getDocument(html, { ...documentOptions, documentURL: storageIRI })
 
     var progress = saveAsDocument.querySelector('progress')
     if(progress) {

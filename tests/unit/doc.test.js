@@ -36,6 +36,7 @@ import {
   createRDFaHTML,
   createRDFaMarkObject,
   getReferenceLabel,
+  useOnlineAssets,
 } from "../../src/doc";
 import Config from "../../src/config";
 import { registerBlobAsset, registerAuthResolvedBlob } from "../../src/editor/utils/imageAssets.js";
@@ -998,5 +999,34 @@ describe('getResourceTypeOptionsHTML', () => {
     expect(questionnaire.textContent).toBe('Questionnaire');
     expect(questionnaire.dataset.i18n).toBe('resource-type.questionnaire.option');
     expect(questionnaire.title).toBe('A questionnaire: a set of questions for people to answer, with the answers sent to an inbox.');
+  });
+});
+
+describe("useOnlineAssets", () => {
+  const head = () => new DOMParser().parseFromString(`<html><head>
+    <script src="http://localhost:3000/scripts/dokieli.js"></script>
+    <link href="http://127.0.0.1:8080/dokieli/media/css/basic.css?v=2" rel="stylesheet" />
+    <link href="http://dev.localhost/media/css/dokieli.css" rel="stylesheet" />
+    <link href="https://example.org/media/css/site.css" rel="stylesheet" />
+    <link href="http://localhost:3000/favicon.ico" rel="icon" />
+  </head><body></body></html>`, "text/html");
+  const urls = doc => [...doc.querySelectorAll("script[src], link[href]")].map(n => n.getAttribute("src") || n.getAttribute("href"));
+
+  it("points dokieli's scripts and styles from a local server at dokie.li", () => {
+    const doc = head();
+    useOnlineAssets(doc, "https://alice.example/doc.html");
+    expect(urls(doc)).toEqual([
+      "https://dokie.li/scripts/dokieli.js",
+      "https://dokie.li/media/css/basic.css?v=2",
+      "https://dokie.li/media/css/dokieli.css",
+      "https://example.org/media/css/site.css",
+      "http://localhost:3000/favicon.ico",
+    ]);
+  });
+
+  it("keeps local addresses for a document saved to a local server", () => {
+    const doc = head();
+    useOnlineAssets(doc, "http://localhost:3001/doc.html");
+    expect(urls(doc)[0]).toBe("http://localhost:3000/scripts/dokieli.js");
   });
 });
