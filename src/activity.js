@@ -39,6 +39,7 @@ import { isUnlocked, decryptWithSession } from './keystore.js';
 import { lazyImport } from './utils/lazy.js';
 import { parseWacAllow } from '@dokieli/web-access-control';
 import { queryNanopubAnnotations } from './nanopub-query.js';
+import { initializePanelResize } from './ui/resizer.js';
 
 var deleteListenerAttached = false;
 let pendingEncryptedAnnotations = [];
@@ -131,41 +132,9 @@ export function fitSidePanelToTabs(aside) {
 }
 
 export function initializeNotificationsResize(aside, options = {}) {
-  var widthProperty = options.widthProperty || NotificationsWidthProperty;
-  var resizingClass = options.resizingClass || 'notifications-resizing';
-  var resizer = aside.querySelector('.resizer');
-  if (!resizer) { return; }
-
-  var root = document.documentElement;
-
-  var minWidth = 240;
-
-  resizer.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    var maxWidth = window.innerWidth * 0.9;
-
-    root.classList.add(resizingClass);
-    resizer.classList.add('active');
-    resizer.setPointerCapture(e.pointerId);
-
-    var onMove = (ev) => {
-      var width = Math.min(maxWidth, Math.max(minWidth, window.innerWidth - ev.clientX));
-      root.style.setProperty(widthProperty, width + 'px');
-    };
-
-    var onUp = () => {
-      root.classList.remove(resizingClass);
-      resizer.classList.remove('active');
-      resizer.removeEventListener('pointermove', onMove);
-      resizer.removeEventListener('pointerup', onUp);
-    };
-
-    resizer.addEventListener('pointermove', onMove);
-    resizer.addEventListener('pointerup', onUp);
-  });
-
-  resizer.addEventListener('dblclick', () => {
-    root.style.removeProperty(widthProperty);
+  initializePanelResize(aside, {
+    widthProperty: options.widthProperty || NotificationsWidthProperty,
+    resizingClass: options.resizingClass || 'notifications-resizing',
   });
 }
 
@@ -1069,7 +1038,10 @@ async function showAnnotationSources(agent, sources, { refresh } = {}) {
 // TODO: Replace with SPARQL queries over the search index once it exists: much faster, and no client-side filtering
 async function getAnnotationNotes(iris, options = {}) {
   const notes = [];
-  const onNote = noteData => { notes.push(noteData); };
+  const onNote = noteData => {
+    notes.push(noteData);
+    options.onNote?.(noteData);
+  };
   const typeOf = (quads, types) => uniqueArray(quads
     .filter(q => q.predicate.value === ns.rdf.type.value && types.includes(q.object.value))
     .map(q => q.subject.value));
@@ -1089,7 +1061,7 @@ async function getAnnotationNotes(iris, options = {}) {
       const objects = uniqueArray(quads
         .filter(q => q.predicate.value === ns.as.object.value && activities.includes(q.subject.value) && q.object.termType === 'NamedNode')
         .map(q => stripFragmentFromString(q.object.value)));
-      notes.push(...await getAnnotationNotes(objects));
+      notes.push(...await getAnnotationNotes(objects, { onNote: options.onNote }));
       return;
     }
 
@@ -1137,9 +1109,27 @@ async function getNoteContext(note) {
   return { kind, document: documentURL, title, parent };
 }
 
+const noteContexts = new WeakMap();
+
+function contextOf(note) {
+  if (!noteContexts.has(note)) noteContexts.set(note, getNoteContext(note));
+  return noteContexts.get(note);
+}
+
 async function addNoteContexts(notes) {
-  await Promise.allSettled(notes.map(async note => { note.context = await getNoteContext(note); }));
+  await Promise.allSettled(notes.map(async note => { note.context = await contextOf(note); }));
   return notes;
+}
+
+function reportNote(keep, onNote) {
+  if (!onNote) return undefined;
+  return (note) => {
+    if (!keep(note)) return;
+    contextOf(note).then((context) => {
+      note.context = context;
+      onNote(note);
+    }).catch(() => {});
+  };
 }
 
 // The user's most recently modified documents, from the container listings in their storage: Solid servers give each contained resource its media type and dcterms:modified
@@ -1147,7 +1137,7 @@ async function addNoteContexts(notes) {
 const HTMLMediaTypes = ['text/html', 'application/xhtml+xml'].map(type => `http://www.w3.org/ns/iana/media-types/${type}#Resource`);
 const StatModified = 'http://www.w3.org/ns/posix/stat#mtime';
 
-export async function getUserRecentDocuments(limit = 4, { maxContainers = 30, concurrency = 4 } = {}) {
+export async function getUserRecentDocuments(limit = 4, { maxContainers = 30, concurrency = 4, onProgress } = {}) {
   const root = Config.User.Storage?.[0];
   if (!root) return [];
 
@@ -1193,6 +1183,7 @@ export async function getUserRecentDocuments(limit = 4, { maxContainers = 30, co
       batch.push(url);
     }
     await Promise.allSettled(batch.map(readContainer));
+    if (documents.size) onProgress?.([...documents.values()].sort((a, b) => b.modified.localeCompare(a.modified)).slice(0, limit).map(doc => ({ ...doc })));
   }
 
   const recent = [...documents.values()].sort((a, b) => b.modified.localeCompare(a.modified)).slice(0, limit);
@@ -1208,13 +1199,17 @@ export async function getUserRecentDocuments(limit = 4, { maxContainers = 30, co
     catch (e) {
       console.log(doc.iri + ': document is unreachable', e);
     }
+    finally {
+      doc.loaded = true;
+      onProgress?.(recent.map(item => ({ ...item })));
+    }
   }));
 
   return recent;
 }
 
 // Annotations sent to the user's inbox by others, newest first
-export async function getUserInboxNotes(limit = Config.CollectionItemsLimit) {
+export async function getUserInboxNotes(limit = Config.CollectionItemsLimit, { onNote } = {}) {
   const inbox = Config.User.Inbox?.[0];
   if (!inbox) return [];
 
@@ -1226,12 +1221,13 @@ export async function getUserInboxNotes(limit = Config.CollectionItemsLimit) {
     return [];
   }
 
-  const notes = await getAnnotationNotes(items.slice(0, limit), { followObjects: true });
-  return addNoteContexts(notes.filter(note => note.creator?.iri !== Config.User.IRI));
+  const keep = note => note.creator?.iri !== Config.User.IRI;
+  const notes = await getAnnotationNotes(items.slice(0, limit), { followObjects: true, onNote: reportNote(keep, onNote) });
+  return addNoteContexts(notes.filter(keep));
 }
 
 // The user's own annotations and replies from the stores and indexes in their type indexes, newest first
-export async function getUserAnnotationNotes(limit = Config.CollectionItemsLimit) {
+export async function getUserAnnotationNotes(limit = Config.CollectionItemsLimit, { onNote } = {}) {
   const user = Config.User;
   if (!user.IRI) return [];
 
@@ -1279,8 +1275,9 @@ export async function getUserAnnotationNotes(limit = Config.CollectionItemsLimit
   }
 
   iris = uniqueArray(iris).filter(iri => !instances.includes(iri)).slice(-limit);
-  const notes = await getAnnotationNotes(iris);
-  return addNoteContexts(notes.filter(note => !note.creator?.iri || note.creator.iri === user.IRI));
+  const keep = note => !note.creator?.iri || note.creator.iri === user.IRI;
+  const notes = await getAnnotationNotes(iris, { onNote: reportNote(keep, onNote) });
+  return addNoteContexts(notes.filter(keep));
 }
 
 export function getNotifications(url) {

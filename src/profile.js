@@ -117,3 +117,33 @@ export async function removeUserKnows(contactIRI) {
   if (Config.User.Contacts) delete Config.User.Contacts[contactIRI];
   updateDeviceStorageProfile(Config.User);
 }
+
+export async function addUserStorage(url) {
+  if ((Config.User.Storage || []).includes(url)) return;
+  await Config.Storage.patchWithConneg(stripFragmentFromString(Config.User.IRI), { insert: `<${Config.User.IRI}> <${Config.ns.ws.storage.value}> <${url}> .\n` });
+  Config.User.Storage = (Config.User.Storage || []).concat(url);
+  updateDeviceStorageProfile(Config.User);
+}
+
+export async function addUserAccount(account, { serviceHomepage, name } = {}) {
+  if ((Config.User.Accounts || []).includes(account)) return;
+  let insert = `<${Config.User.IRI}> <${Config.ns.foaf.account.value}> <${account}> .\n<${account}> <${Config.ns.rdf.type.value}> <${Config.ns.foaf.OnlineAccount.value}> .\n`;
+  if (serviceHomepage) insert += `<${account}> <${Config.ns.foaf.accountServiceHomepage.value}> <${serviceHomepage}> .\n`;
+  if (name) insert += `<${account}> <${Config.ns.foaf.accountName.value}> "${escapeRDFLiteral(name)}" .\n`;
+  await Config.Storage.patchWithConneg(stripFragmentFromString(Config.User.IRI), { insert });
+  Config.User.Accounts = (Config.User.Accounts || []).concat(account);
+  updateDeviceStorageProfile(Config.User);
+}
+
+export async function removeUserAccount(account) {
+  const profileDoc = stripFragmentFromString(Config.User.IRI);
+  await patchResourceWithAcceptPatch(profileDoc, [{ delete: `<${Config.User.IRI}> <${Config.ns.foaf.account.value}> <${account}> .` }]);
+  try {
+    await patchResourceWithAcceptPatch(profileDoc, [{ delete: `<${account}> ?p ?o .`, where: `<${account}> ?p ?o .` }]);
+  }
+  catch (e) {
+    console.log('No account details to remove for ' + account, e);
+  }
+  Config.User.Accounts = (Config.User.Accounts || []).filter(iri => iri !== account);
+  updateDeviceStorageProfile(Config.User);
+}

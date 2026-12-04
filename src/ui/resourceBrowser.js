@@ -328,7 +328,7 @@ export function attachBrowseStoragePopup(id, action, options = {}) {
   });
 }
 
-// A back button and breadcrumbs that follow a resource browser's URL input, for the browse storage dialog and the storage page
+// A back button and breadcrumbs that follow a resource browser's URL input, for the browse storage dialog
 export function createBrowserNav(id, action) {
   const urlInputEl = document.getElementById(id + '-input');
   const iconHome = `<span class="browse-nav-icon">${Icon['.fas.fa-house']}</span>`;
@@ -501,55 +501,62 @@ function showCreateContainer(baseURL, id, action, e) {
     }
   });
 
-  createButton.addEventListener('click', (e) => {
-    //FIXME: Escaping containerLabel and containerURL (request-target) can be better.
-
-    var patch = {};
-    var containerLabel = domSanitize(input.value.trim());
-    var insertG = '<> <' + ns.dcterms.title.value +  '> """' + escapeRDFLiteral(containerLabel) + '""" .';
-    patch = { 'insert': insertG };
-
-    containerLabel = containerLabel.endsWith('/') ? containerLabel.slice(0, -1) : containerLabel;
-
-    var containerURL = baseURL + encodeURIComponent(containerLabel) + '/';
-
-    var options = { 'headers': { 'If-None-Match': '*' } };
-
+  createButton.addEventListener('click', () => {
     var node = document.getElementById(id + '-create-container');
-
-    Config.Storage.patchWithConneg(containerURL, patch, options)
-      .then(response => {
-        triggerBrowse(containerURL, id, action);
-      })
-      .catch(reason => {
-        // console.log(reason);
-
-        var main = `      <article about=""><dl id="document-title"><dt>Title</dt><dd property="dcterms:title">${containerLabel}</dd></dl></article>`;
-
-        var o = {
-          'omitLang': true,
-          'prefixes': {
-            'dcterms': 'http://purl.org/dc/terms/'
-          }
-        }
-
-        var data = createHTML(containerLabel, main, o);
-
-        // console.log(data);
-
-        options.headers['Content-Type'] = 'text/html';
-
-        Config.Storage.putWithConneg(containerURL, data, options)
-          .then(response => {
-            triggerBrowse(containerURL, id, action);
-          })
-          .catch(reason => {
-            // console.log(reason)
-
-            showErrorResponseMessage(node, reason.response, 'createContainer');
-          })
-      })
+    createContainer(baseURL, input.value)
+      .then(containerURL => triggerBrowse(containerURL, id, action))
+      .catch(reason => showErrorResponseMessage(node, reason.response, 'createContainer'));
   });
+}
+
+export function createContainer(baseURL, name) {
+  //FIXME: Escaping containerLabel and containerURL (request-target) can be better.
+  var containerLabel = domSanitize(name.trim());
+  var patch = { 'insert': '<> <' + ns.dcterms.title.value +  '> """' + escapeRDFLiteral(containerLabel) + '""" .' };
+
+  containerLabel = containerLabel.endsWith('/') ? containerLabel.slice(0, -1) : containerLabel;
+
+  var containerURL = forceTrailingSlash(baseURL) + encodeURIComponent(containerLabel) + '/';
+
+  var options = { 'headers': { 'If-None-Match': '*' } };
+
+  return Config.Storage.patchWithConneg(containerURL, patch, options)
+    .catch(() => {
+      var main = `      <article about=""><dl id="document-title"><dt>Title</dt><dd property="dcterms:title">${containerLabel}</dd></dl></article>`;
+
+      var o = {
+        'omitLang': true,
+        'prefixes': {
+          'dcterms': 'http://purl.org/dc/terms/'
+        }
+      }
+
+      var data = createHTML(containerLabel, main, o);
+
+      options.headers['Content-Type'] = 'text/html';
+
+      return Config.Storage.putWithConneg(containerURL, data, options);
+    })
+    .then(() => containerURL);
+}
+
+export function errorKeyFor(statusCode, context) {
+  switch(statusCode) {
+    case 401:
+      return Config.User.IRI ? 'invalid-credentials' : 'unauthenticated';
+    case 403:
+      return 'request-forbidden';
+    case 404:
+      return 'not-found';
+    case 405:
+      return 'request-not-supported';
+    case 409:
+      return 'conflict';
+    case 412:
+      return context === 'createContainer' ? 'precondition-failed-create-container-name' : 'precondition-failed';
+    default:
+      return 'default';
+  }
 }
 
 function showErrorResponseMessage(node, response, context) {
@@ -575,40 +582,7 @@ function showErrorResponseMessage(node, response, context) {
 
   var msg = '';
 
-  let errorKey = 'default';
-
-  switch(statusCode) {
-    default:
-      break;
-    case 401:
-      if (Config.User.IRI) {
-        errorKey = 'invalid-credentials';
-      } else {
-        errorKey = 'unauthenticated';
-      }
-      break;
-    case 403:
-      errorKey = 'request-forbidden';
-      break;
-    case 404:
-      errorKey = 'not-found';
-      break;
-    case 405:
-      errorKey = 'request-not-supported';
-      break;
-    case 409:
-      errorKey = 'conflict';
-      break;
-    case 412:
-      errorKey = "precondition-failed";
-      switch (context) {
-        default:
-          break;
-        case 'createContainer':
-          errorKey = `${errorKey}-create-container-name`;
-          break;
-      }
-  }
+  const errorKey = errorKeyFor(statusCode, context);
 
   msg = i18n.t(`browser.error.${errorKey}.p.textContent`);
 

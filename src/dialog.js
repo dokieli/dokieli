@@ -19,7 +19,7 @@ import rdf from 'rdf-ext';
 import LinkHeader from "http-link-header";
 import { editNotAllowed, showEditNotAllowed } from './ui/editAccess.js';
 import { requestAccess as sendAccessRequest } from './accessRequest.js';
-import { assetFolderPath, assetFolderURL, ensureAssetFolder, syncAssetFolderAccess } from './assetFolder.js';
+import { assetFolderPath, assetFolderURL, ensureAssetFolder, isDocumentURL, syncAssetFolderAccess } from './assetFolder.js';
 import { addMissingInboxNotice, addSaveAsInboxNotice } from './ui/inboxNotice.js';
 import { i18n } from './i18n.js';
 import { getButtonHTML, updateButtons, setMenuButtonDisabled } from './ui/buttons.js';
@@ -888,11 +888,12 @@ export function revealNotification(iri, { timeout = 30000 } = {}) {
 }
 
 // currentLocation() drops the fragment that carries an opened document's URL
-export function showResourcePermissions(listenerEvent, iri) {
+export function showResourcePermissions(listenerEvent, iri, { iris } = {}) {
   if (document.querySelector('#resource-permissions.do.on')) { return; }
 
   iri = iri || Config.DocumentURL || currentLocation();
   const documentURL = stripFragmentFromString(iri);
+  const targets = (iris?.length ? iris : [iri]).map(stripFragmentFromString);
   const isContainer = documentURL.endsWith('/');
   const documentOrFolder = isContainer ? '-container' : '';
   // Folders offer their own access modes and labels
@@ -930,9 +931,12 @@ export function showResourcePermissions(listenerEvent, iri) {
     }
   });
 
-  addMissingInboxNotice(document.querySelector('#resource-permissions > .info'), documentURL);
+  if (isDocumentURL(documentURL)) addMissingInboxNotice(document.querySelector('#resource-permissions > .info'), documentURL);
+  if (targets.length > 1) {
+    sanitizeInsertAdjacentHTML(document.querySelector('#resource-permissions > .info'), 'beforeend', `<p data-i18n="dialog.resource-permissions.multiple.p">${i18n.t('dialog.resource-permissions.multiple.p.textContent', { name: documentURL, count: targets.length })}</p>`);
+  }
 
-  var hasAccessModeControl = accessModeAllowed(documentURL, 'control');
+  var hasAccessModeControl = targets.every(target => accessModeAllowed(target, 'control'));
   if (hasAccessModeControl) {
     var info = document.querySelector('#resource-permissions > .info');
 
@@ -1135,22 +1139,27 @@ export function showResourcePermissions(listenerEvent, iri) {
           sanitizeInsertAdjacentHTML(updateButton, 'afterend', `<span class="progress">${Icon[".fas.fa-circle-notch.fa-spin.fa-fw"]}</span>`);
 
           const failed = [];
+          await Promise.all(targets.slice(1).map(target => getACLContext(target).catch(error => { console.warn('dokieli: cannot read the ACL for ' + target, error); })));
 
           for (const [accessSubject, mode] of pendingModes) {
-            try {
-              await updateAuthorization(documentURL, mode, accessSubject, subjectTypeOf(accessSubject));
-            }
-            catch (error) {
-              console.warn('dokieli: could not set access for ' + accessSubject, error);
-              failed.push(accessSubject);
+            for (const target of targets) {
+              try {
+                await updateAuthorization(target, mode, accessSubject, subjectTypeOf(accessSubject));
+              }
+              catch (error) {
+                console.warn('dokieli: could not set access for ' + accessSubject + ' on ' + target, error);
+                if (!failed.includes(accessSubject)) failed.push(accessSubject);
+              }
             }
           }
 
-          await getACLContext(documentURL).catch(error => { console.warn('dokieli: could not re-read the ACL', error); });
-          await syncAssetFolderAccess(documentURL);
+          for (const target of targets) {
+            await getACLContext(target).catch(error => { console.warn('dokieli: could not re-read the ACL', error); });
+            await syncAssetFolderAccess(target);
+          }
 
           // Recipients come from the ACL at save time, so re-save to update the ciphertext
-          if (Config.User.Keys?.Encryption?.Enabled && Config.User.Keys?.Encryption?.DocumentEncrypt) {
+          if (Config.User.Keys?.Encryption?.Enabled && Config.User.Keys?.Encryption?.DocumentEncrypt && documentURL === stripFragmentFromString(Config.DocumentURL || '')) {
             await updateMutableResource(documentURL).then(() => markLocalSnapshotPublished(documentURL)).catch(error => { console.warn('dokieli: could not re-encrypt the document', error); });
           }
 
@@ -4858,7 +4867,7 @@ export function showRobustLinks(e, selector) {
           Object.keys(robustLinksUnique).forEach(url => {
             if (i.value == url) {
               // console.log(robustLinksUnique[url])
-              progress.setHTMLUnsafe(domSanitize('<a href="' + robustLinksUnique[url]["data-versionurl"] + '" rel="noopener" target="_blank">' + Icon[".fas.fa-archive"] + '</a>'));
+              progress.setHTMLUnsafe(domSanitize('<a href="' + robustLinksUnique[url]["data-versionurl"] + '" rel="noopener" target="_blank">' + Icon[".fab.fa-internet-archive"] + '</a>'));
               // console.log(node)
               node.setAttribute("data-versionurl", robustLinksUnique[url]["data-versionurl"]);
               node.setAttribute("data-versiondate", robustLinksUnique[url]["data-versiondate"]);
@@ -4884,7 +4893,7 @@ export function showRobustLinks(e, selector) {
                 // console.log('Add    robustLinksUnique: ' + Object.keys(robustLinksUnique).length);
               }
 
-              progress.setHTMLUnsafe(domSanitize('<a href="' + versionURL + '" rel="noopener" target="_blank">' + Icon[".fas.fa-archive"] + '</a>'));
+              progress.setHTMLUnsafe(domSanitize('<a href="' + versionURL + '" rel="noopener" target="_blank">' + Icon[".fab.fa-internet-archive"] + '</a>'));
 
               showRobustLinksDecoration(node.closest('cite'));
             })
@@ -4989,7 +4998,7 @@ export async function snapshotAtEndpoint(e, iri, endpoint, noteData, options = {
   //TODO: Move to Config?
   svgFail = Icon[".fas.fa-times-circle.fa-fw"];
 
-  messageArchivedAt = Icon[".fas.fa-archive"] + ' Archived at ';
+  messageArchivedAt = Icon[".fab.fa-internet-archive"] + ' Archived at ';
 
   var responseMessages = {
     "403": svgFail + ' Archive unavailable. Please try later.',

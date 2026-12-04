@@ -15,7 +15,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// The dokieli workspace: pages that are not documents, e.g., home, contacts, profile, settings; no document menu or editor
+// The dokieli workspace: pages that are not documents, e.g., dashboard, contacts, profile, settings; no document menu or editor
 import Config from '../src/config.js';
 import { initStorageBackend, initServiceWorker, initWebManifest, initInstallPrompt, initUser, initIcons } from '../src/boot.js';
 import { initOriginConsent } from '../src/consent.js';
@@ -30,12 +30,14 @@ import { removeChildren } from '../src/utils/html.js';
 import { i18n } from '../src/i18n.js';
 import { initNotifications } from './notifications.js';
 import { initAccountMenu, showAccountMenu } from './account.js';
+import { connectStorage, showStorageLinks } from './storages.js';
+import { initializePanelResize } from '../src/ui/resizer.js';
 
 // Dialogs shared with the document menu, e.g., new and open, load on first use
 const DialogButtons = '.resource-new, .resource-new-slide, .resource-open';
 let dialogs;
 
-function loadDialogs() {
+export function loadDialogs() {
   dialogs ||= lazyImport(() => import(/* webpackChunkName: "dialog" */ '../src/dialog.js')).then(module => {
     module.initDocumentDoEvents();
     return module;
@@ -73,17 +75,26 @@ export async function initWorkspace(url) {
 
   showWorkspaceUserInfo();
   document.addEventListener('dokieli:auth-ready', showWorkspaceUserInfo);
-  document.addEventListener('dokieli:signed-out', () => window.location.reload());
+  showStorageLinks();
+  initializePanelResize(document.getElementById('workspace-nav'), { widthProperty: '--workspace-nav-width', resizingClass: 'workspace-nav-resizing', side: 'left', minWidth: 220, maxWidth: 384 });
+  document.addEventListener('dokieli:auth-ready', showStorageLinks);
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('#workspace-nav button.connect-storage')) connectStorage();
+  });
+  document.addEventListener('dokieli:signed-out', () => {
+    history.replaceState(null, '', getViewURL('dashboard'));
+    window.location.reload();
+  });
   initNotifications();
   initAccountMenu();
 
-  // Views are articles in one page, picked by the fragment, e.g., #settings; the workspace's own address is home
+  // Views are articles in one page, picked by the fragment, e.g., #settings; the workspace's own address is the dashboard
   document.addEventListener('click', e => {
     const a = e.target.closest('a[href]');
     if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;
     const view = getView(a.href);
     if (!view) {
-      // Anything outside the workspace, e.g., a WebID, a document or an annotation, opens in a new tab; the logo goes home in this one
+      // Anything outside the workspace, e.g., a WebID, a document or an annotation, opens in a new tab; the logo goes to the dashboard in this one
       if (/^https?:$/.test(a.protocol) && !a.closest('header address') && !a.hasAttribute('download') && !isSamePageFragment(a)) {
         e.preventDefault();
         window.open(a.href, '_blank', 'noopener');
@@ -92,14 +103,17 @@ export async function initWorkspace(url) {
     }
     // Not a plain fragment jump, which would scroll to the view's article and hide the header
     e.preventDefault();
-    if (a.href !== window.location.href) history.pushState({}, '', a.href);
+    const moved = a.href !== window.location.href;
+    if (moved) history.pushState({}, '', a.href);
     showView(view);
+    if (moved) document.dispatchEvent(new CustomEvent('dokieli:location'));
     window.scrollTo(0, 0);
   });
   window.addEventListener('popstate', () => {
     const view = getView(window.location.href);
     if (!view) return;
     showView(view);
+    document.dispatchEvent(new CustomEvent('dokieli:location'));
     window.scrollTo(0, 0);
   });
 
@@ -109,8 +123,8 @@ export async function initWorkspace(url) {
     if (!form) return;
     e.preventDefault();
     const params = new URLSearchParams();
-    const q = form.elements.q.value.trim();
-    if (q) params.set('q', q);
+    const search = form.elements.search.value.trim();
+    if (search) params.set('search', search);
     if (form.dataset.type) params.set('type', form.dataset.type);
     const within = form.dataset.within && getContainerURL(document.getElementById(form.dataset.within)?.value);
     if (within) params.set('within', within);
@@ -128,7 +142,7 @@ export async function initWorkspace(url) {
     setMenuButtonDisabled('.resource-open', !!document.getElementById('open-document'));
   });
 
-  await showView(getView(window.location.href) || 'home');
+  await showView(getView(window.location.href) || 'dashboard');
   // Loading with a fragment, e.g., #settings, would otherwise start scrolled to the view's article, which the browser does once the page has loaded
   window.scrollTo(0, 0);
   if (document.readyState !== 'complete') window.addEventListener('load', () => requestAnimationFrame(() => window.scrollTo(0, 0)), { once: true });
@@ -138,20 +152,20 @@ export async function initWorkspace(url) {
 }
 
 const Views = {
-  home: async () => {
-    const { initHome } = await lazyImport(() => import(/* webpackChunkName: "home" */ './home.js'));
-    initHome();
+  dashboard: async () => {
+    const { initDashboard } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
+    initDashboard();
   },
   documents: async () => {
-    const { initDocuments } = await lazyImport(() => import(/* webpackChunkName: "home" */ './home.js'));
+    const { initDocuments } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
     initDocuments();
   },
   annotations: async () => {
-    const { initAnnotations } = await lazyImport(() => import(/* webpackChunkName: "home" */ './home.js'));
+    const { initAnnotations } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
     initAnnotations();
   },
   activities: async () => {
-    const { initActivities } = await lazyImport(() => import(/* webpackChunkName: "home" */ './home.js'));
+    const { initActivities } = await lazyImport(() => import(/* webpackChunkName: "dashboard" */ './dashboard.js'));
     initActivities();
   },
   contacts: async () => {
@@ -162,7 +176,7 @@ const Views = {
     const { initSearch } = await lazyImport(() => import(/* webpackChunkName: "search" */ './search.js'));
     initSearch();
   },
-  storage: async () => {
+  storages: async () => {
     const { initStorage } = await lazyImport(() => import(/* webpackChunkName: "storage" */ './storage.js'));
     initStorage();
   },
@@ -204,10 +218,18 @@ function getWorkspaceURL() {
   return u.origin + u.pathname.replace(/index\.html$/, '');
 }
 
-// A view's address, e.g., <workspace>#search?q=notes; home is the workspace's own address
+// A view's address, e.g., #search=notes or #storages&open=<folder>; the dashboard has no fragment
 export function getViewURL(view, params) {
-  const query = params?.toString();
-  return getWorkspaceURL() + (view === 'home' && !query ? '' : `#${view}${query ? `?${query}` : ''}`);
+  const rest = new URLSearchParams(params);
+  const own = rest.get(view);
+  rest.delete(view);
+  const query = rest.toString();
+  const hash = `${view}${own !== null ? `=${encodeURIComponent(own)}` : ''}${query ? `&${query}` : ''}`;
+  return getWorkspaceURL() + (view === 'dashboard' && hash === view ? '' : `#${hash}`);
+}
+
+export function getViewParams(hash = window.location.hash) {
+  return new URLSearchParams(hash.replace(/^#/, ''));
 }
 
 // The view a URL is for, from its fragment, or undefined when it is not one of the workspace's views, e.g., a link elsewhere or to a part of this page
@@ -215,9 +237,10 @@ function getView(url) {
   let u;
   try { u = new URL(url, window.location.href); } catch { return; }
   if (u.origin + u.pathname.replace(/index\.html$/, '') !== getWorkspaceURL()) return;
-  const view = u.hash.slice(1).split('?')[0];
-  if (!view) return 'home';
+  const view = u.hash.slice(1).split(/[&=]/)[0];
+  if (!view) return 'dashboard';
   if (view in Views) return view;
+  if (getViewParams(u.hash).get('open')?.endsWith('/')) return 'storages';
 }
 
 let currentView;
@@ -242,7 +265,7 @@ async function showView(view) {
   }
 
   let label;
-  document.querySelectorAll('#workspace-nav a[href]').forEach(a => {
+  document.querySelectorAll('#workspace-nav > ul > li > a[href]').forEach(a => {
     if (getView(a.href) === view) {
       a.setAttribute('aria-current', 'page');
       label = a.textContent.trim();
