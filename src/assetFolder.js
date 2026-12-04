@@ -133,7 +133,20 @@ async function createAssetFolder(documentURL, folderURL) {
   return folderURL;
 }
 
+export function isDocumentURL(url) {
+  if (url && url === (Config.DocumentURL || '').split('#')[0]) return true;
+  let name;
+  try {
+    name = new URL(url).pathname.split('/').pop();
+  }
+  catch {
+    return false;
+  }
+  return !!name && (!/\.[^.]+$/.test(name) || /\.(x?html?|md)$/i.test(name));
+}
+
 export async function syncAssetFolderAccess(documentURL) {
+  if (!isDocumentURL(documentURL)) return;
   const folderURL = assetFolderURL(documentURL);
   if (!hasFolders(folderURL) || (await resourceStatus(folderURL)) === 404) return;
   await copyDocumentAccess(documentURL, folderURL)

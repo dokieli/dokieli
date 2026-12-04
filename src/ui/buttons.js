@@ -419,7 +419,7 @@ export const buttonIcons = {
     icon: Icon[".fas.fa-link"]
   },
   archive: {
-    icon: Icon[".fas.fa-archive"]
+    icon: Icon[".fab.fa-internet-archive"]
   },
   feed: {
     icon: Icon[".fas.fa-rss"] 

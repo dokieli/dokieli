@@ -41,13 +41,13 @@ const NoteLists = {
   'annotations-list': { kind: 'recent-annotations', limit: ViewLimit, skeletons: 5 }
 };
 
-// Document lists by section id; home keeps its cached results under 'documents'
+// Document lists by section id; the dashboard keeps its cached results under 'documents'
 const DocumentLists = {
   'continue-writing': { limit: RecentDocumentsLimit, cacheKey: 'documents' },
   'documents-list': { limit: ViewLimit, cacheKey: 'documents-list', maxContainers: 60 }
 };
 
-export function initHome() {
+export function initDashboard() {
   showDocumentActions();
   showGreeting();
   initDocumentList('continue-writing');
@@ -99,7 +99,7 @@ function onAuthReady(refresh) {
   if (authRefreshers.length > 1) return;
   const handler = () => {
     authReady = true;
-    homeCache = undefined;
+    dashboardCache = undefined;
     noteRequests.clear();
     authRefreshers.forEach(r => r());
   };
@@ -116,7 +116,7 @@ function showDocumentActions() {
 }
 
 function showGreeting() {
-  const h1 = document.querySelector('#home-view h1');
+  const h1 = document.querySelector('#dashboard-view h1');
   if (!h1) return;
   const hour = new Date().getHours();
   const part = (hour < 12) ? 'morning' : (hour < 18) ? 'afternoon' : 'evening';
@@ -152,7 +152,9 @@ async function showDocuments(id) {
   const locals = await Promise.all(collections.map(async collection => ({ collection, latest: await getDeviceStorageItem(collection.items[0]) })));
 
   // Documents in the user's storage, with this browser's local copies where there are any
-  const render = async (storageDocuments, loading) => {
+  let renders = 0;
+  const render = async (storageDocuments, loading, pending = Math.min(limit, 5)) => {
+    const renderToken = ++renders;
     const entries = new Map(storageDocuments.map(doc => [doc.iri, { url: doc.iri, title: doc.title, modified: doc.modified, publicationStatus: doc.publicationStatus, saved: true }]));
     locals.forEach(local => {
       const entry = entries.get(local.collection.id) || { url: local.collection.id };
@@ -166,24 +168,24 @@ async function showDocuments(id) {
 
     // A newer call may have started while this one was reading
     if (token !== documentTokens[id]) return false;
+    if (renderToken !== renders) return items.length;
 
     removeChildren(list);
     if (items.length) {
       sanitizeInsertAdjacentHTML(list, 'beforeend', items.map(item => item.html).join(''));
     }
-    else if (loading) {
-      showSkeletons(list, Math.min(limit, 5));
-    }
+    if (loading) addSkeletons(list, Math.min(pending, Math.min(limit, 5) - items.length));
     return items.length;
   };
 
   // Local copies and the last storage results show straight away, the storage's documents replace them when read
-  const cached = Config.User.IRI ? ((await getHomeCache())[cacheKey] || []) : [];
+  const cached = Config.User.IRI ? ((await getDashboardCache())[cacheKey] || []) : [];
   let count = await render(cached, readingStorage || pending);
   if (count === false) return;
   if (readingStorage) {
-    const storageDocuments = await getStorageDocuments(limit, maxContainers);
-    if (storageDocuments.length) setHomeCache(cacheKey, storageDocuments);
+    const progressive = !cached.length;
+    const storageDocuments = await getStorageDocuments(limit, maxContainers, progressive ? partial => render(partial.filter(doc => doc.loaded), true, partial.filter(doc => !doc.loaded).length) : undefined);
+    if (storageDocuments.length) setDashboardCache(cacheKey, storageDocuments);
     count = await render(storageDocuments.length ? storageDocuments : cached, false);
     if (count === false) return;
   }
@@ -200,19 +202,30 @@ async function showDocuments(id) {
 
 // Reading the storage takes a request per container, so a result is reused for a couple of minutes. Private containers need the session, and an empty result is not kept
 const storageDocumentsCache = new Map();
-function getStorageDocuments(limit, maxContainers) {
+function getStorageDocuments(limit, maxContainers, onProgress) {
   if (!Config.Session?.isActive || !Config.User.Storage?.length) return Promise.resolve([]);
   const cached = storageDocumentsCache.get(limit);
   if (!cached || Date.now() - cached.at > 120000) {
     const at = Date.now();
-    const promise = getUserRecentDocuments(limit, maxContainers ? { maxContainers } : undefined).catch(() => []);
-    storageDocumentsCache.set(limit, { at, promise });
-    promise.then(documents => {
+    const entry = { at, latest: null, listeners: new Set() };
+    const report = (documents) => {
+      entry.latest = documents;
+      entry.listeners.forEach(listener => listener(documents));
+    };
+    entry.promise = getUserRecentDocuments(limit, { ...(maxContainers ? { maxContainers } : {}), onProgress: report }).catch(() => []);
+    storageDocumentsCache.set(limit, entry);
+    entry.promise.then(documents => {
+      entry.listeners.clear();
       if (!documents.length && storageDocumentsCache.get(limit)?.at === at) storageDocumentsCache.delete(limit);
       if (documents.length) addToSearchIndex(documents);
     });
   }
-  return storageDocumentsCache.get(limit).promise;
+  const entry = storageDocumentsCache.get(limit);
+  if (onProgress) {
+    entry.listeners.add(onProgress);
+    if (entry.latest) onProgress(entry.latest);
+  }
+  return entry.promise;
 }
 
 // Documents found in the storage that the index does not list yet are added, so they can be searched
@@ -235,25 +248,46 @@ function showNotes(ids) {
     showCachedNotes(ids, { loading: false });
     return;
   }
-  ids.forEach(id => showNoteList(id, () => getNotes(NoteLists[id])));
+  ids.forEach(id => showNoteList(id, onProgress => getNotes(NoteLists[id], onProgress)));
 }
 
 // One request per kind of source and limit, shared by the lists shown until the next sign-in
 const noteRequests = new Map();
 function request(key, get) {
-  if (!noteRequests.has(key)) noteRequests.set(key, get());
+  if (!noteRequests.has(key)) {
+    const entry = { items: [], listeners: new Set() };
+    entry.promise = get((item) => {
+      entry.items.push(item);
+      entry.listeners.forEach(listener => listener());
+    });
+    noteRequests.set(key, entry);
+  }
   return noteRequests.get(key);
 }
 
+const byNewest = (a, b) => (b.datetime || '').localeCompare(a.datetime || '');
+
 const isReply = note => note.context?.kind === 'reply';
 
-async function getNotes({ kind, limit }) {
-  const own = request(`own:${limit}`, () => getUserAnnotationNotes(limit).catch(() => []));
-  if (kind === 'for-you') {
-    const [inbox, mine] = await Promise.all([request(`inbox:${limit}`, () => getUserInboxNotes(limit)), own]);
-    return [...inbox, ...mine.filter(isReply)].sort((a, b) => (b.datetime || '').localeCompare(a.datetime || ''));
+async function getNotes({ kind, limit }, onProgress) {
+  const own = request(`own:${limit}`, onNote => getUserAnnotationNotes(limit, { onNote }).catch(() => []));
+  const inbox = kind === 'for-you' ? request(`inbox:${limit}`, onNote => getUserInboxNotes(limit, { onNote })) : null;
+  const pick = (inboxNotes, ownNotes) => (inbox ? [...inboxNotes, ...ownNotes.filter(isReply)] : ownNotes.filter(note => !isReply(note))).sort(byNewest);
+
+  const report = () => onProgress(pick(inbox?.items || [], own.items));
+  if (onProgress) {
+    own.listeners.add(report);
+    inbox?.listeners.add(report);
+    if (own.items.length || inbox?.items.length) report();
   }
-  return (await own).filter(note => !isReply(note));
+  try {
+    const [inboxNotes, ownNotes] = await Promise.all([inbox ? inbox.promise : [], own.promise]);
+    return pick(inboxNotes, ownNotes);
+  }
+  finally {
+    own.listeners.delete(report);
+    inbox?.listeners.delete(report);
+  }
 }
 
 // Same markup as the notifications panel: li > blockquote[cite] > article
@@ -268,13 +302,18 @@ async function showNoteList(id, getNotes) {
   setStatus(status, `workspace.${kind}.loading`);
 
   // The last results show while fresh ones load
-  const cached = (await getHomeCache())[id];
+  const cached = (await getDashboardCache())[id];
   if (cached?.length && !hasItems(list)) renderNotes(list, kind, cached);
   if (!hasItems(list)) showSkeletons(list, skeletons);
+  const progressive = !hasItems(list);
 
   let notes;
   try {
-    notes = (await getNotes()).slice(0, limit);
+    notes = (await getNotes(progressive ? (partial) => {
+      if (!section.dataset.loading) return;
+      renderNotes(list, kind, partial.slice(0, limit));
+      addSkeletons(list, skeletons - partial.length);
+    } : undefined)).slice(0, limit);
   }
   catch (e) {
     console.warn('dokieli: could not load ' + id, e);
@@ -288,7 +327,7 @@ async function showNoteList(id, getNotes) {
     return;
   }
 
-  setHomeCache(id, notes);
+  setDashboardCache(id, notes);
   renderNotes(list, kind, notes);
   if (notes.length) {
     status.hidden = true;
@@ -301,7 +340,7 @@ async function showNoteList(id, getNotes) {
 // A restored user's last results, until signing in finishes and fresh ones load
 async function showCachedNotes(ids, { loading = true } = {}) {
   if (!Config.User.IRI) return;
-  const cache = await getHomeCache();
+  const cache = await getDashboardCache();
   ids.forEach(id => {
     const { kind } = NoteLists[id];
     const section = document.getElementById(id);
@@ -321,7 +360,11 @@ function hasItems(list) {
 // Placeholders shaped like the list's items while it loads; the status line says what is happening
 function showSkeletons(list, count) {
   if (hasItems(list) || list.querySelector(':scope > li.skeleton-item')) return;
-  sanitizeInsertAdjacentHTML(list, 'beforeend', '<li aria-hidden="true" class="skeleton-item"><span></span><span></span><span></span></li>'.repeat(count));
+  addSkeletons(list, count);
+}
+
+function addSkeletons(list, count) {
+  if (count > 0) sanitizeInsertAdjacentHTML(list, 'beforeend', '<li aria-hidden="true" class="skeleton-item"><span></span><span></span><span></span></li>'.repeat(count));
 }
 
 function renderNotes(list, kind, notes) {
@@ -343,25 +386,25 @@ function renderNotes(list, kind, notes) {
   sanitizeInsertAdjacentHTML(list, 'beforeend', items.join(''));
 }
 
-// The last results of each list, for the signed-in user, so home shows something straight away. Cleared on sign-out
-const HomeCacheKey = 'DO.Workspace';
-let homeCache;
+// The last results of each list, for the signed-in user, so the dashboard shows something straight away. Cleared on sign-out
+const DashboardCacheKey = 'DO.Workspace';
+let dashboardCache;
 
-async function getHomeCache() {
-  if (!homeCache) {
-    homeCache = getDeviceStorageItem(HomeCacheKey)
+async function getDashboardCache() {
+  if (!dashboardCache) {
+    dashboardCache = getDeviceStorageItem(DashboardCacheKey)
       .then(cache => (cache && cache.user && cache.user === Config.User.IRI) ? cache : { user: Config.User.IRI })
       .catch(() => ({ user: Config.User.IRI }));
   }
-  return homeCache;
+  return dashboardCache;
 }
 
-async function setHomeCache(key, value) {
-  const cache = await getHomeCache();
+async function setDashboardCache(key, value) {
+  const cache = await getDashboardCache();
   if (!Config.User.IRI || cache.user !== Config.User.IRI) return;
   cache[key] = value;
   try {
-    await setDeviceStorageItem(HomeCacheKey, JSON.parse(JSON.stringify(cache)));
+    await setDeviceStorageItem(DashboardCacheKey, JSON.parse(JSON.stringify(cache)));
   }
   catch (e) {
     console.warn('dokieli: could not keep workspace results', e);

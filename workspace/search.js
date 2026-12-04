@@ -23,8 +23,9 @@ import { getButtonHTML } from '../src/ui/buttons.js';
 import { removeChildren } from '../src/utils/html.js';
 import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
 import { getTimeHTML } from './time.js';
+import { getViewParams, getViewURL } from './index.js';
 
-const Params = ['q', 'type', 'from', 'to', 'tags', 'within'];
+const Params = ['search', 'type', 'from', 'to', 'tags', 'within'];
 let noteDismissed = false;
 // Index documents read within this time are not read again
 const FreshFor = 30000;
@@ -35,15 +36,13 @@ function loadQuery() {
   return lazyImport(() => import(/* webpackChunkName: "query" */ '../src/query.js'));
 }
 
-// The search is in the fragment, e.g., #search?q=notes&type=document
+// The search is in the fragment, e.g., #search=notes&type=document
 function getSearchParams() {
-  const hash = window.location.hash;
-  return new URLSearchParams(hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '');
+  return getViewParams();
 }
 
 function setSearchParams(params, { push = false } = {}) {
-  const query = params.toString();
-  history[push ? 'pushState' : 'replaceState']({}, '', `#search${query ? `?${query}` : ''}`);
+  history[push ? 'pushState' : 'replaceState']({}, '', getViewURL('search', params));
 }
 
 // The address holds the search: the form's values, and where it is searching in, which the form has no field for
@@ -64,7 +63,7 @@ export function initSearch() {
   });
   // Filters apply as they change; typing in the search box waits for Enter
   form.addEventListener('change', e => {
-    if (e.target.name === 'q') return;
+    if (e.target.name === 'search') return;
     setAddress(form);
     runSearch();
   });
@@ -119,7 +118,7 @@ const getTags = value => value.split(',').map(tag => tag.trim()).filter(Boolean)
 // The page's address holds the search, so it can be shared, bookmarked and gone back to
 function showParams(params) {
   const input = document.getElementById('search-q');
-  if (document.activeElement !== input) input.value = params.q;
+  if (document.activeElement !== input) input.value = params.search;
   document.querySelectorAll('#search-filters input[name="type"]').forEach(radio => { radio.checked = radio.value === params.type; });
   ['from', 'to', 'tags'].forEach(key => { document.getElementById(`search-${key}`).value = params[key]; });
   const within = document.getElementById('search-within');
@@ -151,7 +150,7 @@ async function runSearch() {
   showNote(false);
 
   const tags = getTags(params.tags);
-  if (!params.q.trim() && !tags.length && !params.within) return setStatus('search.empty-query');
+  if (!params.search.trim() && !tags.length && !params.within) return setStatus('search.empty-query');
   if (!Config.User.IRI || !Config.Session?.isActive) return setStatus('search.signed-out');
 
   setStatus('search.searching');
@@ -166,7 +165,7 @@ async function runSearch() {
     showNote(!sources.some(source => source?.type === 'sparql'));
     searchedAt = Date.now();
     results = await query.search({
-      text: params.q,
+      text: params.search,
       types: params.type ? [params.type] : undefined,
       from: params.from && `${params.from}T00:00:00`,
       to: params.to && `${params.to}T23:59:59.999`,

@@ -263,38 +263,7 @@ export function showUserIdentityInput () {
               <p><input id="solid-provider-url" name="solid-provider-url" placeholder="https://solidcommunity.net/" type="url" value="https://solidcommunity.net/"/> <button class="do-signin-provider-go" data-i18n="dialog.signin.provider-form.go.button" data-provider="solid" title="${i18n.t('dialog.signin.provider-form.go.button.title')}" type="button">${i18n.t('dialog.signin.provider-form.go.button.textContent')}</button></p>
             </div>
           </li>
-          <li>
-            <button aria-expanded="false" class="do-signin-provider" data-provider="github" type="button">
-              ${Icon['.fab.fa-github']}
-              <span>
-                <span>Sign in with GitHub</span>
-                <span>Paste a Personal Access Token to read and write to GitHub repos.</span>
-              </span>
-              ${Icon['.fas.fa-angle-right']}
-            </button>
-            <div class="do-signin-provider-form" id="do-signin-github" hidden="">
-              <p><label for="github-provider-url">Personal Access Token</label></p>
-              <p><input id="github-provider-url" name="github-provider-url" placeholder="ghp_..." type="password" autocomplete="off"/> <button class="do-signin-provider-go" data-provider="github" type="button">Save</button></p>
-              <p>Create a token at <a href="https://github.com/settings/tokens" rel="noopener" target="_blank">github.com/settings/tokens</a> with <code>repo</code> scope. The token is stored locally in your browser while signed in and removed on sign-out.</p>
-            </div>
-          </li>
-          <li>
-            <button aria-expanded="false" class="do-signin-provider" data-provider="forgejo" type="button">
-              ${Icon['.fas.fa-code-branch']}
-              <span>
-                <span>Sign in with Forgejo</span>
-                <span>For Codeberg and other Forgejo instances.</span>
-              </span>
-              ${Icon['.fas.fa-angle-right']}
-            </button>
-            <div class="do-signin-provider-form" id="do-signin-forgejo" hidden="">
-              <p><label for="forgejo-provider-server">Server URL</label></p>
-              <p><input id="forgejo-provider-server" name="forgejo-provider-server" placeholder="https://codeberg.org" type="url" value="https://codeberg.org"/></p>
-              <p><label for="forgejo-provider-url">Personal Access Token</label></p>
-              <p><input id="forgejo-provider-url" name="forgejo-provider-url" placeholder="access token" type="password" autocomplete="off"/> <button class="do-signin-provider-go" data-provider="forgejo" type="button">Save</button></p>
-              <p>Create a token at e.g., <a href="https://codeberg.org/user/settings/applications/tokens/new" rel="noopener" target="_blank">codeberg.org/user/settings/applications/tokens/new</a> with scopes <code>read:user</code> and <code>write:repository</code> (or <code>read:repository</code> for read-only). The token is stored locally in your browser while signed in and removed on sign-out.</p>
-            </div>
-          </li>
+          ${forgeProviderItemsHTML()}
         </ul>
 
         <details id="user-identity-input-advanced">
@@ -327,53 +296,23 @@ export function showUserIdentityInput () {
       document.querySelectorAll('button.signin-user').forEach(button => { button.disabled = false; });
       return;
     }
+  });
 
-    var providerButton = e.target.closest('button.do-signin-provider');
-    if (providerButton) {
-      var provider = providerButton.dataset.provider;
-      var form = aside.querySelector('#do-signin-' + provider);
-      var isExpanded = providerButton.getAttribute('aria-expanded') === 'true';
-
-      aside.querySelectorAll('button.do-signin-provider[aria-expanded="true"]').forEach(btn => {
-        if (btn !== providerButton) {
-          btn.setAttribute('aria-expanded', 'false');
-          var otherForm = aside.querySelector('#do-signin-' + btn.dataset.provider);
-          if (otherForm) { otherForm.hidden = true; }
-        }
-      });
-
-      providerButton.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
-      form.hidden = isExpanded;
-      if (!isExpanded) {
-        form.querySelector('input').focus();
-      }
+  initProviderList(aside, (provider, form) => {
+    if (provider === 'solid') {
+      var url = form.querySelector('input').value.trim();
+      if (url) loginWithIDP(url);
       return;
     }
-
-    var goButton = e.target.closest('button.do-signin-provider-go');
-    if (goButton) {
-      var provider = goButton.dataset.provider;
-      var urlInput = aside.querySelector('#' + provider + '-provider-url');
-      var value = urlInput ? urlInput.value.trim() : '';
-      if (!value) return;
-      if (provider === 'github') {
-        signInWithGitHubPAT(value, aside);
-      } else if (provider === 'forgejo') {
-        var serverInput = aside.querySelector('#forgejo-provider-server');
-        var server = serverInput ? serverInput.value.trim() : '';
-        if (!server) return;
-        signInWithForgejoPAT(server, value, aside);
-      } else {
-        loginWithIDP(value);
-      }
-      return;
-    }
+    var { token, server } = readForgeForm(form);
+    if (!token || !server) return;
+    if (provider === 'github') signInWithGitHubPAT(token, aside);
+    else signInWithForgejoPAT(server, token, aside);
   });
 
   aside.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || e.isComposing || !e.target.matches('input')) return;
-    var button = e.target.closest('.do-signin-provider-form')?.querySelector('button.do-signin-provider-go')
-      || (e.target.id === 'webid-server-token' && aside.querySelector('button.signin'));
+    if (e.key !== 'Enter' || e.isComposing || e.target.id !== 'webid-server-token') return;
+    var button = aside.querySelector('button.signin');
     if (!button || button.disabled) return;
     e.preventDefault();
     button.click();
@@ -401,6 +340,85 @@ export function showUserIdentityInput () {
   }
 }
 
+
+export function forgeProviderItemsHTML({ github = 'Sign in with GitHub', forgejo = 'Sign in with Forgejo' } = {}) {
+  return `<li>
+            <button aria-expanded="false" class="do-signin-provider" data-provider="github" type="button">
+              ${Icon['.fab.fa-github']}
+              <span>
+                <span>${github}</span>
+                <span>Paste a Personal Access Token to read and write to GitHub repos.</span>
+              </span>
+              ${Icon['.fas.fa-angle-right']}
+            </button>
+            <div class="do-signin-provider-form" id="do-signin-github" hidden="">
+              <p><label for="github-provider-url">Personal Access Token</label></p>
+              <p><input id="github-provider-url" name="github-provider-url" placeholder="ghp_..." type="password" autocomplete="off"/> <button class="do-signin-provider-go" data-provider="github" type="button">Save</button></p>
+              <p>Create a token at <a href="https://github.com/settings/tokens" rel="noopener" target="_blank">github.com/settings/tokens</a> with <code>repo</code> scope. The token is stored locally in your browser while signed in and removed on sign-out.</p>
+            </div>
+          </li>
+          <li>
+            <button aria-expanded="false" class="do-signin-provider" data-provider="forgejo" type="button">
+              ${Icon['.fas.fa-code-branch']}
+              <span>
+                <span>${forgejo}</span>
+                <span>For Codeberg and other Forgejo instances.</span>
+              </span>
+              ${Icon['.fas.fa-angle-right']}
+            </button>
+            <div class="do-signin-provider-form" id="do-signin-forgejo" hidden="">
+              <p><label for="forgejo-provider-server">Server URL</label></p>
+              <p><input id="forgejo-provider-server" name="forgejo-provider-server" placeholder="https://codeberg.org" type="url" value="https://codeberg.org"/></p>
+              <p><label for="forgejo-provider-url">Personal Access Token</label></p>
+              <p><input id="forgejo-provider-url" name="forgejo-provider-url" placeholder="access token" type="password" autocomplete="off"/> <button class="do-signin-provider-go" data-provider="forgejo" type="button">Save</button></p>
+              <p>Create a token at e.g., <a href="https://codeberg.org/user/settings/applications/tokens/new" rel="noopener" target="_blank">codeberg.org/user/settings/applications/tokens/new</a> with scopes <code>read:user</code> and <code>write:repository</code> (or <code>read:repository</code> for read-only). The token is stored locally in your browser while signed in and removed on sign-out.</p>
+            </div>
+          </li>`;
+}
+
+export function readForgeForm(form) {
+  const token = form.querySelector('input[type="password"]')?.value.trim() || '';
+  const server = form.querySelector('input[type="url"]')?.value.trim() || 'https://github.com';
+  return { token, server };
+}
+
+export function initProviderList(aside, onGo) {
+  aside.addEventListener('click', e => {
+    var providerButton = e.target.closest('button.do-signin-provider');
+    if (providerButton) {
+      var form = aside.querySelector('#do-signin-' + providerButton.dataset.provider);
+      var isExpanded = providerButton.getAttribute('aria-expanded') === 'true';
+
+      aside.querySelectorAll('button.do-signin-provider[aria-expanded="true"]').forEach(btn => {
+        if (btn !== providerButton) {
+          btn.setAttribute('aria-expanded', 'false');
+          var otherForm = aside.querySelector('#do-signin-' + btn.dataset.provider);
+          if (otherForm) { otherForm.hidden = true; }
+        }
+      });
+
+      providerButton.setAttribute('aria-expanded', isExpanded ? 'false' : 'true');
+      form.hidden = isExpanded;
+      if (!isExpanded) {
+        form.querySelector('input').focus();
+      }
+      return;
+    }
+
+    var goButton = e.target.closest('button.do-signin-provider-go');
+    if (goButton) {
+      onGo(goButton.dataset.provider, goButton.closest('.do-signin-provider-form'), goButton);
+    }
+  });
+
+  aside.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || !e.target.matches('input')) return;
+    var button = e.target.closest('.do-signin-provider-form')?.querySelector('button.do-signin-provider-go');
+    if (!button || button.disabled) return;
+    e.preventDefault();
+    button.click();
+  });
+}
 
 // TODO: Generalize this further so that it is not only for submitSignIn
 function enableDisableButton(e, button) {
@@ -518,17 +536,20 @@ export async function processLoginInvocation(url) {
   url = sanitizeIRI(String(url).trim());
   if (!url || !url.match(/^https?:\/\//)) return;
 
-  const gitHubProfile = url.match(/^https?:\/\/(?:www\.)?github\.com\/([A-Za-z\d](?:[A-Za-z\d-]{0,37}[A-Za-z\d])?)\/?$/);
-  if (gitHubProfile) {
-    return showForgeTokenInput({ provider: 'github', host: 'github.com', server: 'https://github.com', username: gitHubProfile[1] });
-  }
-
-  const forgeProfile = await detectForgeProfile(url);
+  const forgeProfile = await detectForgeAccount(url);
   if (forgeProfile) {
     return showForgeTokenInput(forgeProfile);
   }
 
   return submitSignIn(url);
+}
+
+export async function detectForgeAccount(url) {
+  const gitHubProfile = url.match(/^https?:\/\/(?:www\.)?github\.com\/([A-Za-z\d](?:[A-Za-z\d-]{0,37}[A-Za-z\d])?)\/?$/);
+  if (gitHubProfile) {
+    return { provider: 'github', host: 'github.com', server: 'https://github.com', username: gitHubProfile[1] };
+  }
+  return detectForgeProfile(url);
 }
 
 // A Forgejo (or Gitea) profile URL is origin/{username}. Known forge hosts are
@@ -554,6 +575,7 @@ async function detectForgeProfile(url) {
     if (!response.ok) return null;
     const user = await response.json();
     if (user?.login?.toLowerCase() !== username.toLowerCase()) return null;
+    Config.Storage?.backend?.('gitforge')?.addHost?.(u.host, { apiBase: `${u.origin}/api/v1`, rawHost: u.host, provider: 'forgejo' });
     return profile;
   } catch {
     return null;
@@ -638,13 +660,15 @@ async function registerServerTokenForUser(webIdUrl, token) {
 
   if (!origins.size) return;
 
-  const http = Config.Storage?.backend?.('http');
-
   for (const origin of origins) {
-    const cfg = { token };
-    await persistHttpOrigin(origin, cfg);
-    if (http?.addOrigin) http.addOrigin(origin, cfg);
+    await registerHttpToken(origin, token);
   }
+}
+
+export async function registerHttpToken(origin, token) {
+  const cfg = { token };
+  await persistHttpOrigin(origin, cfg);
+  Config.Storage?.backend?.('http')?.addOrigin?.(origin, cfg);
 }
 
 export async function signOutHttp(origin) {
@@ -694,18 +718,28 @@ function renderSignedIn(aside, message) {
   if (aside?.parentNode) aside.parentNode.removeChild(aside);
 }
 
+export async function connectForge(provider, serverUrl, token) {
+  const isGitHub = provider === 'github';
+  const server = isGitHub ? 'https://github.com' : serverUrl.replace(/\/$/, '');
+  const apiBase = isGitHub ? 'https://api.github.com' : `${server}/api/v1`;
+  const headers = isGitHub
+    ? { 'Accept': 'application/vnd.github.v3+json', 'Authorization': `Bearer ${token}` }
+    : { 'Accept': 'application/json', 'Authorization': `token ${token}` };
+  const response = await fetch(`${apiBase}/user`, { headers });
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+  const user = await response.json();
+
+  const host = new URL(server).host;
+  const cfg = { apiBase, rawHost: isGitHub ? 'raw.githubusercontent.com' : host, provider, token, login: user.login };
+  await persistForgeHost(host, cfg);
+  Config.Storage?.backend?.('gitforge')?.addHost?.(host, cfg);
+
+  return { user, host, server };
+}
+
 async function signInWithGitHubPAT(token, aside) {
   try {
-    const response = await fetch('https://api.github.com/user', { headers: { 'Accept': 'application/vnd.github.v3+json', 'Authorization': `Bearer ${token}` } });
-    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-    const user = await response.json();
-
-    const host = 'github.com';
-    const cfg = { apiBase: 'https://api.github.com', rawHost: 'raw.githubusercontent.com', provider: 'github', token };
-    await persistForgeHost(host, cfg);
-    const gitforge = Config.Storage?.backend?.('gitforge');
-    if (gitforge?.addHost) gitforge.addHost(host, cfg);
-
+    const { user, host } = await connectForge('github', '', token);
     applyForgeUser(user, { provider: 'github', host });
     renderSignedIn(aside, `Signed in to GitHub as ${user.login}.`);
   } catch (e) {
@@ -715,18 +749,7 @@ async function signInWithGitHubPAT(token, aside) {
 
 async function signInWithForgejoPAT(serverUrl, token, aside) {
   try {
-    const server = serverUrl.replace(/\/$/, '');
-    const apiBase = `${server}/api/v1`;
-    const response = await fetch(`${apiBase}/user`, { headers: { 'Accept': 'application/json', 'Authorization': `token ${token}` } });
-    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-    const user = await response.json();
-
-    const host = new URL(server).host;
-    const cfg = { apiBase, rawHost: host, provider: 'forgejo', token };
-    await persistForgeHost(host, cfg);
-    const gitforge = Config.Storage?.backend?.('gitforge');
-    if (gitforge?.addHost) gitforge.addHost(host, cfg);
-
+    const { user, host, server } = await connectForge('forgejo', serverUrl, token);
     applyForgeUser(user, { provider: 'forgejo', host, iriFallback: `${server}/${user.login}` });
     renderSignedIn(aside, `Signed in to ${host} as ${user.login}.`);
   } catch (e) {

@@ -212,6 +212,7 @@ export function getSubjectInfo(subjectIRI, options = {}) {
         SeeAlso: [],
         PrimaryTopicOf: [],
         Storage: getAgentStorage(g),
+        Accounts: getAgentAccounts(g),
         Outbox: getAgentOutbox(g),
         Inbox: getAgentInbox(g),
         TypeIndex: {},
@@ -1527,6 +1528,17 @@ export function getAgentDelegates(s) {
 
 export function getAgentStorage(s) {
   const d = sanitizeIRIs(s.out(ns.ws.storage).values);
+  return d.length ? d : undefined;
+}
+
+export function getAgentAccounts(s) {
+  const accounts = s.out(ns.foaf.account).map(account => {
+    if (account.term.termType === 'NamedNode') return account.value;
+    const homepage = account.out(ns.foaf.accountServiceHomepage).value;
+    const name = account.out(ns.foaf.accountName).value;
+    return homepage && name ? `${homepage.replace(/\/$/, '')}/${encodeURIComponent(name)}` : undefined;
+  }).filter(Boolean);
+  const d = sanitizeIRIs(accounts);
   return d.length ? d : undefined;
 }
 

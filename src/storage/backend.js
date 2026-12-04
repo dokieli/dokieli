@@ -402,14 +402,38 @@ class GitForgeStorage extends StorageBackend {
     return false;
   }
 
-  addHost(host, { apiBase, rawHost = host, provider = "github", token = null } = {}) {
+  addHost(host, { apiBase, rawHost = host, provider = "github", token = null, login = null } = {}) {
     const existing = this.#hosts.get(host) || {};
     this.#hosts.set(host, {
       apiBase: apiBase.replace(/\/$/, ""),
       rawHost,
       provider,
       token: token ?? existing.token ?? null,
+      login: login ?? existing.login ?? null,
     });
+  }
+
+  async tokenLogin(host) {
+    const cfg = this.#hosts.get(host);
+    if (!cfg?.token) return null;
+    if (!cfg.login) {
+      const response = await fetch(`${cfg.apiBase}/user`, { headers: this.apiHeaders(host) });
+      if (!response.ok) return null;
+      cfg.login = (await response.json()).login || null;
+    }
+    return cfg.login;
+  }
+
+  async fetchAllPages(url, host) {
+    const items = [];
+    let next = url;
+    for (let page = 0; next && page < 20; page++) {
+      const response = await fetch(next, { headers: this.apiHeaders(host) });
+      if (!response.ok) throw new Error(`Error listing repos: ${response.status} ${response.statusText}`);
+      items.push(...await response.json());
+      next = response.headers.get("link")?.match(/<([^>]+)>;\s*rel="next"/)?.[1];
+    }
+    return items;
   }
 
   setToken(host, token) {
@@ -771,15 +795,22 @@ class GitForgeStorage extends StorageBackend {
     const cfg = this.#hosts.get(target.host);
 
     if (target.kind === "user") {
-      const apiUrl = `${cfg.apiBase}/users/${encodeURIComponent(target.login)}/repos?per_page=100&sort=updated`;
-      const response = await fetch(apiUrl, { headers: this.apiHeaders(target.host) });
-      if (!response.ok) throw new Error(`Error listing repos: ${response.status} ${response.statusText}`);
-      const payload = await response.json();
-      return payload.map(r => ({
-        name: r.name,
-        type: "dir",
-        url: this.repoBrowseUrl({ host: target.host, owner: r.owner?.login || target.login, repo: r.name }),
-      }));
+      const login = target.login.toLowerCase();
+      const own = (await this.tokenLogin(target.host))?.toLowerCase() === login;
+      const params = cfg.provider === "forgejo"
+        ? "limit=50"
+        : `per_page=100&sort=updated${own ? "&affiliation=owner" : ""}`;
+      const apiUrl = own
+        ? `${cfg.apiBase}/user/repos?${params}`
+        : `${cfg.apiBase}/users/${encodeURIComponent(target.login)}/repos?${params}`;
+      const payload = await this.fetchAllPages(apiUrl, target.host);
+      return payload
+        .filter(r => (r.owner?.login || target.login).toLowerCase() === login)
+        .map(r => ({
+          name: r.name,
+          type: "dir",
+          url: this.repoBrowseUrl({ host: target.host, owner: r.owner?.login || target.login, repo: r.name }),
+        }));
     }
 
     let ref, path;
