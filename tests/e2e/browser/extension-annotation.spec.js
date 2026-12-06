@@ -56,9 +56,9 @@ test("create annotation, see it in notifications, delete it", async ({ context, 
 
   await sw.evaluate(async ({ id, cls }) => {
     await chrome.tabs.sendMessage(id, { action: "dokieli.menuClick", className: cls });
-  }, { id: tabId, cls: "resource-notifications" });
-  await expect(page.locator("#document-notifications")).toBeVisible({ timeout: 10000 });
-  await expect(page.locator("#document-notifications")).toContainText(noteText, { timeout: 30000 });
+  }, { id: tabId, cls: "resource-activities" });
+  await expect(page.locator("#document-activities")).toBeVisible({ timeout: 10000 });
+  await expect(page.locator("#document-activities")).toContainText(noteText, { timeout: 30000 });
 
   await refLink.click();
   await page.click("button.delete");

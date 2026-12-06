@@ -48,7 +48,7 @@ export function renderDocumentDo() {
       id: 'menu-group-interactions',
       summaryKey: 'menu.group.interactions',
       open: true,
-      buttons: [Config.Button.Menu.Share, Config.Button.Menu.Reply, Config.Button.Menu.Notifications]
+      buttons: [Config.Button.Menu.Share, Config.Button.Menu.Reply, Config.Button.Menu.Activities]
     },
     {
       id: 'menu-group-advanced',

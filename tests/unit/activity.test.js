@@ -213,7 +213,7 @@ describe('annotations not in an index', () => {
     };
 
     globalThis.CSS ||= { escape: value => value.replace(/["\\]/g, '\\$&') };
-    document.body.insertAdjacentHTML('beforeend', '<aside id="document-notifications"><div><div class="info"></div><ul></ul></div></aside>');
+    document.body.insertAdjacentHTML('beforeend', '<aside id="document-activities"><div><div class="info"></div><ul></ul></div></aside>');
     await Promise.allSettled(processAgentTypeIndex(Config.User));
 
     const button = document.querySelector(`button.load-more-activities[data-url="${scanStore}"]`);

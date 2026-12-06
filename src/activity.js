@@ -69,19 +69,19 @@ export async function processPendingEncryptedNotes() {
 
 const ns = Config?.ns;
 
-export function initializeNotifications(options = {}) {
+export function initializeActivities(options = {}) {
   // var contextNode = selectArticleNode(document);
   // <p class="count"><data about="" datatype="xsd:nonNegativeInteger" property="sioc:num_replies" value="' + interactionsCount + '">' + interactionsCount + '</data> interactions</p>
   //<progress min="0" max="100" value="0"></progress>
   //<div class="actions"><a href="/docs#resource-activities" rel="noopener" target="_blank">${Icon[".fas.fa-circle-info"]}</a></div>
 
-  var buttonToggle = getButtonHTML({ key: 'panel.notifications.toggle.button', button: 'toggle', buttonClass: 'toggle' })
+  var buttonToggle = getButtonHTML({ key: 'panel.activities.toggle.button', button: 'toggle', buttonClass: 'toggle' })
 
   //TEMP buttonRel/Resource
   var aside = `
-  <aside aria-labelledby="document-notifications-label" class="do" contenteditable="false" dir="${Config.User.UI.LanguageDir}" id="document-notifications" lang="${Config.User.UI.Language}" rel="schema:hasPart" resource="#document-notifications" xml:lang="${Config.User.UI.Language}">
-    <div aria-hidden="true" class="resizer" title="${i18n.t('panel.notifications.resizer.title')}"></div>
-    <h2 data-i18n="panel.notifications.h2" id="document-notifications-label" property="schema:name">${i18n.t('panel.notifications.h2.textContent')} ${Config.Button.Info.Notifications}</h2>
+  <aside aria-labelledby="document-activities-label" class="do" contenteditable="false" dir="${Config.User.UI.LanguageDir}" id="document-activities" lang="${Config.User.UI.Language}" rel="schema:hasPart" resource="#document-activities" xml:lang="${Config.User.UI.Language}">
+    <div aria-hidden="true" class="resizer" title="${i18n.t('panel.activities.resizer.title')}"></div>
+    <h2 data-i18n="panel.activities.h2" id="document-activities-label" property="schema:name">${i18n.t('panel.activities.h2.textContent')} ${Config.Button.Info.Activities}</h2>
     ${buttonToggle}
     <div>
       <div class="info"></div>
@@ -89,9 +89,9 @@ export function initializeNotifications(options = {}) {
     </div>
   </aside>`;
   sanitizeInsertAdjacentHTML(document.body, 'beforeend', aside);
-  aside = document.getElementById('document-notifications');
+  aside = document.getElementById('document-activities');
 
-  initializeNotificationsResize(aside);
+  initializeActivitiesResize(aside);
 
   if (options.includeButtonMore) {
     initializeButtonMore(aside);
@@ -100,11 +100,11 @@ export function initializeNotifications(options = {}) {
   return aside;
 }
 
-const NotificationsWidthProperty = '--dokieli-notifications-width';
+const ActivitiesWidthProperty = '--dokieli-activities-width';
 
-const SidePanelSelector = '#document-notifications, #document-ohyeah';
+const SidePanelSelector = '#document-activities, #document-ohyeah';
 
-export function openSidePanel(aside, widthProperty = NotificationsWidthProperty) {
+export function openSidePanel(aside, widthProperty = ActivitiesWidthProperty) {
   document.documentElement.style.removeProperty(widthProperty);
 
   document.querySelectorAll(SidePanelSelector).forEach(panel => {
@@ -131,17 +131,17 @@ export function fitSidePanelToTabs(aside) {
   }
 }
 
-export function initializeNotificationsResize(aside, options = {}) {
+export function initializeActivitiesResize(aside, options = {}) {
   initializePanelResize(aside, {
-    widthProperty: options.widthProperty || NotificationsWidthProperty,
-    resizingClass: options.resizingClass || 'notifications-resizing',
+    widthProperty: options.widthProperty || ActivitiesWidthProperty,
+    resizingClass: options.resizingClass || 'activities-resizing',
   });
 }
 
 export function initializeButtonMore(node) {
   var info = node.querySelector('div.info');
   var progressOld = info.querySelector('.progress');
-  var progressNew = fragmentFromString(`<div class="progress" data-i18n="panel.notifications.progress.more">${Config.Button.Notifications.More} ${i18n.t('panel.notifications.progress.more.textContent')}</div>`);
+  var progressNew = fragmentFromString(`<div class="progress" data-i18n="panel.activities.progress.more">${Config.Button.Activities.More} ${i18n.t('panel.activities.progress.more.textContent')}</div>`);
 
   if (progressOld) {
     info.replaceChild(progressNew, progressOld)
@@ -150,7 +150,7 @@ export function initializeButtonMore(node) {
     info.appendChild(progressNew);
   }
 
-  node = document.getElementById('document-notifications');
+  node = document.getElementById('document-activities');
 
   var buttonMore = node.querySelector('div.info button.more');
   // TODO: Notifications redesign: split interactions into categories (social graph, nanopub network, etc.) and display them in tabs
@@ -166,7 +166,7 @@ export function initializeButtonMore(node) {
   });
 }
 
-export async function addNoteToNotifications(noteData) {
+export async function addNoteToActivities(noteData) {
   if (document.getElementById(noteData.id)) return;
 
   if (Config.User.IRI && !deleteListenerAttached) {
@@ -192,13 +192,13 @@ export async function addNoteToNotifications(noteData) {
   var responses = (noteData.type === 'comment' && noteDataIRI) ? getAnnotationResponsesHTML() : '';
   var li = domSanitize('<li' + liClass + ' data-datetime="' + datetime + '"><blockquote cite="' + noteDataIRI + '">'+ note + '</blockquote>' + responses + '</li>');
 // console.log(li);
-  var aside = document.getElementById('document-notifications');
+  var aside = document.getElementById('document-activities');
 
   if(!aside) {
-    aside = initializeNotifications({includeButtonMore: true});
+    aside = initializeActivities({includeButtonMore: true});
   }
 
-  var notifications = document.querySelector('#document-notifications > div > ul');
+  var notifications = document.querySelector('#document-activities > div > ul');
   var timesNodes = aside.querySelectorAll('div > ul > li[data-datetime]');
   var previousElement = null;
 
@@ -230,7 +230,7 @@ const ANNOTATION_RESPONSE_ACTIONS = ['approve', 'disapprove', 'comment'];
 
 if (typeof document !== 'undefined') {
   document.addEventListener('click', (e) => {
-    var button = e.target.closest?.('#document-notifications button.annotation-response');
+    var button = e.target.closest?.('#document-activities button.annotation-response');
     if (!button) return;
     var toolbar = Config.Editor?.socialToolbarView;
     var cite = button.closest('ul.annotation-response-actions').parentNode.querySelector(':scope > blockquote[cite]')?.getAttribute('cite');
@@ -242,7 +242,7 @@ if (typeof document !== 'undefined') {
 if (typeof document !== 'undefined') {
   document.addEventListener('click', (e) => {
     // Clicking a card shows its mark, except on controls or after selecting text
-    var li = e.target.closest?.('#document-notifications > div > ul > li');
+    var li = e.target.closest?.('#document-activities > div > ul > li');
     if (!li || e.target.closest('a, button, input, select, textarea, label, summary, form, [contenteditable]')) return;
     if (!window.getSelection().isCollapsed) return;
     var cite = li.querySelector(':scope > blockquote[cite]')?.getAttribute('cite');
@@ -261,7 +261,7 @@ function getAnnotationResponsesHTML() {
 
 function getAnnotationMark(noteIRI) {
   var containerNode = selectArticleNode(document);
-  var reference = Array.from(containerNode?.querySelectorAll('sup.ref-annotation a[resource]') || []).find(a => a.getAttribute('resource') === noteIRI && !a.closest('#document-notifications'));
+  var reference = Array.from(containerNode?.querySelectorAll('sup.ref-annotation a[resource]') || []).find(a => a.getAttribute('resource') === noteIRI && !a.closest('#document-activities'));
   var mark = reference?.closest('[rel="dcterms:hasPart"]')?.querySelector(':scope > mark[id]');
   if (!mark) return;
   var first = document.getElementById(mark.id.replace(/-\d+$/, ''));
@@ -288,7 +288,7 @@ export async function getAnnotationAuthorInbox(annotationIRI) {
 }
 
 function getAnnotationListItem(iri) {
-  var blockquote = Array.from(document.querySelectorAll('#document-notifications > div > ul > li > blockquote[cite]')).find(node => node.getAttribute('cite') === iri);
+  var blockquote = Array.from(document.querySelectorAll('#document-activities > div > ul > li > blockquote[cite]')).find(node => node.getAttribute('cite') === iri);
   return blockquote?.parentNode.querySelector(':scope > ul.annotation-responses') ? blockquote.parentNode : null;
 }
 
@@ -1406,7 +1406,7 @@ function offerActivities(url, state) {
     label = i18n.t('activities.collection-pending.button.textContent', { count: state.batch });
   }
 
-  const aside = document.getElementById('document-notifications') || initializeNotifications({ includeButtonMore: true });
+  const aside = document.getElementById('document-activities') || initializeActivities({ includeButtonMore: true });
   const info = aside.querySelector('div.info');
   if (!info.querySelector('section.load-more-activities')) {
     sanitizeInsertAdjacentHTML(info, 'beforeend', `<section aria-labelledby="load-more-activities-label" class="load-more-activities"><h3 id="load-more-activities-label">${i18n.t('activities.collection-pending.textContent')}</h3><ul></ul></section>`);
@@ -1708,7 +1708,7 @@ function showActivitiesUncached(url, options = {}) {
                 }
 
                 noteData['visibility'] = options.visibility;
-                return addNoteToNotifications(noteData);
+                return addNoteToActivities(noteData);
               }
             }
           }
@@ -1912,7 +1912,7 @@ function showActivitiesUncached(url, options = {}) {
             }
 
             noteData['visibility'] = options.visibility;
-            return addNoteToNotifications(noteData);
+            return addNoteToActivities(noteData);
           }
           else {
             // console.log(i + ' has unrecognised types: ' + resourceTypes);
@@ -1937,7 +1937,7 @@ function showActivitiesUncached(url, options = {}) {
 const fetchedContacts = new Set();
 
 export function showContactsActivities(onComplete, options = {}) {
-  var aside = document.querySelector('#document-notifications');
+  var aside = document.querySelector('#document-activities');
 
   if (options.refresh) {
     fetchedContacts.clear();
@@ -1946,7 +1946,7 @@ export function showContactsActivities(onComplete, options = {}) {
   var showProgress = function() {
     var info = aside.querySelector('div.info');
     var progressOld = info.querySelector('.progress');
-    var progressNew = fragmentFromString(`<div class="progress" data-i18n="panel.notifications.progress.checking">${Icon[".fas.fa-circle-notch.fa-spin.fa-fw"].replace(' fa-fw', '')} ${i18n.t('panel.notifications.progress.checking.textContent')}</div>`);
+    var progressNew = fragmentFromString(`<div class="progress" data-i18n="panel.activities.progress.checking">${Icon[".fas.fa-circle-notch.fa-spin.fa-fw"].replace(' fa-fw', '')} ${i18n.t('panel.activities.progress.checking.textContent')}</div>`);
 
     if (progressOld) {
       info.replaceChild(progressNew, progressOld)
@@ -2054,7 +2054,7 @@ export function processAgentTypeIndex(agent, options = {}) {
   var promises = [];
   var documentTypes = Config.ActivitiesObjectTypes.concat(Object.keys(Config.ResourceType));
 
-  // Keep public and private registrations apart so each item's visibility is carried through discovery (see addNoteToNotifications / the *-item marker) instead of lost in a merge.
+  // Keep public and private registrations apart so each item's visibility is carried through discovery (see addNoteToActivities / the *-item marker) instead of lost in a merge.
   var registries = [
     ['public', agent.TypeIndex[ns.solid.publicTypeIndex.value] || {}],
     ['private', agent.TypeIndex[ns.solid.privateTypeIndex.value] || {}]
@@ -2214,7 +2214,7 @@ export function markAnnotationTarget(noteIRI, selector, options = {}) {
   var refLabel = options.refLabel || getReferenceLabel(motivatedBy);
   var docRefType = '<sup class="ref-annotation"><a href="#' + id + '" rel="cito:hasReplyFrom" resource="' + noteIRI + '">' + refLabel + '</a></sup>';
 
-  var markOptions = { 'annotationUrl': noteIRI, 'id': 'r-' + id, 'className': 'ref do', 'reference': docRefType, 'excludeMatchesIn': '#document-notifications', 'ignoreSelector': 'sup' };
+  var markOptions = { 'annotationUrl': noteIRI, 'id': 'r-' + id, 'className': 'ref do', 'reference': docRefType, 'excludeMatchesIn': '#document-activities', 'ignoreSelector': 'sup' };
 
   // RangeSelector marks the resolved range; TextQuoteSelector marks every match
   var isTextQuote = selector.type === 'TextQuoteSelector' || (!selector.type && selector.exact);
@@ -2537,7 +2537,7 @@ async function showAnnotationUncached(noteIRI, g, options) {
       };
 
       // Exclude sup reference markers so offsets match getTextContentExcludingSups
-      var markOptions = { 'annotationUrl': noteIRI, 'id': refId, 'className': 'ref do', 'reference': docRefType, 'excludeMatchesIn': '#document-notifications', 'ignoreSelector': 'sup' };
+      var markOptions = { 'annotationUrl': noteIRI, 'id': refId, 'className': 'ref do', 'reference': docRefType, 'excludeMatchesIn': '#document-activities', 'ignoreSelector': 'sup' };
       // Don't re-mark if the passage was already marked at creation time (detect by the reference link).
       var existingMark = containerNode.querySelector('[resource="' + noteIRI + '"]');
       var selectedParentNode = existingMark
@@ -2607,7 +2607,7 @@ async function showAnnotationUncached(noteIRI, g, options) {
         noteData["nanopub"] = options.nanopub;
       }
 
-      await addNoteToNotifications(noteData);
+      await addNoteToActivities(noteData);
 
       // var asideNode = fragmentFromString(asideNote);
       // var parentSection = getClosestSectionNode(selectedParentNode);
@@ -2675,7 +2675,7 @@ async function showAnnotationUncached(noteIRI, g, options) {
         if (exact) noteData.target.selector = { type: 'TextQuoteSelector', exact, prefix, suffix };
       }
       // console.log(noteData)
-      await (options.onNote || addNoteToNotifications)(noteData);
+      await (options.onNote || addNoteToActivities)(noteData);
     }
   }
   //TODO: Refactor
@@ -2735,7 +2735,7 @@ async function showAnnotationUncached(noteIRI, g, options) {
       if (datetime){
         noteData["datetime"] = datetime;
       }
-      await addNoteToNotifications(noteData);
+      await addNoteToActivities(noteData);
     }
     else {
       console.log(noteIRI + ' is not an oa:Annotation, as:inReplyTo, sioc:reply_of');

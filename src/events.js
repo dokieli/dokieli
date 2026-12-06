@@ -91,7 +91,7 @@ export function eventButtonSignOut() {
   });
 }
 
-export function eventButtonNotificationsToggle() {
+export function eventButtonActivitiesToggle() {
   document.addEventListener('click', e => {
     var button = e.target.closest('button.toggle');
     if (button) {

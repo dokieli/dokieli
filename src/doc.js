@@ -3483,7 +3483,7 @@ export function focusNote() {
     if (!hash.length) return;
     var refId = hash.substring(1);
 
-    var aside = document.getElementById('document-notifications');
+    var aside = document.getElementById('document-activities');
     if (!aside) return;
 
     e.preventDefault();

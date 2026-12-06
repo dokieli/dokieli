@@ -1279,7 +1279,7 @@ border-bottom:1px solid var(--do-color-border);
 border-bottom-left-radius:0.5em;
 box-shadow:0.25em 0.25em 0.25em rgba(0,0,0,0.1);
 }
-aside.do.on:not([id="document-info"]):not([id="document-notifications"]):not([id="document-edit-history"]):not([id="document-ohyeah"]) {
+aside.do.on:not([id="document-info"]):not([id="document-activities"]):not([id="document-edit-history"]):not([id="document-ohyeah"]) {
 left:50%;
 transform:translate(-50%, 0);
 }
@@ -3003,7 +3003,7 @@ width:auto;
 position:static;
 }
 
-#document-notifications:not([class~="on"]),
+#document-activities:not([class~="on"]),
 #document-ohyeah:not([class~="on"]) {
 display:none;
 }
@@ -3081,7 +3081,7 @@ font-weight: bold;
 }
 
 @media (max-width: 768px) {
-#document-notifications,
+#document-activities,
 #document-ohyeah {
 max-width:calc(100% - 3em);
 padding: 0 1em 0 2em;
@@ -3143,11 +3143,11 @@ fill:var(--do-color-fg-secondary);
 order:98;
 }
 
-#document-notifications section.load-more-activities {
+#document-activities section.load-more-activities {
 margin: 0 0 0.5em 0;
 font-size: 0.875em;
 }
-#document-notifications section.load-more-activities h3 {
+#document-activities section.load-more-activities h3 {
 margin: 0 0 0.5em 0;
 color: var(--do-color-fg-secondary);
 font-family: inherit;
@@ -3155,15 +3155,15 @@ font-size: 1em;
 font-weight: normal;
 line-height: 1.4;
 }
-#document-notifications section.load-more-activities ul {
+#document-activities section.load-more-activities ul {
 list-style: none;
 margin: 0;
 padding: 0;
 }
-#document-notifications section.load-more-activities li + li {
+#document-activities section.load-more-activities li + li {
 margin-top: 0.5em;
 }
-#document-notifications button.load-more-activities {
+#document-activities button.load-more-activities {
 display: flex;
 align-items: center;
 gap: 0.75em;
@@ -3182,40 +3182,40 @@ line-height: 1.4;
 text-align: left;
 cursor: pointer;
 }
-#document-notifications button.load-more-activities:hover {
+#document-activities button.load-more-activities:hover {
 background: var(--do-color-accent-bg);
 }
-#document-notifications button.load-more-activities > svg {
+#document-activities button.load-more-activities > svg {
 flex-shrink: 0;
 fill: var(--do-color-fg-secondary);
 }
-#document-notifications button.load-more-activities > span {
+#document-activities button.load-more-activities > span {
 display: flex;
 flex-direction: column;
 min-width: 0;
 }
-#document-notifications button.load-more-activities > span > span {
+#document-activities button.load-more-activities > span > span {
 overflow: hidden;
 text-overflow: ellipsis;
 white-space: nowrap;
 }
-#document-notifications button.load-more-activities > span > span:last-child {
+#document-activities button.load-more-activities > span > span:last-child {
 color: var(--do-color-fg-secondary);
 }
 
-#document-notifications {
+#document-activities {
 position: fixed;
 top: 0;
 right: 0;
 z-index:2147483646;
 box-sizing: border-box;
-width: clamp(15rem, var(--dokieli-notifications-width, var(--dokieli-side-panel-width, 29rem)), 90vw);
+width: clamp(15rem, var(--dokieli-activities-width, var(--dokieli-side-panel-width, 29rem)), 90vw);
 height:100%;
 max-height:100%;
 overflow: unset;
 font-size:1em;
 }
-#document-notifications .resizer,
+#document-activities .resizer,
 #document-ohyeah .resizer,
 body.do-workspace #workspace-nav .resizer {
 position: absolute;
@@ -3231,8 +3231,8 @@ body.do-workspace #workspace-nav .resizer {
 left: auto;
 right: 0;
 }
-#document-notifications .resizer:hover,
-#document-notifications .resizer.active,
+#document-activities .resizer:hover,
+#document-activities .resizer.active,
 body.do-workspace #workspace-nav .resizer:hover,
 body.do-workspace #workspace-nav .resizer.active,
 #document-ohyeah .resizer:hover,
@@ -3247,27 +3247,27 @@ background-color: rgba(0, 0, 0, 0.1);
    bands (see basic.css) break out to the column width instead of the full 100vw.
    Third-party full-bleed elements that don't use this variable can't reflow (vw is
    always the real viewport) and will extend under the panel. */
-html:has(#document-notifications.on) {
---do-bleed-width: calc(100vw - clamp(15rem, var(--dokieli-notifications-width, var(--dokieli-side-panel-width, 29rem)), 90vw));
+html:has(#document-activities.on) {
+--do-bleed-width: calc(100vw - clamp(15rem, var(--dokieli-activities-width, var(--dokieli-side-panel-width, 29rem)), 90vw));
 }
-body:has(#document-notifications) {
+body:has(#document-activities) {
 transition: margin-right 0.2s ease;
 }
-html.notifications-resizing body:has(#document-notifications) {
+html.activities-resizing body:has(#document-activities) {
 transition: none;
 }
-body:has(#document-notifications.on) {
+body:has(#document-activities.on) {
 margin-left: 0 !important;
-margin-right: clamp(15rem, var(--dokieli-notifications-width, var(--dokieli-side-panel-width, 29rem)), 90vw) !important;
+margin-right: clamp(15rem, var(--dokieli-activities-width, var(--dokieli-side-panel-width, 29rem)), 90vw) !important;
 max-width: none !important;
 }
 }
-#document-notifications h2,
+#document-activities h2,
 #document-ohyeah h2 {
 margin-top:1.5em;
 margin-bottom:0.5em;
 }
-#document-notifications button.toggle,
+#document-activities button.toggle,
 #document-ohyeah button.toggle {
 display: flex;
 align-items: center;
@@ -3286,12 +3286,12 @@ font-size:1.2em;
 }
 
 #document-edit-history button.toggle svg,
-#document-notifications button.toggle svg,
+#document-activities button.toggle svg,
 #document-ohyeah button.toggle svg {
 margin: 0;
 }
 
-#document-notifications button.toggle:hover,
+#document-activities button.toggle:hover,
 #document-ohyeah button.toggle:hover {
 box-shadow: 0 0 1.2em rgba(33, 33, 33, 0.2);
 fill: var(--do-color-accent-hover) !important;
@@ -3307,23 +3307,23 @@ transition: fill 0.3s;
 } */
 
 
-#document-notifications .count {
+#document-activities .count {
 margin-bottom:0;
 font-weight:normal;
 font-size:1em;
 }
-#document-notifications .count:after {
+#document-activities .count:after {
 content:':';
 }
-#document-notifications > div {
+#document-activities > div {
 display:flex;
 flex-direction: column;
 max-height: 90%;
 }
-#document-notifications .progress {
+#document-activities .progress {
 margin:0;
 }
-#document-notifications > div.info {
+#document-activities > div.info {
 overflow-y: auto;
 max-height:max-content;
 }
@@ -3341,7 +3341,7 @@ height:auto;
 }
 
 
-#document-notifications details video {
+#document-activities details video {
 max-width: 100%;
 }
 
@@ -3364,7 +3364,7 @@ vertical-align:super;
 font-size:0.75rem;
 }
 
-#document-notifications.do-side-panel-behind,
+#document-activities.do-side-panel-behind,
 #document-ohyeah.do-side-panel-behind {
 z-index:2147483645;
 }
@@ -3866,26 +3866,26 @@ background-color:#fff3b0;
 background-color:#ffa07a;
 }
 
-#document-notifications > div > ul.activities {
+#document-activities > div > ul.activities {
 overflow-y: auto;
 height: 100%;
 }
 
-#document-notifications div.progress {
+#document-activities div.progress {
 display: flex;
 align-items: center;
 }
 
-#document-notifications button.info[disabled] {
+#document-activities button.info[disabled] {
 cursor:initial;
 }
 
 
-#document-notifications div.progress .fa-spin {
+#document-activities div.progress .fa-spin {
 align-self: center;
 padding: 0.5em;
 }
-#document-notifications article button.delete {
+#document-activities article button.delete {
 background-color:initial !important;
 border:none !important;
 position: absolute;
@@ -3894,31 +3894,31 @@ right:1em;
 font-size:1em;
 }
 
-#document-notifications .annotation-response-actions {
+#document-activities .annotation-response-actions {
 display:flex;
 gap:1em;
 list-style:none;
 margin:0.5em 0 1.25em;
 padding:0;
 }
-#document-notifications .annotation-response-actions li {
+#document-activities .annotation-response-actions li {
 display:flex;
 align-items:center;
 gap:0.25em;
 color:var(--do-color-fg-secondary);
 }
-#document-notifications .annotation-response-actions button {
+#document-activities .annotation-response-actions button {
 background-color:initial;
 border:none;
 color:inherit;
 font-size:1em;
 }
-#document-notifications .annotation-response-actions button:hover,
-#document-notifications .annotation-response-actions button.editor-button-active {
+#document-activities .annotation-response-actions button:hover,
+#document-activities .annotation-response-actions button.editor-button-active {
 color:var(--do-color-link-hover);
 cursor:pointer;
 }
-#document-notifications .annotation-response-form {
+#document-activities .annotation-response-form {
 display:block;
 margin-top:0.5em;
 }
@@ -3928,50 +3928,50 @@ display:flex !important;
 aside.do.on .annotation-response-form details li:after {
 content:none;
 }
-#document-notifications ul.annotation-responses {
+#document-activities ul.annotation-responses {
 list-style:none;
 margin:0.5em 0 0 1em;
 padding:0;
 }
-#document-notifications .annotation-response-actions > li,
-#document-notifications ul.annotation-responses > li {
+#document-activities .annotation-response-actions > li,
+#document-activities ul.annotation-responses > li {
 margin-left:0;
 }
-#document-notifications ul.annotation-responses > li + li {
+#document-activities ul.annotation-responses > li + li {
 margin-top:1em;
 }
-#document-notifications ul.annotation-responses p {
+#document-activities ul.annotation-responses p {
 margin:0;
 }
 
 
 #document-edit-history ul.versions > li,
-#document-notifications ul.activities > li {
+#document-activities ul.activities > li {
 margin-bottom:2em;
 padding:0;
 }
-#document-notifications blockquote {
+#document-activities blockquote {
 margin-bottom: 0;
 }
-#document-notifications article {
+#document-activities article {
 margin:0;
 }
-#document-notifications article article {
+#document-activities article article {
 padding-left:2.25em;
 padding-top:1em;
 border-left:2px solid var(--do-color-border);
 }
-#document-notifications article h1,
-#document-notifications article h3 {
+#document-activities article h1,
+#document-activities article h3 {
 margin-bottom:0;
 font-size:1em;
 }
 #document-edit-history img,
-#document-notifications article img {
+#document-activities article img {
 vertical-align:middle;
 margin-right:0.5em;
 }
-#document-notifications article p:last-child {
+#document-activities article p:last-child {
 margin-bottom:0;
 }
 
@@ -4000,22 +4000,22 @@ font-size: initial;
 width:100%;
 }
 
-#document-notifications article {
+#document-activities article {
 position:relative;
 }
 
-#document-notifications article h2,
-#document-notifications article h3,
-#document-notifications article h4,
-#document-notifications article dt,
-#document-notifications article .inbox,
-#document-notifications article .target,
-#document-notifications article .renderedvia,
-#document-notifications article .language,
-#document-notifications article .rights,
-#document-notifications article .license,
-#document-notifications article dl:has(> dd > a[rel="dcterms:license"], > dd > a[rel="dcterms:rights"]),
-#document-notifications article .canonical,
+#document-activities article h2,
+#document-activities article h3,
+#document-activities article h4,
+#document-activities article dt,
+#document-activities article .inbox,
+#document-activities article .target,
+#document-activities article .renderedvia,
+#document-activities article .language,
+#document-activities article .rights,
+#document-activities article .license,
+#document-activities article dl:has(> dd > a[rel="dcterms:license"], > dd > a[rel="dcterms:rights"]),
+#document-activities article .canonical,
 body.do-site.do-workspace ul.activities article h2,
 body.do-site.do-workspace ul.activities article h3,
 body.do-site.do-workspace ul.activities article h4,
@@ -4049,9 +4049,9 @@ aside.note > dl dt {
 display:block;
 }
 
-#document-notifications section,
-#document-notifications article dl,
-#document-notifications article dl *,
+#document-activities section,
+#document-activities article dl,
+#document-activities article dl *,
 body.do-site.do-workspace ul.activities article dl,
 body.do-site.do-workspace ul.activities article dl *,
 #document-edit-history dl,
@@ -4068,7 +4068,7 @@ aside.note > dl dd {
 margin-left:1em;
 }
 
-#document-notifications section {
+#document-activities section {
 color:var(--do-color-fg) !important;
 }
 
@@ -4101,22 +4101,22 @@ position:relative;
 top:-1.5em;
 }*/
 
-#document-notifications dl.tags:before {
+#document-activities dl.tags:before {
 content:"";
 white-space: initial;
 }
-#document-notifications dl.tags ul {
+#document-activities dl.tags ul {
 display: inline;
 }
-#document-notifications dl.tags li {
+#document-activities dl.tags li {
 display: inline !important;
 margin-left:1em;
 }
-#document-notifications dl.tags li:before {
+#document-activities dl.tags li:before {
 content: "#";
 font-weight: bold;
 }
-#document-notifications dl.tags li:first-child {
+#document-activities dl.tags li:first-child {
 margin-left:0;
 }
 
@@ -9658,7 +9658,7 @@ aside.do.on:not([id="document-info"]) select {
 }
 
 /* An annotation the panel was opened at, e.g., from the workspace */
-#document-notifications li.revealed {
+#document-activities li.revealed {
   outline: 2px solid var(--do-color-accent-strong);
   outline-offset: 2px;
   border-radius: 0.25rem;
