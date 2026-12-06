@@ -63,6 +63,7 @@ const DO = window.DO ?? {
 
     // start is the entry's own init, e.g., the document menu or the workspace
     load: function(start) {
+      start = start || DO.U.start;
       initTheme();
 
       document.addEventListener('i18n-ready', () => {
@@ -74,7 +75,7 @@ const DO = window.DO ?? {
             ? DO.U.initAuth().then(() => DO.U.handleIncomingRedirect())
             : DO.U.initAuth();
 
-          start();
+          if (typeof start === 'function') start();
         })
       });
 
@@ -125,6 +126,8 @@ const DO = window.DO ?? {
 
 // Starts dokieli once the page has loaded
 export function startDokieli(start) {
+  DO.U.start = start;
+
   if (document.readyState === "loading") {
     document.addEventListener('DOMContentLoaded', () => { DO.U.load(start); });
   }
