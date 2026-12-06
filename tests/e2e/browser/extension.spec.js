@@ -92,7 +92,7 @@ test('new slideshow tab opens with hash param', async ({ context, extensionId })
 const expectedButtons = [
   '.resource-new', '.resource-new-slideshow', '.resource-open', '.editor-enable',
   '.resource-save', '.resource-save-as', '.create-version', '.create-immutable', '.resource-memento', '.edit-history',
-  '.resource-share', '.resource-reply', '.resource-notifications',
+  '.resource-share', '.resource-reply', '.resource-activities',
   '.robustify-links', '.snapshot-internet-archive', '.generate-feed',
   '.resource-delete',
   '.document-info', '.embed-data-meta', '.resource-source', '.export-as-html', '.resource-print',

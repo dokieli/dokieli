@@ -35,12 +35,12 @@ test.beforeEach(async ({ auth, page }) => {
 
   await expect(page.locator("button.signout-user")).toBeVisible();
 
-  const notificationsBtn = page.locator("[class=resource-notifications]");
+  const notificationsBtn = page.locator("[class=resource-activities]");
   await notificationsBtn.click();
 });
 
 test("notifications panels displays notifications", async ({ page }) => {
-  const notificationsPanel = page.locator("[id=document-notifications]");
+  const notificationsPanel = page.locator("[id=document-activities]");
   await expect(notificationsPanel).toBeVisible();
   await page.locator("text=Checking activities").waitFor({ state: "hidden" });
   const notifications = await page.locator("blockquote");
@@ -49,7 +49,7 @@ test("notifications panels displays notifications", async ({ page }) => {
 });
 
 test("notifications panel has no automatically detectable accessibility issues", async ({ page }) => {
-  const notificationsPanel = page.locator("[id=document-notifications]");
+  const notificationsPanel = page.locator("[id=document-activities]");
   const accessibilityScanResults = await new AxeBuilder({ page })
     .include(await notificationsPanel.elementHandle())
     .analyze();
@@ -57,7 +57,7 @@ test("notifications panel has no automatically detectable accessibility issues",
 });
 
 test("notifications panel has no WCAG A or AA violations", async ({ page }) => {
-  const notificationsPanel = page.locator("[id=document-notifications]");
+  const notificationsPanel = page.locator("[id=document-activities]");
   const accessibilityScanResults = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .include(await notificationsPanel.elementHandle())
@@ -66,7 +66,7 @@ test("notifications panel has no WCAG A or AA violations", async ({ page }) => {
 });
 
 test("notifications panel has no WCAG AAA violations", async ({ page }) => {
-  const notificationsPanel = page.locator("[id=document-notifications]");
+  const notificationsPanel = page.locator("[id=document-activities]");
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2aaa", "wcag21aaa"])
     .include(await notificationsPanel.elementHandle())
@@ -89,9 +89,9 @@ test("annotations are highlighted in the text", async ({ page }) => {
 
   await expect(page.locator("button.signout-user")).toBeVisible();
 
-  const notificationsBtn = page.locator("[class=resource-notifications]");
+  const notificationsBtn = page.locator("[class=resource-activities]");
   await notificationsBtn.click();
-  const notificationsPanel = page.locator("[id=document-notifications]");
+  const notificationsPanel = page.locator("[id=document-activities]");
   await expect(notificationsPanel).toBeVisible();
   await page.locator("text=Checking activities").waitFor({ state: "hidden" });
   const annotations = await page.locator("mark");

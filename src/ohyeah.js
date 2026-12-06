@@ -35,7 +35,7 @@ import { RDAP_BOOTSTRAP_URL, lookupDomain } from './rdap.js';
 import { replyToResource, hideDocumentMenu, saveResource } from './dialog.js';
 import { isPublicRead } from './access.js';
 import { extensionFetch } from './auth.js';
-import { fitSidePanelToTabs, initializeNotificationsResize, openSidePanel } from './activity.js';
+import { fitSidePanelToTabs, initializeActivitiesResize, openSidePanel } from './activity.js';
 import { getDeviceStorageItem, setDeviceStorageItem, removeDeviceStorageItem } from './storage.js';
 import { annotationIgnoreSelector, selectionToTextQuote, setSelectionFromTextQuote } from './editor/utils/annotation.js';
 import { rangeToSelectors, selectorToHTML } from '@dokieli/web-annotation';
@@ -832,7 +832,7 @@ async function openPanel(range, scope, textQuote) {
 
   openSidePanel(aside, WIDTH_PROPERTY);
   fitSidePanelToTabs(aside);
-  initializeNotificationsResize(aside, { widthProperty: WIDTH_PROPERTY, resizingClass: 'ohyeah-resizing' });
+  initializeActivitiesResize(aside, { widthProperty: WIDTH_PROPERTY, resizingClass: 'ohyeah-resizing' });
   initPanelEvents(aside);
   restoreCheckRuns(aside);
 

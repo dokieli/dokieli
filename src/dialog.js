@@ -37,7 +37,7 @@ import { generateDataURI, isHttpOrHttpsProtocol, isFileProtocol, stripFragmentFr
 import { getAgentInbox, getAgentName, getGraphAuthors, getGraphContributors, getGraphEditors, getGraphImage, getGraphLabelOrIRI, getGraphPerformers, getLinkRelationFromHead, getResourceGraph, getUserContacts, getUserLabelOrIRI, serializeData, getSubjectInfo, getRDFSerializer, getGraphCreators } from './graph.js';
 import { agentsWithMode, hasControl, planGrant, planOwnerControl, planRevoke, Public } from '@dokieli/web-access-control';
 import { applyACLPlan, cachedACLContext, expandAccessMode, getACLContext, setPublicRead } from './wac.js';
-import { notifyInbox, sendNotifications, showContactsActivities, showOtherNotificationSources, initializeNotifications, openSidePanel, registerEncryptionUnlockHandler, processPendingEncryptedNotes, clearPendingEncryptedQueues } from './activity.js';
+import { notifyInbox, sendNotifications, showContactsActivities, showOtherNotificationSources, initializeActivities, openSidePanel, registerEncryptionUnlockHandler, processPendingEncryptedNotes, clearPendingEncryptedQueues } from './activity.js';
 import Config from './config.js';
 const ns = Config.ns;
 import { Icon } from './ui/icons.js';
@@ -135,40 +135,40 @@ export function initDocumentMenu(options = {}) {
 }
 
 // App shortcut and share_target entry points. Reads the URL fragment first, then the query
-// (e.g. /?notifications and share_target's ?url=/?text=), matching getUrlParams' precedence.
+// (e.g. /?activities and share_target's ?url=/?text=), matching getUrlParams' precedence.
 // open=<url> resource opening is owned by initDocumentMode, so only a bare open (dialog) is routed here.
 function handleEntryRoutes() {
   const params = new URLSearchParams(window.location.search);
-  const routeKeys = ['open', 'notifications', 'annotation', 'url', 'text', 'title'];
+  const routeKeys = ['open', 'activities', 'annotation', 'url', 'text', 'title'];
 
-  // annotation=<IRI> opens the notifications panel at that annotation, e.g., #open=<document>&annotation=<IRI>; both are read at startup, since opening the document rewrites the fragment
+  // annotation=<IRI> opens the activities panel at that annotation, e.g., #open=<document>&annotation=<IRI>; both are read at startup, since opening the document rewrites the fragment
   const modes = Config.DocumentModes || {};
   const revealIRI = (modes.annotation || getUrlParams('annotation')).find(value => /^https?:\/\//.test(value));
-  const wantsNotifications = getUrlParams('notifications').length > 0 || !!revealIRI;
+  const wantsActivities = getUrlParams('activities').length > 0 || !!revealIRI;
   const opened = (modes.open || [])[0] || params.get('open');
   const wantsOpenDialog = params.has('open') && !params.get('open');
   const sharedText = params.get('text') || '';
   const sharedURL = params.get('url') || sharedText.match(/https?:\/\/\S+/)?.[0];
 
   // open=<url> is handled by initDocumentMode; leave it and its #open= state untouched to avoid a second open
-  if (!wantsNotifications && !wantsOpenDialog && !sharedURL) return;
+  if (!wantsActivities && !wantsOpenDialog && !sharedURL) return;
 
-  if (opened && wantsNotifications) {
+  if (opened && wantsActivities) {
     // The opened document keeps its address; only the panel request goes, so a reload does not re-fire it
     const url = new URL(window.location.href);
-    url.searchParams.delete('notifications');
+    url.searchParams.delete('activities');
     url.searchParams.delete('annotation');
     history.replaceState(history.state, '', url);
   }
   else {
     routeKeys.forEach(k => params.delete(k));
     const query = params.toString();
-    // Drops the fragment too, clearing a #notifications trigger so a reload does not re-fire it
+    // Drops the fragment too, clearing a #activities trigger so a reload does not re-fire it
     history.replaceState(null, '', window.location.pathname + (query ? '?' + query : ''));
   }
 
-  if (wantsNotifications) {
-    showNotifications();
+  if (wantsActivities) {
+    showActivitiesPanel();
     if (revealIRI) revealNotification(revealIRI);
     return;
   }
@@ -663,8 +663,8 @@ export function initDocumentDoEvents() {
       }
     }
 
-    if (e.target.closest('.resource-notifications')) {
-      showNotifications(e);
+    if (e.target.closest('.resource-activities')) {
+      showActivitiesPanel(e);
     }
 
     if (e.target.closest('.resource-new')) {
@@ -838,13 +838,13 @@ function showAboutDokieli(node) {
   sanitizeInsertAdjacentHTML(node, 'beforeend', renderAboutDokieli());
 }
 
-export function showNotifications() {
+export function showActivitiesPanel() {
   hideDocumentMenu();
 
-  var aside = document.getElementById('document-notifications');
+  var aside = document.getElementById('document-activities');
 
   if(!aside) {
-    aside = initializeNotifications();
+    aside = initializeActivities();
   }
   openSidePanel(aside);
   showOtherNotificationSources();
@@ -858,9 +858,9 @@ export function showNotifications() {
   showContactsActivities();
 }
 
-// Scrolls to an annotation in the notifications panel once it has loaded, and marks it; annotations arrive one by one, so this waits for a while
+// Scrolls to an annotation in the activities panel once it has loaded, and marks it; annotations arrive one by one, so this waits for a while
 export function revealNotification(iri, { timeout = 30000 } = {}) {
-  const panel = document.getElementById('document-notifications');
+  const panel = document.getElementById('document-activities');
   if (!panel) return;
   const resource = stripFragmentFromString(iri);
   const find = () => [...panel.querySelectorAll('blockquote[cite]')].find(b => b.getAttribute('cite') === iri)

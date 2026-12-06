@@ -63,8 +63,8 @@ export function initButtons() {
     Annotations: {
       Delete: getButtonHTML({ key: "annotations.delete.button", button: "delete", buttonClass: "delete" }),
     },
-    Notifications: {
-      More: getButtonHTML({ key: "panel.notifications.more.button", button: "more", buttonClass: "more" }),
+    Activities: {
+      More: getButtonHTML({ key: "panel.activities.more.button", button: "more", buttonClass: "more" }),
     },
     Info: {
       AnnotationService: getButtonHTML({ key: "info.annotation-service.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-set-annotation` }),
@@ -86,7 +86,7 @@ export function initButtons() {
       GenerateFeeds: getButtonHTML({ key: "info.feed.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-generate-feed` }),
       NewDocument: getButtonHTML({ key: "info.new-document.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-new` }),
       OriginConsent: getButtonHTML({ key: "info.origin-consent.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#third-party-services` }),
-      Notifications: getButtonHTML({ key: "info.notifications.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-notifications` }),
+      Activities: getButtonHTML({ key: "info.activities.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-activities` }),
       Open: getButtonHTML({ key: "info.open.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-open` }),
       Reply: getButtonHTML({ key: "info.reply.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-reply` }),
       ReviewChanges: getButtonHTML({ key: "info.review-changes.button", button: "info", buttonClass: "info", buttonType: "button", buttonRel: "rel:help", buttonResource: `${docsBaseURL}#feature-review-changes` }),
@@ -119,7 +119,7 @@ export function initButtons() {
       Immutable: getButtonHTML({ key: "menu.immutable.button", button: "immutable", buttonClass: "create-immutable", buttonDisabled: true }),
       InternetArchive: getButtonHTML({ key: "menu.archive.button", button: "archive", buttonClass: "snapshot-internet-archive" }),
       New: getButtonHTML({ key: "menu.new.button", button: "new", buttonClass: "resource-new" }),
-      Notifications: getButtonHTML({ key: "menu.notifications.button", button: "activities", buttonClass: "resource-notifications" }),
+      Activities: getButtonHTML({ key: "menu.activities.button", button: "activities", buttonClass: "resource-activities" }),
       OhYeah: getButtonHTML({ key: "menu.ohyeah.button", button: "ohyeah", buttonClass: "resource-ohyeah", experimental: true }),
       Open: getButtonHTML({ key: "menu.resource-open.button", button: "open", buttonClass: "resource-open" }),
       OpenMenu: getButtonHTML({ key: "menu.open.button", button: "bars", buttonClass: "show do-menu" }),
@@ -510,7 +510,7 @@ const buttonState = {
     return true;
   },
 
-  '#document-menu .resource-notifications': ({ online, localhost, blob }) => {
+  '#document-menu .resource-activities': ({ online, localhost, blob }) => {
     if (blob) return false;
 
     if (!online && !localhost) return false;

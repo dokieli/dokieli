@@ -46,10 +46,10 @@ test("should be able to approve and comment on an annotation", async ({ page }) 
   await expect(page.locator("sup.ref-annotation")).toBeVisible();
 
   await page.locator("#document-menu > button").click();
-  await page.locator("button.resource-notifications").click();
-  await expect(page.locator("#document-notifications")).toBeVisible();
+  await page.locator("button.resource-activities").click();
+  await expect(page.locator("#document-activities")).toBeVisible();
 
-  const parent = page.locator("#document-notifications > div > ul > li").filter({ has: page.locator(`blockquote:has-text("${parentText}")`) });
+  const parent = page.locator("#document-activities > div > ul > li").filter({ has: page.locator(`blockquote:has-text("${parentText}")`) });
   await expect(parent).toHaveCount(1);
 
   const responses = parent.locator("> ul.annotation-responses");
