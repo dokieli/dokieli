@@ -26,6 +26,7 @@ import { applyMarksFromTextQuote, applyMarkFromSelector } from "@dokieli/web-ann
 import { fragmentFromString, getDocumentContentNode, selectArticleNode } from "../../utils/html.js";
 import { isUnlocked, hasKeystore } from '../../keystore.js';
 import { isPublicRead } from '../../access.js';
+import { sanitizeIRI } from '../../utils/sanitization.js';
 import { getLinkRelation } from "../../graph.js";
 import Config from "../../config.js";
 import { i18n } from "../../i18n.js";
@@ -203,6 +204,7 @@ export class ToolbarView {
     }
 
     this.setupFormDisclosures(toolbarForm);
+    setupURLReferenceValidation(toolbarForm);
   }
 
   setupFormDisclosures(toolbarForm) {
@@ -287,7 +289,9 @@ export class ToolbarView {
         const state = this.editorView?.state;
         this.populateForms[button](button, toolbarForm, state);
       }
-      
+
+      updateURLReferenceSubmitState(toolbarForm);
+
       toolbarForm.classList.toggle('editor-form-active');
 
       this.positionPopup(toolbarForm);
@@ -1119,6 +1123,29 @@ const FORM_DISCLOSURES = [
   ['.editor-form-advanced-toggle', '.editor-form-advanced'],
   ['.editor-form-sources-toggle', '.editor-form-sources'],
 ];
+
+// A URL reference resolved against the document base: relative path or fragment is valid, empty required field or unsafe scheme is not.
+function isValidURLReference(input) {
+  const value = input.value.trim();
+  if (!value) return !input.required;
+  return sanitizeIRI(value, document.baseURI) !== null;
+}
+
+function updateURLReferenceSubmitState(toolbarForm) {
+  const fields = toolbarForm.querySelectorAll('input[data-validate="url-reference"]');
+  if (!fields.length) return;
+  const submit = toolbarForm.querySelector('.editor-form-submit');
+  if (!submit) return;
+  submit.disabled = !Array.from(fields).every(isValidURLReference);
+}
+
+function setupURLReferenceValidation(toolbarForm) {
+  const fields = toolbarForm.querySelectorAll('input[data-validate="url-reference"]');
+  if (!fields.length) return;
+  const update = () => updateURLReferenceSubmitState(toolbarForm);
+  fields.forEach(field => field.addEventListener('input', update));
+  update();
+}
 
 export function annotateFormControls(options) {
   const locationHTML = getAnnotationLocationHTML(options.button);

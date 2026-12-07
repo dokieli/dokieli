@@ -160,7 +160,7 @@ export class AuthorToolbar extends ToolbarView {
       a: (options) => `
         <fieldset>
           <legend><span data-i18n="editor.toolbar.a.form.legend">${options.legend}</span> <span class="editor-form-required-note"><span class="required">*</span> <span data-i18n="info.required">${i18n.t('info.required.textContent')}</span></span></legend>
-          <label class="editor-form-visually-hidden" for="a-href">URL</label> <span class="editor-form-required-field"><input class="editor-form-input" data-i18n="editor.toolbar.form.url.input" dir="ltr" id="a-href" name="a-href" pattern="https?://.+" placeholder="${i18n.t('editor.toolbar.form.url.input.placeholder')}" required="" type="url" value="" /><span class="required" aria-hidden="true">*</span></span>
+          <label class="editor-form-visually-hidden" for="a-href">URL</label> <span class="editor-form-required-field"><input class="editor-form-input" data-i18n="editor.toolbar.form.url.input" data-validate="url-reference" dir="ltr" id="a-href" name="a-href" placeholder="${i18n.t('editor.toolbar.form.url.input.placeholder')}" required="" type="text" value="" /><span class="required" aria-hidden="true">*</span></span>
           ${advancedFieldsHTML(`
           <label data-i18n="editor.toolbar.a.form.a-title.label" for="a-title">${i18n.t('editor.toolbar.a.form.a-title.label.textContent')}</label> <input class="editor-form-input" data-i18n="editor.toolbar.a.form.a-title.input" dir="auto" id="a-title" name="a-title" placeholder="${i18n.t('editor.toolbar.a.form.a-title.input.placeholder')}" type="text" />
           `)}
@@ -171,7 +171,7 @@ export class AuthorToolbar extends ToolbarView {
       blockquote: (options) => `
         <fieldset>
           <legend data-i18n="editor.toolbar.blockquote.form.legend">${options.legend}</legend>
-          <label for="blockquote-cite">URL</label> <input class="editor-form-input" data-i18n="editor.toolbar.form.url.input" dir="ltr" id="blockquote-cite" name="blockquote-cite" pattern="https?://.+" placeholder="${i18n.t('editor.toolbar.form.url.input.placeholder')}" type="url" value="" />
+          <label for="blockquote-cite">URL</label> <input class="editor-form-input" data-i18n="editor.toolbar.form.url.input" data-validate="url-reference" dir="ltr" id="blockquote-cite" name="blockquote-cite" placeholder="${i18n.t('editor.toolbar.form.url.input.placeholder')}" type="text" value="" />
           ${formFooterHTML({ action: 'save', advanced: false })}
         </fieldset>
       `,
@@ -179,7 +179,7 @@ export class AuthorToolbar extends ToolbarView {
       q: (options) => `
         <fieldset>
           <legend data-i18n="editor.toolbar.q.form.legend">${options.legend}</legend>
-          <label for="q-cite">URL</label> <input class="editor-form-input" data-i18n="editor.toolbar.form.url.input" dir="ltr" id="q-cite" name="q-cite" pattern="https?://.+" placeholder="${i18n.t('editor.toolbar.form.url.input.placeholder')}" type="url" value="" />
+          <label for="q-cite">URL</label> <input class="editor-form-input" data-i18n="editor.toolbar.form.url.input" data-validate="url-reference" dir="ltr" id="q-cite" name="q-cite" placeholder="${i18n.t('editor.toolbar.form.url.input.placeholder')}" type="text" value="" />
           ${formFooterHTML({ action: 'save', advanced: false })}
         </fieldset>
       `,
