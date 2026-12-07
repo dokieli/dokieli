@@ -210,7 +210,8 @@ async function initSyncLocalRemoteResource() {
 
   if (!(documentURL in Config.Resource && 'state' in Config.Resource[documentURL])) {
     // Reloading discards unsaved edits; they are kept only when coming back from signing in
-    await syncLocalRemoteResource({ discardUnsaved: !(await isReturningFromSignIn()) });
+    const restoreUnsaved = await isReturningFromSignIn();
+    await syncLocalRemoteResource({ discardUnsaved: !restoreUnsaved, restoreUnsaved });
   }
 }
 

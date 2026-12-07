@@ -378,8 +378,8 @@ export async function syncLocalRemoteResource(options = {}) {
         if (etagsMatch || previousRemoteHash === undefined || previousRemoteHash == remoteHash) {
           console.log(`Local unpublished changes. Remote unchanged (200). Should update remote.`);
 
-          // Show local edits even when they cannot be pushed. Skip when the editor already shows them, so autosave does not reset the editor
-          if (currentHash !== localHash) {
+          // Show local edits kept across a sign-in redirect. During autosave the editor is already newer than the snapshot
+          if (options.restoreUnsaved && currentHash !== localHash) {
             try {
               const tmplLocalUnpublished = document.implementation.createHTMLDocument('template');
               tmplLocalUnpublished.documentElement.setHTMLUnsafe(localContent);
