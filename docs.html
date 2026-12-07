@@ -99,6 +99,7 @@
                     <li data-id="components"><a href="#components">Components</a></li>
                   </ol>
                 </li>
+                <li data-id="workspace"><a href="#workspace">Workspace</a></li>
                 <li data-id="accessibility-usability-and-inclusion">
                   <p><a href="#accessibility-usability-and-inclusion">Accessibility, Usability, and Inclusion</a></p>
                   <ol>
@@ -649,6 +650,32 @@
                   </dl>
                 </div>
               </section>
+            </div>
+          </section>
+          <section id="workspace" inlist="" rel="schema:hasPart" resource="#workspace" typeof="skos:ConceptScheme">
+            <h2 property="schema:name skos:prefLabel">Workspace</h2>
+            <div datatype="rdf:HTML" property="schema:description">
+              <p>The <em>workspace</em> provides a unified view of people's documents, annotations, and activities such as comments, replies, and sharing. It helps people to organise and shape their knowledge across storages and identities.</p>
+              <dl rel="skos:hasTopConcept">
+                <dt about="#workspace-dashboard" property="skos:prefLabel" typeof="skos:Concept"><i class="fas fa-house"></i><dfn id="workspace-dashboard">Dashboard</dfn></dt>
+                <dd about="#workspace-dashboard" property="skos:definition">It brings together the user's latest documents, the recent comments and replies their contacts have sent them, and their own recent annotations, each opening the fuller view.</dd>
+                <dt about="#workspace-documents" property="skos:prefLabel" typeof="skos:Concept"><i class="fas fa-file"></i><dfn id="workspace-documents">Documents</dfn></dt>
+                <dd about="#workspace-documents" property="skos:definition">The articles the user has written. Each is shown with its status, e.g., published, saved, a draft, or with unsaved changes, and can be searched.</dd>
+                <dt about="#workspace-annotations" property="skos:prefLabel" typeof="skos:Concept"><i class="fas fa-highlighter"></i><dfn id="workspace-annotations">Annotations</dfn></dt>
+                <dd about="#workspace-annotations" property="skos:definition">The <a href="#annotation" rel="rdfs:seeAlso">annotations</a> the user has made across their own and others' documents on the web, e.g., comments, bookmarks, and highlights, gathered in one place and searchable.</dd>
+                <dt about="#workspace-activities" property="skos:prefLabel" typeof="skos:Concept"><i class="fas fa-bolt"></i><dfn id="workspace-activities">Activities</dfn></dt>
+                <dd about="#workspace-activities" property="skos:definition">The activities the user partakes in with others around dokieli documents and across the web.</dd>
+                <dt about="#workspace-contacts" property="skos:prefLabel" typeof="skos:Concept"><i class="far fa-address-book"></i><dfn id="workspace-contacts">Contacts</dfn></dt>
+                <dd about="#workspace-contacts" property="skos:definition">The people in the user's contact list which can be updated.</dd>
+                <dt about="#workspace-search" property="skos:prefLabel" typeof="skos:Concept"><i class="fas fa-magnifying-glass"></i><dfn id="workspace-search">Search</dfn></dt>
+                <dd about="#workspace-search" property="skos:definition">Finds the user's documents, annotations, and activities, with filters such as type, dates, and tags. It is possible to search across all storages as well as within specific kinds of resources.</dd>
+                <dt about="#workspace-storages" property="skos:prefLabel" typeof="skos:Concept"><i class="fas fa-database"></i><dfn id="workspace-storages">Storages</dfn></dt>
+                <dd about="#workspace-storages" property="skos:definition">A resource manager for the <a href="#personal-storage" rel="rdfs:seeAlso">personal storages</a> and connected accounts in the user's profile. Each storage is a top-level entry in the sidebar, and its folders and files can be browsed, filtered, sorted, and shown as a grid or a list, with open, upload, download, create, delete, and change permissions. A storage server can be connected by its address, or a software forge account, and disconnected again.</dd>
+                <dt about="#workspace-profile" property="skos:prefLabel" typeof="skos:Concept"><i class="fas fa-user-astronaut"></i><dfn id="workspace-profile">Profile</dfn></dt>
+                <dd about="#workspace-profile" property="skos:definition">The details dokieli reads from the user's <a href="#feature-webid" rel="rdfs:seeAlso">WebID</a> profile, e.g., their name, WebID, identity provider, storage, inbox, outbox, and preferences file.</dd>
+                <dt about="#workspace-settings" property="skos:prefLabel" typeof="skos:Concept"><i class="fas fa-gear"></i><dfn id="workspace-settings">Settings</dfn></dt>
+                <dd about="#workspace-settings" property="skos:definition">The preferences and choices the user has for the interface, such as <a href="#feature-ui-language" rel="rdfs:seeAlso">language</a>, theme, and <a href="#feature-keys" rel="rdfs:seeAlso">keys</a>.</dd>
+              </dl>
             </div>
           </section>
           <section id="accessibility-usability-and-inclusion" inlist="" rel="schema:hasPart" resource="#accessibility-usability-and-inclusion">
