@@ -89,11 +89,12 @@ export function updateDocumentTitle(nodeDocument) {
   }
 }
 
-const ArticleRDFaAttributes = ['typeof', 'rel', 'rev', 'resource', 'href', 'src', 'content'];
+const NewSubjectAttributes = ['typeof', 'rel', 'rev', 'resource', 'href', 'src'];
 
 export function describeDocumentArticle(nodeDocument) {
   const article = nodeDocument.querySelector('body > main > article, body > article');
-  if (!article || article.getAttribute('about') || ArticleRDFaAttributes.some(name => article.hasAttribute(name))) return;
+  if (!article || article.getAttribute('about') || article.hasAttribute('content')) return;
+  if (!article.hasAttribute('about') && NewSubjectAttributes.some(name => article.hasAttribute(name))) return;
   const properties = (article.getAttribute('property') || '').split(/\s+/).filter(Boolean);
   if (properties.some(property => property !== 'schema:description')) return;
   const datatype = article.getAttribute('datatype');

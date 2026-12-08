@@ -170,6 +170,7 @@ describe("getDocument", () => {
     const article = saved('<main><article dir="auto"><h1 property="schema:name">Notes</h1></article></main>');
     expect(['about', 'datatype', 'property'].map(name => article.getAttribute(name))).toEqual(['', 'rdf:HTML', 'schema:description']);
     expect(saved('<main><article about="" datatype="rdf:HTML" property="schema:description"><p>Once</p></article></main>').getAttribute('property')).toBe('schema:description');
+    expect(saved('<main><article about="" typeof="schema:Article"><p>A</p></article></main>').getAttribute('property')).toBe('schema:description');
     expect(saved('<main><article about="#review" typeof="schema:Review"><p>A</p></article></main>').hasAttribute('property')).toBe(false);
     expect(saved('<main><article typeof="schema:Review"><p>A</p></article></main>').hasAttribute('property')).toBe(false);
     expect(saved('<main><article property="schema:articleBody"><p>A</p></article></main>').getAttribute('property')).toBe('schema:articleBody');
