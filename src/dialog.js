@@ -3723,9 +3723,14 @@ export async function saveAsDocument(e) {
         const wasNewDocument = Config.DocumentAction === 'new';
         Config.DocumentAction = 'save-as';
 
-        setTimeout(() => {
+        const savedURL = stripFragmentFromString(url);
+        const localCopiesCleared = savedURL === Config.DocumentURL ? Promise.resolve() : clearLocalCopies(savedURL);
+
+        setTimeout(async () => {
+          await localCopiesCleared;
           if (wasNewDocument) {
             Config.Editor['new'] = false;
+            Config.Editor.replaceSharedContent = true;
             // Keeps the saved location on screen until dismissed; opening the saved document replaces the page, so the dialog is put back
             hideDocumentMenu(null, { keep: ['save-as-document'] });
             openResource(url).then(() => {
@@ -5350,14 +5355,7 @@ export function generateFeed(e) {
   })
 }
 
-//TODO: Minor refactoring to delete any URL, e.g., annotation (already implemented)
-// The local copies would otherwise bring the deleted document back on reload.
-async function cleanupAfterDelete(url, inbox) {
-  if (Config.Session?.isActive) {
-    lazyImport(() => import(/* webpackChunkName: "search-index" */ './searchIndex.js'))
-      .then(({ removeFromDocumentIndex }) => removeFromDocumentIndex(url))
-      .catch(error => console.log('Could not remove the document from the index:', error));
-  }
+async function clearLocalCopies(url) {
   try {
     const { removeDeviceStorageDocumentItems } = await import('./storage.js');
     await removeDeviceStorageDocumentItems(url);
@@ -5373,6 +5371,18 @@ async function cleanupAfterDelete(url, inbox) {
     console.log('Could not remove the local copy of the document:', error);
   }
   delete Config.Resource[url];
+  delete Config.AutoSave.Items[url];
+}
+
+//TODO: Minor refactoring to delete any URL, e.g., annotation (already implemented)
+// The local copies would otherwise bring the deleted document back on reload.
+async function cleanupAfterDelete(url, inbox) {
+  if (Config.Session?.isActive) {
+    lazyImport(() => import(/* webpackChunkName: "search-index" */ './searchIndex.js'))
+      .then(({ removeFromDocumentIndex }) => removeFromDocumentIndex(url))
+      .catch(error => console.log('Could not remove the document from the index:', error));
+  }
+  await clearLocalCopies(url);
 
   if (!inbox) return;
   let messageObject;

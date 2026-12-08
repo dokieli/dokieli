@@ -158,6 +158,15 @@ export class Editor {
     // make sure we use article node if available
     this.node = (node === document.body ? selectArticleNode(document.body) : node) || this.node;
 
+    if (!this.node?.isConnected) {
+      if (this.editorView) {
+        this.editorView.destroy();
+        this.editorView = null;
+        this.authorToolbarView = null;
+      }
+      this.node = selectArticleNode(document.body);
+    }
+
     if (options?.template === 'new' || options?.template === 'new-slideshow') {
       Config.Editor['new'] = true;
       this.setTemplate(mode, options);

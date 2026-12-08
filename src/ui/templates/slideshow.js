@@ -21,6 +21,12 @@ import { getDocumentContentNode, fragmentFromString } from '../../utils/html.js'
 import { getActiveSlideIndex, setActiveSlideIndex, setSlideshowMode } from '../../editor/plugins/slideshowDecorations.js';
 import { i18n } from '../../i18n.js';
 import { prepareDocumentForTemplate, replaceDocumentBody, documentDetailsHTML } from './shared.js';
+import { registerEditorParseTransform } from '../../utils/documentTransforms.js';
+
+function stripActiveSlide(root) {
+  root.querySelectorAll('.slide.active').forEach(slide => slide.classList.remove('active'));
+}
+registerEditorParseTransform(stripActiveSlide);
 
 export function setTemplateNewSlideshow(mode, options) {
   prepareDocumentForTemplate();
