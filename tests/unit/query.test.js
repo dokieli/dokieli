@@ -16,13 +16,7 @@ limitations under the License.
 */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { createRequire } from 'node:module';
 import { Parser } from 'n3';
-
-// Comunica's runner loads a Node HTTP cache that needs undici 7+, the repo resolves 6; the browser build does not use it
-const undici = createRequire(import.meta.url)('undici');
-undici.cacheStores ||= { MemoryCacheStore: class { delete() {} } };
-undici.interceptors.cache ||= () => dispatch => dispatch;
 
 const deviceStorage = new Map();
 const annotations = {};
@@ -111,7 +105,7 @@ describe('search query', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('sends the query to a SPARQL endpoint', async () => {
-    const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({
       head: { vars: ['item', 'kind', 'name', 'tags'] },
       results: { bindings: [{ item: { type: 'uri', value: `${base}notes/a.html` }, kind: { type: 'literal', value: 'document' }, name: { type: 'literal', value: 'Notes' }, tags: { type: 'literal', value: '' } }] }
     }), { headers: { 'Content-Type': 'application/sparql-results+json' } }));
@@ -119,10 +113,10 @@ describe('search query', () => {
 
     const results = await search({ text: 'notes', sources: [{ type: 'sparql', value: `${base}sparql` }] });
     expect(results).toEqual([expect.objectContaining({ iri: `${base}notes/a.html`, kind: 'document', title: 'Notes', tags: [] })]);
-    const [url, init] = fetch.mock.calls[0];
-    expect(url).toBe(`${base}sparql`);
-    expect(init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/sparql-query' } });
-    expect(init.body).toContain('CONTAINS');
+    const [url, init] = fetch.mock.calls.at(-1);
+    expect(url.startsWith(`${base}sparql?query=`)).toBe(true);
+    expect(init.method).toBeUndefined();
+    expect(new URL(url).searchParams.get('query')).toContain('CONTAINS');
   });
 
   it('returns no query without types', () => {
@@ -133,21 +127,24 @@ describe('search query', () => {
     expect(buildSearchQuery({ text: 'a "b" \\ c' })).toContain('"a \\"b\\" \\\\ c"');
   });
 
-  it('finds documents by title and annotations by their own text, newest first', async () => {
-    const results = await search({ text: 'RESEARCH', sources });
-    expect(results.map(r => r.iri)).toEqual([`${base}annotations/1`, `${base}notes/a.html`]);
+  it('matches the text against titles and addresses only, newest first, and reads the annotations shown for their details', async () => {
+    expect((await search({ text: 'RESEARCH', sources })).map(r => r.iri)).toEqual([`${base}notes/a.html`]);
+    expect(await search({ text: 'closing quote', sources })).toEqual([]);
+    const results = await search({ text: 'bob.example/paper', sources });
+    expect(results.map(r => r.iri)).toEqual([`${base}annotations/1`]);
     expect(results[0]).toMatchObject({ kind: 'annotation', text: 'Great point about research', quote: 'a strong closing quote' });
     expect(results[0].tags.sort()).toEqual(['open-science', 'solid', 'tagonly']);
-    expect(results[1]).toMatchObject({ kind: 'document', title: 'Linked Research notes', creator: `${base}profile/card#me` });
+    const [document] = await search({ text: 'notes/a', sources });
+    expect(document).toMatchObject({ kind: 'document', title: 'Linked Research notes', creator: `${base}profile/card#me` });
   });
 
-  it('matches quotes, keeps tag bodies as tags and out of the text, leaves out encrypted text, and reads each annotation once', async () => {
+  it('reads each annotation shown once, and leaves out encrypted text', async () => {
     getResourceOnlyRDF.mockClear();
     deviceStorage.clear();
-    expect((await search({ text: 'closing quote', sources })).map(r => r.iri)).toEqual([`${base}annotations/1`]);
-    const [tagged] = await search({ text: 'tagonly', sources });
-    expect(tagged).toMatchObject({ iri: `${base}annotations/1`, text: 'Great point about research' });
-    expect(await search({ text: 'cipher', sources })).toEqual([]);
+    const [encrypted] = await search({ text: 'bob.example/other', sources });
+    expect(encrypted.iri).toBe(`${base}annotations/2`);
+    expect(encrypted.text).toBe('');
+    await search({ types: ['annotation'], sources });
     expect(getResourceOnlyRDF).toHaveBeenCalledTimes(3);
   });
 
@@ -159,7 +156,7 @@ describe('search query', () => {
   it('filters by type, tag and date', async () => {
     expect((await search({ types: ['document'], sources })).map(r => r.iri)).toEqual([`${base}notes/a.html`, `${base}notes/b.html`]);
     expect((await search({ tags: ['Solid'], sources })).map(r => r.iri)).toEqual([`${base}annotations/1`]);
-    expect((await search({ text: 'solid', sources })).map(r => r.iri)).toEqual([`${base}annotations/1`]);
+    expect(await search({ text: 'solid', sources })).toEqual([]);
     expect((await search({ from: '2026-11-01', to: '2026-11-22', sources })).map(r => r.iri)).toEqual([`${base}notes/a.html`]);
     expect((await search({ text: 'research', types: ['document'], sources })).map(r => r.iri)).toEqual([`${base}notes/a.html`]);
   });
@@ -176,10 +173,10 @@ describe('search query', () => {
     expect(b.people).toEqual({ editor: [], author: [], contributor: [] });
   });
 
-  it('filters by tags and dates that only the annotation itself has', async () => {
-    expect((await search({ tags: ['archive'], sources })).map(r => r.iri)).toEqual([`${base}annotations/3`]);
-    expect((await search({ from: '2026-08-01', to: '2026-09-30', sources })).map(r => r.iri)).toEqual([`${base}annotations/3`]);
-    const [old] = await search({ tags: ['Archive'], sources });
+  it('filters by the tags and dates in the index, and shows those only the annotation has once it is read', async () => {
+    expect(await search({ tags: ['archive'], sources })).toEqual([]);
+    expect(await search({ from: '2026-08-01', to: '2026-09-30', sources })).toEqual([]);
+    const old = (await search({ types: ['annotation'], sources })).find(r => r.iri === `${base}annotations/3`);
     expect(old).toMatchObject({ text: 'Old note', tags: ['Archive'], datetime: '2026-09-01T09:00:00.000Z' });
   });
 

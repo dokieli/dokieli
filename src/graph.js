@@ -1847,12 +1847,7 @@ export function getGraphRights(s) {
 }
 
 export function getGraphLabel(s) {
-  var d = s.out(ns.schema.name).values[0] || s.out(ns.dcterms.title).values[0] || s.out(ns.dcelements.title).values[0] || getAgentName(s) || s.out(ns.as.summary).values[0] || undefined;
-  return d === undefined ? undefined : domSanitize(d)
-}
-
-export function getGraphTitle(s) {
-  var d = s.out(ns.schema.name).values[0] || s.out(ns.dcterms.title).values[0] || s.out(ns.dcelements.title).values[0] || s.out(ns.as.name).values[0] || s.out(ns.skos.prefLabel).values[0] || undefined;
+  var d = s.out(ns.schema.name).values[0] || s.out(ns.dcterms.title).values[0] || s.out(ns.dcelements.title).values[0] || s.out(ns.as.name).values[0] || s.out(ns.skos.prefLabel).values[0] || getAgentName(s) || s.out(ns.as.summary).values[0] || undefined;
   return d === undefined ? undefined : domSanitize(d)
 }
 
@@ -1951,7 +1946,9 @@ export function getGraphConceptLabel(g, options) {
 }
 
 export function getGraphDescription(s) {
-  var d = s.out(ns.schema.description).value || s.out(ns.dcterms.description).value || s.out(ns.dcelements.description).value || s.out(ns.schema.name).value || s.out(ns.as.name).value || s.out(ns.skos.definition).value || undefined;
+  var d = [ns.schema.description, ns.dcterms.description, ns.dcelements.description, ns.schema.name, ns.as.name, ns.skos.definition]
+    .map(predicate => s.out(predicate).values.sort((a, b) => a.length - b.length)[0])
+    .find(Boolean);
   return d === undefined ? undefined : domSanitize(d)
 }
 

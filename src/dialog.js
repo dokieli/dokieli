@@ -42,6 +42,7 @@ import Config from './config.js';
 const ns = Config.ns;
 import { Icon } from './ui/icons.js';
 import { updateDeviceStorageProfile, getDeviceStorageItem } from './storage.js';
+import { filterContacts, handleSuggestionKeys, loadUserContacts } from './contacts.js';
 import { enableAutoSave, disableAutoSave, enableRemoteSync, disableRemoteSync, showResourceReviewChanges, autoSave, markLocalSnapshotPublished } from './sync.js';
 import { formatHTMLString } from './utils/normalization.js';
 import { showVisualisationGraph } from './viz.js';
@@ -1205,66 +1206,14 @@ export function showResourcePermissions(listenerEvent, iri, { iris } = {}) {
           showSuggestions(getFilteredContacts(query));
         });
 
-        input.addEventListener('keydown', (e) => {
-          const items = [...suggestions.children];
-          if (!items.length) return;
+        input.addEventListener('keydown', (e) => handleSuggestionKeys(e, suggestions));
 
-          const current = items.findIndex(li => li.classList.contains('active'));
-
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault();
-            const next = e.key === 'ArrowDown'
-              ? (current + 1) % items.length
-              : (current <= 0 ? items.length - 1 : current - 1);
-            items.forEach(li => li.classList.remove('active'));
-            items[next].classList.add('active');
-            items[next].scrollIntoView({ block: 'nearest' });
-          }
-          else if (e.key === 'Enter') {
-            e.preventDefault();
-            (items[current] || items[0]).click();
-          }
-          else if (e.key === 'Escape') {
-            suggestions.replaceChildren();
-          }
-        });
-
-        // Only the Share dialog used to load contacts
-        var loadContacts = function () {
-          if (!Config.User?.IRI || Object.keys(Config.User.Contacts || {}).length) return Promise.resolve();
-
-          return getUserContacts(Config.User.IRI)
-            .then(contacts => Promise.all((contacts || []).map(contact =>
-              getSubjectInfo(contact)
-                .then(subject => {
-                  if (!subject?.IRI) return;
-                  Config.User.Contacts = Config.User.Contacts || {};
-                  Config.User.Contacts[contact] = subject;
-                })
-                .catch(() => {}))))
-            .then(() => updateDeviceStorageProfile(Config.User))
-            .catch(error => { console.warn('dokieli: could not read contacts', error); });
-        };
-
-        loadContacts().then(() => {
+        loadUserContacts().then(() => {
           if (document.activeElement === input) showSuggestions(getFilteredContacts(input.value.trim().toLowerCase()));
         });
 
         var getFilteredContacts = function(query = '') {
-          const contacts = Object.keys(Config.User.Contacts);
-          const subjectsWithAccessKeys = new Set(Object.keys(subjectsWithAccess));
-
-          return contacts.filter(contact => {
-            const matchesQuery = (
-              !query.length ||
-              contact.toLowerCase().includes(query) ||
-              Config.User.Contacts[contact].Name?.toLowerCase().includes(query) ||
-              Config.User.Contacts[contact].IRI?.toLowerCase().includes(query) ||
-              Config.User.Contacts[contact].URL?.toLowerCase().includes(query)
-            );
-// console.log(matchesQuery)
-            return !subjectsWithAccessKeys.has(contact) && matchesQuery;
-          });
+          return filterContacts(query, { exclude: Object.keys(subjectsWithAccess) });
         }
 
         // Shared by the contact suggestions and the WebID entry

@@ -19,7 +19,7 @@ import {
   getResourceGraph,
   getGraphDescription,
   getGraphTypes,
-  getGraphTitle,
+  getGraphLabel,
   getUserLabelOrIRI,
   serializeData
 } from "../../src/graph";
@@ -121,25 +121,18 @@ describe("graph", () => {
   });
 
   describe("getGraphDescription", () => {
+    const node = values => ({ out: vi.fn(predicate => ({ values: values[predicate.value] || [] })) });
+
     it("returns  schema:description", () => {
-      const s = {
-        out: vi.fn((predicate) => {
-          return {
-            value:
-              predicate.value === ns.schema.description.value
-                ? "A description"
-                : undefined,
-          };
-        }),
-      };
-      const desc = getGraphDescription(s);
-      expect(desc).toBe("A description");
+      expect(getGraphDescription(node({ [ns.schema.description.value]: ["A description"] }))).toBe("A description");
+    });
+
+    it("returns the shortest of several, e.g., a summary rather than the whole article", () => {
+      expect(getGraphDescription(node({ [ns.schema.description.value]: ["<h1>Title</h1><p>Intro</p><p>Everything else</p>", "<p>Intro</p>"] }))).toBe("<p>Intro</p>");
     });
 
     it("returns undefined if no description", () => {
-      const s = { out: vi.fn(() => ({ value: undefined })) };
-      const desc = getGraphDescription(s);
-      expect(desc).toBeUndefined();
+      expect(getGraphDescription(node({}))).toBeUndefined();
     });
   });
 
@@ -158,7 +151,7 @@ describe("graph", () => {
     });
   });
 
-  describe("getGraphTitle", () => {
+  describe("getGraphLabel", () => {
     const iri = { value: "http://example.org/concept1" };
 
     it("returns schema:name if present", () => {
@@ -170,7 +163,7 @@ describe("graph", () => {
         },
       ]);
       g.node(iri);
-      expect(getGraphTitle(g)).toBe("Schema Title");
+      expect(getGraphLabel(g)).toBe("Schema Title");
     });
 
     it("falls back to dcterms:title", () => {
@@ -182,7 +175,7 @@ describe("graph", () => {
         },
       ]);
       g.node(iri);
-      expect(getGraphTitle(g)).toBe("DCTerms Title");
+      expect(getGraphLabel(g)).toBe("DCTerms Title");
     });
 
     it("falls back to skos:prefLabel", () => {
@@ -194,13 +187,25 @@ describe("graph", () => {
         },
       ]);
       g.node(iri);
-      expect(getGraphTitle(g)).toBe("SKOS Label");
+      expect(getGraphLabel(g)).toBe("SKOS Label");
+    });
+
+    it("falls back to an agent's name, then as:summary", () => {
+      const named = new MockGrapoi([
+        { subject: iri, predicate: ns.foaf.name, object: { value: "Agent Name" } },
+        { subject: iri, predicate: ns.as.summary, object: { value: "Summary" } },
+      ]);
+      named.node(iri);
+      expect(getGraphLabel(named)).toBe("Agent Name");
+      const summarised = new MockGrapoi([{ subject: iri, predicate: ns.as.summary, object: { value: "Summary" } }]);
+      summarised.node(iri);
+      expect(getGraphLabel(summarised)).toBe("Summary");
     });
 
     it("returns undefined if no relevant predicate is found", () => {
       const g = new MockGrapoi([]);
       g.node(iri);
-      expect(getGraphTitle(g)).toBe(undefined);
+      expect(getGraphLabel(g)).toBe(undefined);
     });
   });
 

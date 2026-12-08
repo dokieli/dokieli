@@ -304,7 +304,7 @@ export class Editor {
   setTemplateNew(mode, options) {
     // TODO: Remove aria-label when content is updated
     prepareDocumentForTemplate();
-    replaceDocumentBody(`<main><article dir="auto"><h1 aria-label="${i18n.t('editor.new.h1.aria-label')}" property="schema:name"></h1><div datatype="rdf:HTML" property="schema:description"><p></p></div></article></main>`);
+    replaceDocumentBody(`<main><article about="" datatype="rdf:HTML" dir="auto" property="schema:description"><h1 aria-label="${i18n.t('editor.new.h1.aria-label')}" property="schema:name"></h1><div datatype="rdf:HTML" property="schema:description"><p></p></div></article></main>`);
 
     // If the initial nodes have no content, show placeholder text, else remove placeholder text.
 

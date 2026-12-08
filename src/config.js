@@ -662,7 +662,7 @@ export default {
     dbp: rdf.namespace('http://dbpedia.org/property/'),
     csvw: rdf.namespace('http://www.w3.org/ns/csvw#'),
     dcat: rdf.namespace('http://www.w3.org/ns/dcat#'),
-    dcelements: rdf.namespace('http://purl.org/dc/elements/'),
+    dcelements: rdf.namespace('http://purl.org/dc/elements/1.1/'),
     dcterms: rdf.namespace('http://purl.org/dc/terms/'),
     dctypes: rdf.namespace('http://purl.org/dc/dcmitype/'),
     deo: rdf.namespace('http://purl.org/spar/deo/'),

@@ -21,7 +21,7 @@ import { applyMarksFromTextQuote, applyMarkFromSelector } from '@dokieli/web-ann
 import { Icon } from './ui/icons.js'
 import { getButtonHTML } from './ui/buttons.js'
 import { getPathURL, isHttpOrHttpsProtocol, stripFragmentFromString, currentLocation, getFragmentFromString, forceTrailingSlash } from './uri.js';
-import { serializeDataToPreferredContentType, getGraphTitle, getGraphLanguage, getGraphLicense, getGraphRights, getGraphTypes, getGraphDate, getGraphImage, getResourceGraph, getResourceOnlyRDF, getAgentTypeIndex, getUserContacts, getAgentName, getSubjectInfo, getItemsList, parseAnnotationFromGraph, jsonldNodesFromData, getAuxiliaryResources } from './graph.js';
+import { serializeDataToPreferredContentType, getGraphLabel, getGraphLanguage, getGraphLicense, getGraphRights, getGraphTypes, getGraphDate, getGraphImage, getResourceGraph, getResourceOnlyRDF, getAgentTypeIndex, getUserContacts, getAgentName, getSubjectInfo, getItemsList, parseAnnotationFromGraph, jsonldNodesFromData, getAuxiliaryResources } from './graph.js';
 import { activityTypeToken, createNotification, discoverInbox, getAcceptPost, getInboxContents, postNotification, serializeNotificationToHTML } from '@dokieli/notifications';
 import { storageFetch } from './storage/backend.js';
 import Config from './config.js';
@@ -977,9 +977,43 @@ function isAboutDocument(target) {
   }
 }
 
+async function showSelectedAnnotations(agent) {
+  const storage = agent.Storage?.[0];
+  if (!storage) return false;
+  const { selectDocumentAnnotations } = await import('./query.js');
+  let rows;
+  try {
+    rows = await selectDocumentAnnotations([Config.DocumentURL, getPreferredTargetIRI(Config.DocumentURL)], storage, { exclude: agent.Inbox?.[0] });
+  }
+  catch (e) {
+    console.log('Could not load annotations:', e);
+    showActivitiesUnavailable();
+    return true;
+  }
+  if (!rows) return false;
+  const options = { agent: agent.IRI, visibilityFromAccess: true };
+  const seen = new Set();
+  await Promise.allSettled(rows.map(row => {
+    const iri = stripFragmentFromString(row.iri);
+    const key = `${iri} ${row.reply ? row.target : ''}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    return showActivities(iri, row.reply ? { ...options, targetAnnotation: row.target } : options);
+  }));
+  return true;
+}
+
+function showActivitiesUnavailable() {
+  const aside = document.getElementById('document-activities') || initializeActivities({ includeButtonMore: true });
+  const info = aside.querySelector('div.info');
+  if (info.querySelector('p.unavailable')) return;
+  sanitizeInsertAdjacentHTML(info, 'beforeend', `<p class="unavailable" data-i18n="activities.unavailable">${i18n.t('activities.unavailable.textContent')}</p>`);
+}
+
 // Loads the annotations an index lists for this document, then offers the ones in the stores that the index does not list
 async function showAnnotationSources(agent, sources, { refresh } = {}) {
   const own = agent.IRI === Config.User.IRI;
+  if (own && await showSelectedAnnotations(agent)) return;
   const visibilities = Object.keys(sources);
   const instances = uniqueArray(visibilities.flatMap(visibility => sources[visibility].instances));
   const indexed = new Set();
@@ -1035,7 +1069,6 @@ async function showAnnotationSources(agent, sources, { refresh } = {}) {
 }
 
 // Annotations about any document, read item by item, for pages that are not documents, e.g., the workspace
-// TODO: Replace with SPARQL queries over the search index once it exists: much faster, and no client-side filtering
 async function getAnnotationNotes(iris, options = {}) {
   const notes = [];
   const onNote = noteData => {
@@ -1077,7 +1110,7 @@ const documentTitles = new Map();
 async function getDocumentTitle(url) {
   if (!documentTitles.has(url)) {
     documentTitles.set(url, gatedGetResourceOnlyRDF(url)
-      .then(({ graph: g }) => g ? getGraphTitle(g.node(rdf.namedNode(url))) : undefined)
+      .then(({ graph: g }) => g ? getGraphLabel(g.node(rdf.namedNode(url))) : undefined)
       .catch(() => undefined));
   }
   return documentTitles.get(url);
@@ -1132,14 +1165,20 @@ function reportNote(keep, onNote) {
   };
 }
 
-// The user's most recently modified documents, from the container listings in their storage: Solid servers give each contained resource its media type and dcterms:modified
-// TODO: Replace with a SPARQL query over the search index once it exists
+// From the storage's SPARQL endpoint, else from its container listings
 const HTMLMediaTypes = ['text/html', 'application/xhtml+xml'].map(type => `http://www.w3.org/ns/iana/media-types/${type}#Resource`);
 const StatModified = 'http://www.w3.org/ns/posix/stat#mtime';
 
 export async function getUserRecentDocuments(limit = 4, { maxContainers = 30, concurrency = 4, onProgress } = {}) {
   const root = Config.User.Storage?.[0];
   if (!root) return [];
+
+  const { selectRecentDocuments } = await import('./query.js');
+  const selected = await selectRecentDocuments(limit);
+  if (selected) {
+    onProgress?.(selected);
+    return selected;
+  }
 
   const skip = new Set([...(Config.User.Inbox || []), ...(Config.User.Outbox || [])].map(forceTrailingSlash));
   const queue = [{ url: forceTrailingSlash(root), modified: '' }];
@@ -1193,7 +1232,7 @@ export async function getUserRecentDocuments(limit = 4, { maxContainers = 30, co
       const { graph: g } = await gatedGetResourceOnlyRDF(doc.iri);
       if (!g) return;
       const node = g.node(rdf.namedNode(doc.iri));
-      doc.title = getGraphTitle(node);
+      doc.title = getGraphLabel(node);
       doc.publicationStatus = Array.from(g.dataset).find(q => q.predicate.value === ns.pso.withStatus.value)?.object.value;
     }
     catch (e) {
@@ -1213,12 +1252,15 @@ export async function getUserInboxNotes(limit = Config.CollectionItemsLimit, { o
   const inbox = Config.User.Inbox?.[0];
   if (!inbox) return [];
 
-  let items;
-  try {
-    items = await withReadRetry(() => getItemsList(inbox));
-  }
-  catch (e) {
-    return [];
+  const { selectInboxItems } = await import('./query.js');
+  let items = await selectInboxItems(inbox, limit);
+  if (!items) {
+    try {
+      items = await withReadRetry(() => getItemsList(inbox));
+    }
+    catch (e) {
+      return [];
+    }
   }
 
   const keep = note => note.creator?.iri !== Config.User.IRI;
@@ -1230,6 +1272,13 @@ export async function getUserInboxNotes(limit = Config.CollectionItemsLimit, { o
 export async function getUserAnnotationNotes(limit = Config.CollectionItemsLimit, { onNote } = {}) {
   const user = Config.User;
   if (!user.IRI) return [];
+
+  const keep = note => !note.creator?.iri || note.creator.iri === user.IRI;
+  const { selectOwnAnnotations } = await import('./query.js');
+  const selected = await selectOwnAnnotations(limit);
+  if (selected) {
+    return addNoteContexts((await getAnnotationNotes(selected, { onNote: reportNote(keep, onNote) })).filter(keep));
+  }
 
   if (!Object.values(user.TypeIndex || {}).some(v => v && Object.keys(v).length) && user.Graph) {
     try {
@@ -1275,7 +1324,6 @@ export async function getUserAnnotationNotes(limit = Config.CollectionItemsLimit
   }
 
   iris = uniqueArray(iris).filter(iri => !instances.includes(iri)).slice(-limit);
-  const keep = note => !note.creator?.iri || note.creator.iri === user.IRI;
   const notes = await getAnnotationNotes(iris, { onNote: reportNote(keep, onNote) });
   return addNoteContexts(notes.filter(keep));
 }

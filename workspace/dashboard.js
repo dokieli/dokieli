@@ -181,21 +181,23 @@ async function showDocuments(id) {
   // Local copies and the last storage results show straight away, the storage's documents replace them when read
   const cached = Config.User.IRI ? ((await getDashboardCache())[cacheKey] || []) : [];
   let count = await render(cached, readingStorage || pending);
+  let storageDocuments;
   if (count === false) return;
   if (readingStorage) {
     const progressive = !cached.length;
-    const storageDocuments = await getStorageDocuments(limit, maxContainers, progressive ? partial => render(partial.filter(doc => doc.loaded), true, partial.filter(doc => !doc.loaded).length) : undefined);
+    storageDocuments = await getStorageDocuments(limit, maxContainers, progressive ? partial => render(partial.filter(doc => doc.loaded), true, partial.filter(doc => !doc.loaded).length) : undefined);
     if (storageDocuments.length) setDashboardCache(cacheKey, storageDocuments);
     count = await render(storageDocuments.length ? storageDocuments : cached, false);
     if (count === false) return;
   }
 
+  const storageUnavailable = !!storageDocuments?.unavailable;
   if (readingStorage || !pending) {
     if (count) {
       status.hidden = true;
     }
     else {
-      setStatus(status, Config.User.IRI ? 'workspace.continue-writing.empty' : 'workspace.continue-writing.signed-out');
+      setStatus(status, !Config.User.IRI ? 'workspace.continue-writing.signed-out' : storageUnavailable ? 'workspace.unavailable' : 'workspace.continue-writing.empty');
     }
   }
 }
@@ -212,7 +214,7 @@ function getStorageDocuments(limit, maxContainers, onProgress) {
       entry.latest = documents;
       entry.listeners.forEach(listener => listener(documents));
     };
-    entry.promise = getUserRecentDocuments(limit, { ...(maxContainers ? { maxContainers } : {}), onProgress: report }).catch(() => []);
+    entry.promise = getUserRecentDocuments(limit, { ...(maxContainers ? { maxContainers } : {}), onProgress: report }).catch(e => Object.assign([], { unavailable: !!e?.unavailable }));
     storageDocumentsCache.set(limit, entry);
     entry.promise.then(documents => {
       entry.listeners.clear();
@@ -239,7 +241,6 @@ function addToSearchIndex(documents) {
     .catch(e => console.log('Could not add documents to the index:', e));
 }
 
-// TODO: Both lists read items one by one; use SPARQL queries over the search index once it exists
 // For you has conversations: replies sent to the user and the user's own replies. Recent annotations has the user's annotations on documents
 function showNotes(ids) {
   if (!Config.User.IRI) return;
@@ -261,6 +262,7 @@ function request(key, get) {
       entry.listeners.forEach(listener => listener());
     });
     noteRequests.set(key, entry);
+    entry.promise.catch(() => noteRequests.delete(key));
   }
   return noteRequests.get(key);
 }
@@ -270,7 +272,10 @@ const byNewest = (a, b) => (b.datetime || '').localeCompare(a.datetime || '');
 const isReply = note => note.context?.kind === 'reply';
 
 async function getNotes({ kind, limit }, onProgress) {
-  const own = request(`own:${limit}`, onNote => getUserAnnotationNotes(limit, { onNote }).catch(() => []));
+  const own = request(`own:${limit}`, onNote => getUserAnnotationNotes(limit, { onNote }).catch(e => {
+    if (e?.unavailable) throw e;
+    return [];
+  }));
   const inbox = kind === 'for-you' ? request(`inbox:${limit}`, onNote => getUserInboxNotes(limit, { onNote })) : null;
   const pick = (inboxNotes, ownNotes) => (inbox ? [...inboxNotes, ...ownNotes.filter(isReply)] : ownNotes.filter(note => !isReply(note))).sort(byNewest);
 
@@ -307,7 +312,7 @@ async function showNoteList(id, getNotes) {
   if (!hasItems(list)) showSkeletons(list, skeletons);
   const progressive = !hasItems(list);
 
-  let notes;
+  let notes, failure;
   try {
     notes = (await getNotes(progressive ? (partial) => {
       if (!section.dataset.loading) return;
@@ -317,6 +322,7 @@ async function showNoteList(id, getNotes) {
   }
   catch (e) {
     console.warn('dokieli: could not load ' + id, e);
+    failure = e;
   }
   delete section.dataset.loading;
 
@@ -324,6 +330,7 @@ async function showNoteList(id, getNotes) {
   if (!notes) {
     list.querySelectorAll(':scope > li.skeleton-item').forEach(li => li.remove());
     if (hasItems(list)) status.hidden = true;
+    else if (failure?.unavailable) setStatus(status, 'workspace.unavailable');
     return;
   }
 

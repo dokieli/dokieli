@@ -20,7 +20,7 @@ import { showUserIdentityInput, signOut, userInfoSignOut } from "./auth.js";
 import { i18n } from "./i18n.js";
 import Config from "./config.js";
 import { stripFragmentFromString } from "./uri.js";
-import { getGraphDescription, getGraphImage, getGraphTitle, getResourceGraph } from "./graph.js";
+import { getGraphDescription, getGraphImage, getGraphLabel, getResourceGraph } from "./graph.js";
 import { fragmentFromString, removeChildren } from "./utils/html.js";
 import { parseISODuration, uniqueArray } from "./util.js";
 
@@ -189,7 +189,7 @@ export function eventButtonInfo() {
           // console.log(g)
           var infoG = g.node(rdf.namedNode(resource));
           // console.log(infoG.dataset.toCanonical())
-          title = getGraphTitle(infoG);
+          title = getGraphLabel(infoG);
           description = rebaseDescriptionLinks(getGraphDescription(infoG), url);
           // console.log(title, description)
 
@@ -279,7 +279,7 @@ export function eventButtonInfo() {
                   <dt data-i18n="info.button-info.see-also.dt">${i18n.t('info.button-info.see-also.dt.textContent')}</dt><dd><ul dir="auto">
                   ${seeAlsos.map(seeAlsoIRI => {
                   const seeAlsoIRIG = g.node(rdf.namedNode(seeAlsoIRI));
-                  const seeAlsoTitle = getGraphTitle(seeAlsoIRIG) || seeAlsoIRI;
+                  const seeAlsoTitle = getGraphLabel(seeAlsoIRIG) || seeAlsoIRI;
                   return `<li dir="auto"><a href="${seeAlsoIRI}" rel="rdfs:seeAlso noopener" target="_blank">${seeAlsoTitle}</a></li>`;
                 }).join('')}
                   </ul></dd>
@@ -294,7 +294,7 @@ export function eventButtonInfo() {
 
               subjects.forEach(subjectIRI => {
                 const subjectIRIG = g.node(rdf.namedNode(subjectIRI));
-                const subjectTitle = getGraphTitle(subjectIRIG);
+                const subjectTitle = getGraphLabel(subjectIRIG);
                 const subjectDescription = getGraphDescription(subjectIRIG);
                 // console.log(subjectTitle, subjectDescription);
 

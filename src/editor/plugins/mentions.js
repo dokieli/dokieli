@@ -18,7 +18,7 @@ limitations under the License.
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import Config from "../../config.js";
 import { schema } from "../schema/base.js";
-import { getUserContacts, getSubjectInfo } from "../../graph.js";
+import { filterContacts, loadUserContacts } from "../../contacts.js";
 import { sanitizeInsertAdjacentHTML } from "../../utils/sanitization.js";
 import { i18n } from "../../i18n.js";
 
@@ -30,31 +30,6 @@ const MAX_QUERY_LENGTH = 64;
 const MENTION_RE = /(?:^|[\s(\[{<"'‘“])@([^\s@]*)$/;
 
 const instances = new WeakMap();
-
-let contactsRequest = null;
-
-function fetchContacts() {
-  if (contactsRequest) return contactsRequest;
-  if (!Config.User.IRI) return Promise.resolve();
-
-  contactsRequest = getUserContacts(Config.User.IRI)
-    .then(contacts => {
-      // Mixed-content blocks http: contacts on https: pages.
-      const pageIsHttps = window.location.protocol === 'https:';
-      const filtered = pageIsHttps ? contacts.filter(iri => !iri.toLowerCase().startsWith('http:')) : contacts;
-
-      return Promise.allSettled(filtered.map(iri =>
-        getSubjectInfo(iri).then(subject => {
-          if (!subject.Graph) return;
-          Config.User.Contacts = Config.User.Contacts || {};
-          Config.User.Contacts[iri] = subject;
-        })
-      ));
-    })
-    .catch(() => {});
-
-  return contactsRequest;
-}
 
 function getMentionMatch(state) {
   const { selection } = state;
@@ -89,25 +64,6 @@ function anchorEnd(doc, pos) {
   return null;
 }
 
-function getFilteredContacts(query) {
-  const contacts = Config.User.Contacts || {};
-  const q = query.toLowerCase();
-
-  return Object.keys(contacts)
-    .filter(iri => {
-      const contact = contacts[iri];
-      return (
-        !q.length ||
-        iri.toLowerCase().includes(q) ||
-        contact.Name?.toLowerCase().includes(q) ||
-        contact.IRI?.toLowerCase().includes(q) ||
-        contact.URL?.toLowerCase().includes(q)
-      );
-    })
-    .sort((a, b) => (contacts[a].Name || a).localeCompare(contacts[b].Name || b))
-    .slice(0, MAX_SUGGESTIONS);
-}
-
 class MentionsView {
   constructor(editorView) {
     this.editorView = editorView;
@@ -117,7 +73,7 @@ class MentionsView {
     this.dismissedFrom = null;
 
     // Warm the cache now; the first `@` is too late to wait on the network.
-    fetchContacts();
+    loadUserContacts();
 
     document.getElementById('editor-mentions')?.remove();
 
@@ -171,7 +127,7 @@ class MentionsView {
     this.match = match;
 
     if (!Config.User.Contacts || !Object.keys(Config.User.Contacts).length) {
-      fetchContacts().then(() => {
+      loadUserContacts().then(() => {
         if (this.match && this.match.from === match.from) this.show();
       });
     }
@@ -185,7 +141,7 @@ class MentionsView {
       return;
     }
 
-    const items = getFilteredContacts(this.match.query);
+    const items = filterContacts(this.match.query, { limit: MAX_SUGGESTIONS });
 
     // No match: it's free text.
     if (!items.length) {

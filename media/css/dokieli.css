@@ -10926,7 +10926,7 @@ body.do-workspace #search-query {
 }
 
 body.do-workspace :is(#search-query, form.view-search) input[type="search"],
-body.do-workspace #search-filters input:is([type="date"], [type="text"]) {
+body.do-workspace #search-filters :is(input:is([type="date"], [type="text"]), select) {
   box-sizing: border-box;
   min-height: 2.5rem;
   padding: 0 0.75rem;
@@ -10954,6 +10954,18 @@ body.do-workspace #search-filters {
   border: 1px solid var(--do-color-border);
   border-radius: 0.5rem;
   background-color: var(--do-color-bg);
+}
+
+body.do-workspace #search-filters .suggestions {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body.do-workspace #search-filters .suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
 }
 
 body.do-workspace #search-filters > legend {

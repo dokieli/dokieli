@@ -254,7 +254,7 @@ export function setTemplateNewQuestionnaire(mode, options) {
     language: Config.User.UI.Language || 'en',
     type: { iri: Config.ns.schema.Question.value, label: i18n.t('resource-type.questionnaire.option.textContent') }
   });
-  replaceDocumentBody(`<main><article about="" dir="auto"><h1 aria-label="${attr(i18n.t('editor.new.h1.aria-label'))}" property="schema:name"></h1>${details}${questionnaireHTML({ questions: starterQuestionsHTML() })}</article></main>`);
+  replaceDocumentBody(`<main><article about="" datatype="rdf:HTML" dir="auto" property="schema:description"><h1 aria-label="${attr(i18n.t('editor.new.h1.aria-label'))}" property="schema:name"></h1>${details}${questionnaireHTML({ questions: starterQuestionsHTML() })}</article></main>`);
   ensureDocumentPrefixes(PREFIXES);
 }
 
