@@ -144,6 +144,18 @@ describe("getDocument", () => {
     expect(result).toContain("Hello shared world");
   });
 
+  it("removes every editor wrapper, e.g., one saved earlier inside the live one, and leaves widgets' editors to their widget", () => {
+    document.documentElement.innerHTML = `
+      <head></head>
+      <body><aside class="do"><div class="ProseMirror"><p>Draft comment</p></div></aside><main><article><div class="ProseMirror" contenteditable="true"><div class="ProseMirror" translate="no"><h1>Title</h1><p>Text</p></div></div></article></main></body>
+    `;
+
+    const result = getDocument(document.documentElement);
+
+    expect(result.match(/ProseMirror/g)?.length).toBe(1);
+    expect(new DOMParser().parseFromString(result, 'text/html').querySelector('article > h1').textContent).toBe('Title');
+  });
+
   it("gives images shown from local copies their address", () => {
     Config.DocumentURL = "https://alice.example/notes/article.html";
     registerBlobAsset("blob:https://alice.example/inserted", { name: "Bike Ride.png", type: "image/png" });

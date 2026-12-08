@@ -393,15 +393,11 @@ export function cleanProseMirrorOutput(node) {
     }
   });
 
-  //Remove ProseMirror wrap
-  let pmNode = element.querySelector('.ProseMirror');
-
-  if (pmNode && pmNode.parentNode) {
-    // console.log(pmNode.parentNode.outerHTML + '<--pmNode.parentNode.outerHTML THERE SHOULD BE NO LINE BREAK BEFORE THIS-->');
+  // Innermost first; editors inside widgets (.do) go with their widget
+  Array.from(element.querySelectorAll('.ProseMirror')).reverse().forEach(pmNode => {
+    if (!pmNode.parentNode || pmNode.closest('.do')) return;
     pmNode.parentNode.replaceChild(getFragmentOfNodesChildren(pmNode), pmNode);
-    // let temp = element.querySelector('html');
-    // console.log(temp.outerHTML + '<--pmNode.parentNode.outerHTML THERE SHOULD BE NO LINE BREAK BEFORE THIS-->');
-  }
+  });
 
   element.querySelectorAll('a').forEach(a => {
     const next = a.nextElementSibling;
