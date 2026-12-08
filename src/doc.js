@@ -24,7 +24,7 @@ import Config from './config.js'
 import { getDateTimeISO, generateAttributeId, uniqueArray, getRandomIndex, getHash, isValidISBN, getDateTimeISOFromMDY, debounce, sortToLower } from './util.js'
 import { parseWacAllow } from '@dokieli/web-access-control';
 import { getAbsoluteIRI, getBaseURL, stripFragmentFromString, getFragmentFromString, getURLLastPath, getPrefixedNameFromIRI, generateDataURI, getProxyableIRI, getFragmentOrLastPath, currentLocation, getParentURLPath } from './uri.js'
-import { getResourceGraph, sortGraphTriples, getGraphContributors, getGraphAuthors, getGraphEditors, getGraphPerformers, getGraphPublishers, getGraphLabel, getGraphEmail, getGraphTitle, getGraphConceptLabel, getGraphPublished, getGraphUpdated, getGraphDescription, getGraphLicense, getGraphRights, getGraphFromData, getGraphAudience, getGraphTypes, getGraphLanguage, getGraphInbox, getUserLabelOrIRI, getGraphImage, getGraphDate, processResources, getAgentName, getGraphCreators } from './graph.js';
+import { getResourceGraph, sortGraphTriples, getGraphContributors, getGraphAuthors, getGraphEditors, getGraphPerformers, getGraphPublishers, getGraphLabel, getGraphEmail, getGraphConceptLabel, getGraphPublished, getGraphUpdated, getGraphDescription, getGraphLicense, getGraphRights, getGraphFromData, getGraphAudience, getGraphTypes, getGraphLanguage, getGraphInbox, getUserLabelOrIRI, getGraphImage, getGraphDate, processResources, getAgentName, getGraphCreators } from './graph.js';
 import { Icon } from './ui/icons.js';
 import { buttonIcons, getButtonHTML, updateButtons } from './ui/buttons.js'
 import { domSanitizeHTMLBody, domSanitize, sanitizeInsertAdjacentHTML, htmlEncode, sanitizeIRI } from './utils/sanitization.js';
@@ -87,6 +87,20 @@ export function updateDocumentTitle(nodeDocument) {
   if (title.textContent !== text) {
     title.textContent = text;
   }
+}
+
+const ArticleRDFaAttributes = ['typeof', 'rel', 'rev', 'resource', 'href', 'src', 'content'];
+
+export function describeDocumentArticle(nodeDocument) {
+  const article = nodeDocument.querySelector('body > main > article, body > article');
+  if (!article || article.getAttribute('about') || ArticleRDFaAttributes.some(name => article.hasAttribute(name))) return;
+  const properties = (article.getAttribute('property') || '').split(/\s+/).filter(Boolean);
+  if (properties.some(property => property !== 'schema:description')) return;
+  const datatype = article.getAttribute('datatype');
+  if (datatype && datatype !== 'rdf:HTML') return;
+  article.setAttribute('about', '');
+  article.setAttribute('datatype', 'rdf:HTML');
+  article.setAttribute('property', 'schema:description');
 }
 
 const LocalHostname = /^(localhost|127(\.\d{1,3}){3}|\[::1\]|.+\.localhost)$/i;
@@ -162,6 +176,8 @@ export function getDocument(cn, options = {}) {
   }
 
   applyDocumentTransforms(nodeDocument);
+
+  describeDocumentArticle(nodeDocument);
 
   useOnlineAssets(nodeDocument, 'documentURL' in options ? options.documentURL : Config.DocumentURL);
 
@@ -1428,8 +1444,7 @@ export function getGraphData(s, options) {
   info['graph'] = s;
   info['rdftype'] = getGraphTypes(s);
 
-  info['title'] = getGraphTitle(s);
-  // info['label'] = graph.getGraphLabel(s);
+  info['title'] = getGraphLabel(s);
   info['published'] = getGraphPublished(s);
   info['updated'] = getGraphUpdated(s);
   info['description'] = getGraphDescription(s);

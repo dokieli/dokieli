@@ -24,11 +24,12 @@ import { getGraphContributorsRole } from './doc.js';
 import { DocumentClass, PeopleRoles, isSafeIRI } from './searchIndex.js';
 import { getDeviceStorageItem, setDeviceStorageItem } from './storage.js';
 import { isJWE } from './crypto.js';
-import { forceTrailingSlash, stripFragmentFromString } from './uri.js';
+import { forceTrailingSlash, getPathURL, stripFragmentFromString } from './uri.js';
 import { turtleString } from './util.js';
 
 const ns = Config.ns;
 const SDEndpoint = 'http://www.w3.org/ns/sparql-service-description#endpoint';
+const MaxGetURLLength = 8000;
 const TagSeparator = '\u001f';
 const PairSeparator = '\u001e';
 // How many index entries are matched against text in the browser
@@ -38,6 +39,8 @@ const TextsKey = 'DO.SearchTexts';
 const TextsFreshFor = 24 * 60 * 60 * 1000;
 const TextsKeptFor = 7 * 24 * 60 * 60 * 1000;
 const ReadConcurrency = 6;
+
+const refusedEndpoints = new Set();
 
 // Index documents as read, by URL, until the cache is cleared
 const indexQuads = new Map();
@@ -54,19 +57,33 @@ function queryFetch(input, init) {
 }
 
 // SPARQL 1.1 Protocol: the query in the body, results as SPARQL JSON
-async function selectFromEndpoint(query, endpoint) {
-  const response = await queryFetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/sparql-query', 'Accept': 'application/sparql-results+json' },
-    body: query
-  });
+async function requestEndpoint(query, endpoint) {
+  query = query.replace(/\s+/g, ' ').trim();
+  const url = `${endpoint}${endpoint.includes('?') ? '&' : '?'}query=${encodeURIComponent(query)}`;
+  const accept = { 'Accept': 'application/sparql-results+json' };
+  const response = url.length <= MaxGetURLLength
+    ? await queryFetch(url, { headers: accept })
+    : await queryFetch(endpoint, { method: 'POST', headers: { ...accept, 'Content-Type': 'application/sparql-query' }, body: query });
   if (!response.ok) {
+    if ([401, 403, 404, 405].includes(response.status)) refusedEndpoints.add(endpoint);
     const error = new Error(`${response.status} ${response.statusText}`);
     error.status = response.status;
     throw error;
   }
-  const json = await response.json();
+  return response.json();
+}
+
+async function selectFromEndpoint(query, endpoint) {
+  const json = await requestEndpoint(query, endpoint);
   return (json.results?.bindings || []).map(binding => Object.fromEntries(Object.entries(binding).map(([variable, term]) => [variable, term.value])));
+}
+
+const graphModes = new Map();
+function getGraphMode(endpoint) {
+  if (!graphModes.has(endpoint)) {
+    graphModes.set(endpoint, requestEndpoint('ASK { ?s ?p ?o }', endpoint).then(json => (json.boolean ? 'default' : 'named')).catch(() => 'any'));
+  }
+  return graphModes.get(endpoint);
 }
 
 // Read with dokieli's own fetching and parsing; a document that cannot be read is left out
@@ -130,6 +147,7 @@ function documentResult(node, iri) {
     datetime: firstValue(node, ns.dcterms.modified, ns.schema.dateModified),
     creator: node.out(ns.dcterms.creator).values[0],
     tags: node.out(ns.schema.keywords).values,
+    types: node.out(ns.rdf.type).values,
     people: getItemPeople(node)
   };
 }
@@ -162,7 +180,11 @@ async function selectLocal(options, sources) {
 
   const types = options.types || ['document', 'annotation'];
   const within = isSafeIRI(options.within) ? options.within : undefined;
-  const author = isSafeIRI(options.author) ? options.author : undefined;
+  const template = isSafeIRI(options.template) ? options.template : undefined;
+  const author = options.author?.trim();
+  const byAuthor = result => [{ uri: result.creator }, ...(result.people.author || [])].some(person => isSafeIRI(author)
+    ? person.uri === author
+    : [person.uri, person.name].some(value => value?.toLowerCase().includes(author.toLowerCase())));
 
   const results = [];
   if (types.includes('document')) {
@@ -178,7 +200,7 @@ async function selectLocal(options, sources) {
 
   const limit = Math.max(1, Math.min(500, parseInt(options.limit, 10) || 50));
   return results
-    .filter(result => (!within || result.iri.startsWith(within)) && (!author || result.creator === author))
+    .filter(result => (!within || result.iri.startsWith(within)) && (!template || result.types?.includes(template)) && (!author || byAuthor(result)))
     .sort((a, b) => (b.datetime || '').localeCompare(a.datetime || ''))
     .slice(0, limit);
 }
@@ -186,7 +208,10 @@ async function selectLocal(options, sources) {
 // Index documents change as the user saves; without a URL every one is read again
 export function invalidateQueryCache(url) {
   if (url) indexQuads.delete(url);
-  else indexQuads.clear();
+  else {
+    indexQuads.clear();
+    graphModes.clear();
+  }
   indexGraph = undefined;
 }
 
@@ -216,67 +241,292 @@ export function getIndexSources() {
   ])];
 }
 
+export async function hasSPARQLEndpoint(storageURL) {
+  const endpoint = await getSPARQLEndpoint(storageURL);
+  return !!endpoint && !refusedEndpoints.has(endpoint);
+}
+
 export async function getSearchSources() {
   const endpoint = await getSPARQLEndpoint();
-  return endpoint ? [{ type: 'sparql', value: endpoint }] : getIndexSources();
+  return endpoint && !refusedEndpoints.has(endpoint) ? [{ type: 'sparql', value: endpoint }] : getIndexSources();
 }
 
-// Matches index entries and the documents and annotations themselves, so the same query runs over an endpoint
-export function buildSearchQuery({ text, types = ['document', 'annotation'], from, to, author, tags = [], within, limit = 50 } = {}) {
-  const lower = value => `LCASE(${turtleString(value)})`;
-  const filters = [];
+function inGraphs(pattern, mode, graph = 'g') {
+  if (mode === 'default') return `{ ${pattern} }`;
+  if (mode === 'named') return `{ GRAPH ?${graph} { ${pattern} } }`;
+  return `{ { ${pattern} } UNION { GRAPH ?${graph} { ${pattern} } } }`;
+}
 
-  if (text?.trim()) {
-    const q = lower(text.trim());
-    filters.push(`(CONTAINS(LCASE(CONCAT(COALESCE(?title, ""), " ", COALESCE(?text, ""), " ", STR(?item))), ${q}) || EXISTS { ?item schema:keywords ?k . FILTER(CONTAINS(LCASE(STR(?k)), ${q})) })`);
+const PrefixNames = ['as', 'dcelements', 'dcterms', 'foaf', 'ldp', 'oa', 'prov', 'pso', 'rdf', 'rdfs', 'schema', 'skos', 'vcard', 'xsd'];
+
+function withPrefixes(query) {
+  const used = PrefixNames.filter(prefix => query.includes(`${prefix}:`));
+  return used.map(prefix => `PREFIX ${prefix}: <${ns[prefix]('').value}>\n`).join('') + query;
+}
+
+// Groups in order of preference; the properties in a group are equals
+const Properties = {
+  title: [['schema:name', 'dcterms:title', 'dcelements:title'], ['as:name', 'skos:prefLabel'], ['foaf:name', 'vcard:fn', 'rdfs:label']],
+  description: [['schema:description', 'dcterms:description', 'dcelements:description'], ['as:summary', 'skos:definition']],
+  date: [['schema:dateModified', 'as:updated', 'dcterms:modified'], ['schema:datePublished', 'as:published', 'dcterms:issued'], ['schema:dateCreated', 'dcterms:created'], ['dcterms:date', 'prov:generatedAtTime']],
+  created: [['dcterms:created', 'schema:dateCreated'], ['as:published']],
+  creator: [['schema:creator', 'dcterms:creator'], ['schema:author', 'as:author']]
+};
+
+const Paths = {
+  bodyText: 'oa:hasBody/rdf:value|oa:bodyValue|oa:hasBody',
+  quote: 'oa:hasTarget/(oa:hasSelector|oa:refinedBy|oa:hasStartSelector|oa:hasEndSelector)*/oa:exact'
+};
+
+const HTMLResource = '<http://www.w3.org/ns/iana/media-types/text/html#Resource>';
+
+const anyOf = groups => groups.flat().join('|');
+
+function firstOf(subject, groups, variable) {
+  const perGroup = groups.map((group, i) => `OPTIONAL { ${subject} ${group.join('|')} ?${variable}${i} }`);
+  const inOrder = groups.map((_, i) => `?${variable}${i}`);
+  return `${perGroup.join(' ')} BIND(COALESCE(${inOrder.join(', ')}) AS ?${variable})`;
+}
+
+const optional = pattern => `OPTIONAL { ${pattern} }`;
+const exists = (pattern, filter) => `EXISTS { ${pattern}${filter ? ` FILTER(${filter})` : ''} }`;
+const startsWith = (variable, iri) => `STRSTARTS(STR(${variable}), ${turtleString(iri)})`;
+const lowercase = value => `LCASE(${turtleString(value)})`;
+const withoutMarkup = variable => `REPLACE(REPLACE(STR(${variable}), "<[^>]*>", " "), "\\\\s+", " ")`;
+const withoutQueryAndFragment = variable => `REPLACE(STR(${variable}), "[?#].*$", "")`;
+const limitOf = (limit, fallback) => Math.max(1, Math.min(500, parseInt(limit, 10) || fallback));
+
+function tagOf(variable) {
+  const keyword = `{ ?item schema:keywords ?${variable} }`;
+  const taggingBody = `{ ?item oa:hasBody ?${variable}Body . ?${variable}Body oa:hasPurpose oa:tagging ; rdf:value ?${variable} }`;
+  const taggingAnnotation = `{ ?item oa:motivatedBy oa:tagging ; oa:hasBody/rdf:value ?${variable} }`;
+  return [keyword, taggingBody, taggingAnnotation].join(' UNION ');
+}
+
+function targetOf(subject, variable) {
+  return `${subject} oa:hasTarget ?${variable}Ref . OPTIONAL { ?${variable}Ref oa:hasSource ?${variable}Source } BIND(COALESCE(?${variable}Source, ?${variable}Ref) AS ?${variable})`;
+}
+
+const unavailable = (endpoint, cause) => Object.assign(new Error(`${endpoint}: ${cause.message}`, { cause }), { unavailable: true });
+
+// Null means the indexes are read instead; a failing endpoint throws
+async function selectFromStorageEndpoint(buildQuery, storage = Config.User.Storage?.[0]) {
+  const endpoint = await getSPARQLEndpoint(storage);
+  if (!endpoint || refusedEndpoints.has(endpoint)) return null;
+  try {
+    return await selectFromEndpoint(buildQuery(await getGraphMode(endpoint)), endpoint);
   }
-  // Every tag, each matched whole, ignoring case
-  tags.map(tag => tag.trim()).filter(Boolean).forEach(tag => filters.push(`EXISTS { ?item schema:keywords ?t . FILTER(LCASE(STR(?t)) = ${lower(tag)}) }`));
-  if (isSafeIRI(within)) filters.push(`STRSTARTS(STR(?item), ${turtleString(within)})`);
-  if (from && !isNaN(Date.parse(from))) filters.push(`?date >= "${new Date(from).toISOString()}"^^xsd:dateTime`);
-  if (to && !isNaN(Date.parse(to))) filters.push(`?date <= "${new Date(to).toISOString()}"^^xsd:dateTime`);
-  if (isSafeIRI(author)) filters.push(`?creator = <${author}>`);
-
-  const branches = [];
-  if (types.includes('document')) {
-    branches.push(`{ ?item a schema:CreativeWork . BIND("document" AS ?type)
-      OPTIONAL { ?item dcterms:title ?dt } OPTIONAL { ?item schema:name ?sn }
-      OPTIONAL { ?item dcterms:modified ?dm } OPTIONAL { ?item schema:dateModified ?sm }
-      BIND(COALESCE(?dt, ?sn) AS ?title) BIND(COALESCE(?dm, ?sm) AS ?date) }`);
+  catch (e) {
+    if (refusedEndpoints.has(endpoint)) return null;
+    throw unavailable(endpoint, e);
   }
-  if (types.includes('annotation')) {
-    branches.push(`{ ?item a oa:Annotation . BIND("annotation" AS ?type)
-      OPTIONAL { ?item oa:hasTarget ?target }
-      OPTIONAL { ?item oa:motivatedBy ?motivation }
-      OPTIONAL { ?item oa:hasBody/rdf:value ?bv }
-      OPTIONAL { ?item dcterms:created ?dc } OPTIONAL { ?item as:published ?ap }
-      BIND(?bv AS ?body) BIND(COALESCE(?dc, ?ap) AS ?date) }`);
-  }
-  if (!branches.length) return;
+}
 
-  // Each role as "IRI<RS>name" pairs; IF keeps an unbound person from making the whole list an error
-  const peopleWhere = PeopleRoles.map(role => `OPTIONAL { ?item schema:${role} ?${role} . OPTIONAL { ?${role} schema:name ?${role}Name } }`).join('\n  ');
-  const peopleSelect = PeopleRoles.map(role => `(GROUP_CONCAT(DISTINCT IF(BOUND(?${role}), CONCAT(STR(?${role}), "${PairSeparator}", COALESCE(STR(?${role}Name), "")), ""); separator="${TagSeparator}") AS ?${role}s)`).join(' ');
+export async function selectRecentDocuments(limit) {
+  const storage = Config.User.Storage?.[0];
+  if (!storage) return null;
 
-  return `PREFIX as: <${ns.as('').value}>
-PREFIX dcterms: <${ns.dcterms('').value}>
-PREFIX oa: <${ns.oa('').value}>
-PREFIX rdf: <${ns.rdf('').value}>
-PREFIX schema: <${ns.schema('').value}>
-PREFIX xsd: <${ns.xsd('').value}>
-SELECT ?item (SAMPLE(?type) AS ?kind) (SAMPLE(?title) AS ?name) (SAMPLE(?text) AS ?summary) (MAX(?date) AS ?datetime) (SAMPLE(?target) AS ?about) (SAMPLE(?creator) AS ?author) (SAMPLE(?motivation) AS ?motivatedBy) (GROUP_CONCAT(DISTINCT STR(?tg); separator="${TagSeparator}") AS ?tags) ${peopleSelect}
+  const htmlDocument = `?container ldp:contains ?doc . ?doc a ${HTMLResource} . OPTIONAL { ?doc dcterms:modified ?date }`;
+  const title = firstOf('?doc', Properties.title, 'name');
+  const status = '?part pso:withStatus ?withStatus';
+
+  const rows = await selectFromStorageEndpoint(mode => withPrefixes(`
+SELECT ?doc (MAX(STR(?date)) AS ?modified) (SAMPLE(?name) AS ?title) (SAMPLE(?withStatus) AS ?status)
 WHERE {
-  ${branches.join('\n  UNION\n  ')}
-  OPTIONAL { ?item dcterms:description ?description }
-  OPTIONAL { ?item dcterms:creator ?creator }
-  OPTIONAL { ?item schema:keywords ?tg }
-  ${peopleWhere}
-  BIND(COALESCE(?description, ?body) AS ?text)
-  ${filters.length ? `FILTER(${filters.join(' && ')})` : ''}
+  ${inGraphs(htmlDocument, mode, 'gc')}
+  OPTIONAL { ${inGraphs(title, mode, 'gt')} }
+  OPTIONAL { ${inGraphs(status, mode, 'gs')} FILTER(STRSTARTS(STR(?part), STR(?doc))) }
+  FILTER(${startsWith('?doc', forceTrailingSlash(storage))})
+}
+GROUP BY ?doc
+ORDER BY DESC(?modified)
+LIMIT ${limitOf(limit, 4)}`));
+
+  return rows && rows.map(row => ({ iri: row.doc, modified: row.modified || '', title: row.title, publicationStatus: row.status, loaded: true }));
+}
+
+export async function selectOwnAnnotations(limit) {
+  const storage = Config.User.Storage?.[0];
+  if (!storage) return null;
+  const inbox = Config.User.Inbox?.[0];
+
+  const annotation = `?annotation a oa:Annotation . ${firstOf('?annotation', Properties.created, 'd')}`;
+  const places = [startsWith('?annotation', forceTrailingSlash(storage))];
+  if (inbox) places.push(`!${startsWith('?annotation', forceTrailingSlash(inbox))}`);
+
+  const rows = await selectFromStorageEndpoint(mode => withPrefixes(`
+SELECT ?annotation (MAX(STR(?d)) AS ?date)
+WHERE {
+  ${inGraphs(annotation, mode)}
+  FILTER(${places.join(' && ')})
+}
+GROUP BY ?annotation
+ORDER BY DESC(?date)
+LIMIT ${limitOf(limit, 10)}`));
+
+  return rows && [...new Set(rows.map(row => stripFragmentFromString(row.annotation)))];
+}
+
+export async function selectInboxItems(inbox, limit) {
+  if (!isSafeIRI(inbox)) return null;
+
+  const contained = `<${forceTrailingSlash(inbox)}> ldp:contains ?item`;
+  const activityDate = '?activity as:published|as:updated|dcterms:created ?d';
+
+  const rows = await selectFromStorageEndpoint(mode => withPrefixes(`
+SELECT ?item (MAX(STR(?d)) AS ?date)
+WHERE {
+  ${inGraphs(contained, mode, 'gc')}
+  OPTIONAL { ${inGraphs(activityDate, mode, 'gd')} FILTER(STRSTARTS(STR(?activity), STR(?item))) }
 }
 GROUP BY ?item
-ORDER BY DESC(?datetime)
-LIMIT ${Math.max(1, Math.min(500, parseInt(limit, 10) || 50))}`;
+ORDER BY DESC(?date)
+LIMIT ${limitOf(limit, 10)}`));
+
+  return rows && rows.map(row => row.item);
+}
+
+export async function selectDocumentAnnotations(documentURLs, storage, { exclude } = {}) {
+  const documents = [...new Set(documentURLs.filter(isSafeIRI).map(url => turtleString(getPathURL(url))))].join(', ');
+  if (!documents || !isSafeIRI(storage)) return null;
+
+  const annotation = `?annotation a oa:Annotation . ${targetOf('?annotation', 'target')}`;
+  const repliedTo = `?target a oa:Annotation . ${targetOf('?target', 'parentTarget')}`;
+  const isOnDocument = variable => `${withoutQueryAndFragment(variable)} IN (${documents})`;
+  const places = [startsWith('?annotation', forceTrailingSlash(storage))];
+  if (isSafeIRI(exclude)) places.push(`!${startsWith('?annotation', forceTrailingSlash(exclude))}`);
+
+  const rows = await selectFromStorageEndpoint(mode => withPrefixes(`
+SELECT DISTINCT ?annotation ?target ?parent
+WHERE {
+  ${inGraphs(annotation, mode)}
+  FILTER(${places.join(' && ')})
+  OPTIONAL { ${inGraphs(repliedTo, mode, 'gp')} FILTER(${isOnDocument('?parentTarget')}) BIND(?target AS ?parent) }
+  FILTER(${isOnDocument('?target')} || BOUND(?parent))
+}
+LIMIT ${CandidateLimit}`), storage);
+
+  return rows && rows.map(row => ({ iri: row.annotation, target: row.target, reply: !!row.parent }));
+}
+
+// Markup is only stripped from short values; it is slow on whole articles
+function textConditions(text) {
+  const q = lowercase(text);
+  const contains = variable => `CONTAINS(LCASE(STR(${variable})), ${q})`;
+  const containsWithoutMarkup = variable => `CONTAINS(LCASE(${withoutMarkup(variable)}), ${q})`;
+  return {
+    address: contains('?item'),
+    title: exists(`?item ${anyOf(Properties.title)} ?label`, containsWithoutMarkup('?label')),
+    description: exists(`?item ${anyOf(Properties.description)} ?descriptionText`, contains('?descriptionText')),
+    comment: exists(`?item ${Paths.bodyText} ?bodyText`, `isLiteral(?bodyText) && ${containsWithoutMarkup('?bodyText')}`),
+    quote: exists(`?item ${Paths.quote} ?quoteText`, contains('?quoteText')),
+    tag: exists(tagOf('textTag'), contains('?textTag'))
+  };
+}
+
+function searchConditions({ text, tags, template, from, to, author }) {
+  const conditions = {};
+  const isDate = value => value && !isNaN(Date.parse(value));
+  const dateTime = value => `"${new Date(value).toISOString()}"^^xsd:dateTime`;
+
+  if (text?.trim()) conditions.text = `(${Object.values(textConditions(text.trim())).join(' || ')})`;
+
+  tags.map(tag => tag.trim()).filter(Boolean).forEach((tag, i) => {
+    conditions[`tag${i}`] = exists(tagOf('wantedTag'), `LCASE(STR(?wantedTag)) = ${lowercase(tag)}`);
+  });
+
+  if (isSafeIRI(template)) conditions.template = exists(`?item a <${template}>`);
+  if (isDate(from)) conditions.from = `?date >= ${dateTime(from)}`;
+  if (isDate(to)) conditions.to = `?date <= ${dateTime(to)}`;
+
+  if (isSafeIRI(author)) {
+    conditions.author = exists(`?item ${anyOf(Properties.creator)} <${author}>`);
+  }
+  else if (author?.trim()) {
+    const whoAndName = 'CONCAT(STR(?who), " ", STR(COALESCE(?whoName, "")))';
+    conditions.author = exists(`?item ${anyOf(Properties.creator)} ?who OPTIONAL { ?who ${anyOf(Properties.title)} ?whoName }`, `CONTAINS(LCASE(${whoAndName}), ${lowercase(author.trim())})`);
+  }
+
+  return Object.values(conditions);
+}
+
+// Each role as "IRI<PairSeparator>name" pairs; IF keeps an unbound person from making the whole list an error
+function peopleColumn(role) {
+  const pair = `CONCAT(STR(?${role}), "${PairSeparator}", COALESCE(STR(?${role}Name), ""))`;
+  return `(GROUP_CONCAT(DISTINCT IF(BOUND(?${role}), ${pair}, ""); separator="${TagSeparator}") AS ?${role}s)`;
+}
+
+// The inner SELECT finds the newest matches; the details are then read for those alone, so a large storage stays quick
+export function buildSearchQuery({ text, types = ['document', 'annotation'], template, from, to, author, tags = [], within, scope, graphs = 'any', limit = 50 } = {}) {
+  const places = [within, scope].filter(isSafeIRI).map(place => startsWith('?item', place));
+  const inPlace = places.length ? `FILTER(${places.join(' && ')})` : '';
+
+  const kinds = {
+    document: `{
+      { ?item a schema:CreativeWork } UNION { ?item ${anyOf([Properties.title[0], Properties.description[0]])} ?anyText } FILTER(!CONTAINS(STR(?item), "#"))
+      ${inPlace}
+      FILTER NOT EXISTS { ?item a oa:Annotation }
+      BIND("document" AS ?type)
+      ${firstOf('?item', Properties.date, 'date')}
+    }`,
+    annotation: `{
+      ?item a oa:Annotation .
+      ${inPlace}
+      BIND("annotation" AS ?type)
+      ${firstOf('?item', Properties.created, 'date')}
+    }`
+  };
+  const candidates = Object.keys(kinds).filter(kind => types.includes(kind)).map(kind => kinds[kind]);
+  if (!candidates.length) return;
+
+  const conditions = searchConditions({ text, tags, template, from, to, author });
+  const matches = `${candidates.join(' UNION ')}
+    ${conditions.length ? `FILTER(${conditions.join(' && ')})` : ''}`;
+
+  const details = [
+    firstOf('?item', Properties.title, 'title'),
+    firstOf('?item', Properties.description, 'description'),
+    firstOf('?item', Properties.creator, 'creator'),
+    optional('?item oa:hasTarget ?target'),
+    optional('?item oa:motivatedBy ?motivation'),
+    optional(`?item ${Paths.bodyText} ?body FILTER(isLiteral(?body))`),
+    optional(`?item ${Paths.quote} ?quote`),
+    optional(tagOf('tag')),
+    ...PeopleRoles.map(role => optional(`?item schema:${role} ?${role} . OPTIONAL { ?${role} schema:name ?${role}Name }`))
+  ];
+
+  const columns = [
+    '?item',
+    '(SAMPLE(?found) AS ?kind)',
+    '(SAMPLE(?title) AS ?name)',
+    '(SAMPLE(SUBSTR(STR(?text), 1, 2000)) AS ?summary)',
+    '(SAMPLE(?quote) AS ?quoted)',
+    '(SAMPLE(?latest) AS ?datetime)',
+    '(SAMPLE(?target) AS ?about)',
+    '(SAMPLE(?creator) AS ?author)',
+    '(SAMPLE(?motivation) AS ?motivatedBy)',
+    `(GROUP_CONCAT(DISTINCT STR(?tag); separator="${TagSeparator}") AS ?tags)`,
+    ...PeopleRoles.map(peopleColumn)
+  ];
+
+  const resultLimit = limitOf(limit, 50);
+
+  return withPrefixes(`
+SELECT ${columns.join(' ')}
+WHERE {
+  {
+    SELECT ?item ?g (SAMPLE(?type) AS ?found) (MAX(?date) AS ?latest)
+    WHERE { ${inGraphs(matches, graphs)} }
+    GROUP BY ?item ?g
+    ORDER BY DESC(?latest)
+    LIMIT ${resultLimit}
+  }
+  OPTIONAL ${inGraphs(details.join('\n    '), graphs)}
+  BIND(COALESCE(?description, ?body) AS ?text)
+}
+GROUP BY ?item
+ORDER BY DESC(MAX(?latest))
+LIMIT ${resultLimit}`);
 }
 
 function toResult(row) {
@@ -284,7 +534,8 @@ function toResult(row) {
     iri: row.item,
     kind: row.kind,
     title: row.name,
-    text: row.summary,
+    text: summaryOf(row.summary, row.name),
+    quote: plainText(row.quoted) || undefined,
     datetime: row.datetime,
     target: row.about,
     creator: row.author,
@@ -296,6 +547,11 @@ function toResult(row) {
       return { uri, name: name || undefined };
     })]))
   };
+}
+
+function summaryOf(summary, title) {
+  const text = plainText(summary);
+  return (title && text.startsWith(title) ? text.slice(title.length).trim() : text) || undefined;
 }
 
 const plainText = value => (value && !isJWE(value)) ? value.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '';
@@ -356,7 +612,7 @@ async function addAnnotationDetails(results) {
   return results;
 }
 
-const matchesText = (result, q) => [result.title, result.text, result.quote, result.iri, result.target, ...result.tags].some(value => value?.toLowerCase().includes(q));
+const matchesText = (result, q) => [result.title, result.iri, result.target].some(value => value?.toLowerCase().includes(q));
 const matchesTags = (result, tags) => tags.every(tag => result.tags.some(t => t.toLowerCase() === tag));
 const inRange = (result, from, to) => {
   const time = Date.parse(result.datetime || '');
@@ -365,10 +621,9 @@ const inRange = (result, from, to) => {
 };
 
 // Results as { iri, kind, title, text, quote, datetime, target, creator, motivation, tags, people }
-// An endpoint filters itself; index entries only point to things, so text, tag and date are matched here, with each annotation's details read from the annotation
+// Without an endpoint, text only matches titles and addresses, and only the annotations shown are read
 export async function search(options = {}) {
-  const sources = options.sources || await getSearchSources();
-  if (!sources.length) return [];
+  let sources = options.sources || await getSearchSources();
   const limit = options.limit || 50;
   const text = options.text?.trim().toLowerCase();
   const tags = (options.tags || []).map(tag => tag.trim().toLowerCase()).filter(Boolean);
@@ -376,15 +631,21 @@ export async function search(options = {}) {
 
   const endpoint = sources.find(source => source?.type === 'sparql');
   if (endpoint) {
-    const query = buildSearchQuery(options);
-    return query ? (await selectFromEndpoint(query, endpoint.value)).map(toResult) : [];
+    const storage = Config.User.Storage?.[0];
+    try {
+      const query = buildSearchQuery({ ...options, scope: storage && forceTrailingSlash(storage), graphs: await getGraphMode(endpoint.value) });
+      return query ? (await selectFromEndpoint(query, endpoint.value)).map(toResult) : [];
+    }
+    catch (e) {
+      if (!refusedEndpoints.has(endpoint.value)) throw unavailable(endpoint.value, e);
+      sources = getIndexSources();
+    }
   }
+  if (!sources.length) return [];
 
-  const filtering = !!(text || tags.length || from || to);
-  const candidates = await addAnnotationDetails(await selectLocal({ ...options, limit: filtering ? CandidateLimit : limit }, sources));
-  if (!filtering) return candidates;
-  return candidates
+  const candidates = await selectLocal({ ...options, limit: CandidateLimit }, sources);
+  const results = candidates
     .filter(result => (!text || matchesText(result, text)) && (!tags.length || matchesTags(result, tags)) && inRange(result, from, to))
-    .sort((a, b) => (b.datetime || '').localeCompare(a.datetime || ''))
     .slice(0, limit);
+  return addAnnotationDetails(results);
 }

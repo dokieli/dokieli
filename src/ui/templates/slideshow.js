@@ -32,7 +32,7 @@ export function setTemplateNewSlideshow(mode, options) {
     documentMenu?.querySelector(sel)?.remove();
   });
 
-  replaceDocumentBody(`<main><article about="" dir="auto"><header class="caption"><h1 property="schema:name"></h1></header><section class="slide" id="cover" inlist="" rel="schema:hasPart" resource="#cover" typeof="bibo:Slide"><h2 aria-label="${i18n.t('editor.new-slideshow.h2.aria-label')}" property="schema:name"></h2><div datatype="rdf:HTML" property="schema:description"><p></p></div></section></article><div class="do progress"></div></main>`, { bodyClass: 'shower single' });
+  replaceDocumentBody(`<main><article about="" datatype="rdf:HTML" dir="auto" property="schema:description"><header class="caption"><h1 property="schema:name"></h1></header><section class="slide" id="cover" inlist="" rel="schema:hasPart" resource="#cover" typeof="bibo:Slide"><h2 aria-label="${i18n.t('editor.new-slideshow.h2.aria-label')}" property="schema:name"></h2><div datatype="rdf:HTML" property="schema:description"><p></p></div></section></article><div class="do progress"></div></main>`, { bodyClass: 'shower single' });
 
   const documentDetails = documentDetailsHTML([
     { id: 'document-type', dt: 'Document Type', dds: [`<a href="http://purl.org/ontology/bibo/Slideshow" rel="rdf:type">Slideshow</a>`] },

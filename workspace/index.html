@@ -109,7 +109,7 @@
         <h1 data-i18n="search.h1" property="schema:name">Search</h1>
         <div datatype="rdf:HTML" property="schema:description">
           <form id="search-form" role="search">
-            <p id="search-query"><label data-i18n="search.query.label" for="search-q">Search</label> <input data-i18n="search.query.input" id="search-q" name="search" placeholder="Search your documents and annotations" type="search" /> <button data-i18n="search.query.button" type="submit">Search</button></p>
+            <p id="search-query"><label data-i18n="search.query.label" for="search-q">Search</label> <input data-i18n="search.query.input" id="search-q" name="search" placeholder="Search your documents and annotations" type="search" /> <button data-i18n="search.query.button" disabled="" type="submit">Search</button></p>
             <fieldset id="search-filters">
               <legend data-i18n="search.filter-by.legend">Filter by</legend>
               <fieldset>
@@ -118,8 +118,10 @@
                 <input id="search-type-document" name="type" type="radio" value="document" /> <label data-i18n="search.type.documents.label" for="search-type-document">Documents</label>
                 <input id="search-type-annotation" name="type" type="radio" value="annotation" /> <label data-i18n="search.type.annotations.label" for="search-type-annotation">Annotations</label>
               </fieldset>
+              <p><label data-i18n="search.template.label" for="search-template">Template</label> <select id="search-template" name="template"><option data-i18n="search.template.all.option" value="">All</option><option data-i18n="resource-type.article.option" value="article">Article</option><option data-i18n="resource-type.slideshow.option" value="slideshow">Slideshow</option><option data-i18n="resource-type.curriculum-vitae.option" value="curriculum-vitae">Curriculum Vitae</option><option data-i18n="resource-type.specification.option" value="specification">Specification</option><option data-i18n="resource-type.questionnaire.option" value="questionnaire">Questionnaire</option></select></p>
               <p><label data-i18n="search.from.label" for="search-from">From</label> <input id="search-from" name="from" type="date" /> <label data-i18n="search.to.label" for="search-to">To</label> <input id="search-to" name="to" type="date" /></p>
               <p><label data-i18n="search.tags.label" for="search-tags">Tags</label> <input aria-describedby="search-tags-hint" id="search-tags" name="tags" type="text" /> <small data-i18n="search.tags.hint" id="search-tags-hint">Separate with commas; results have all of them</small></p>
+              <div class="autocomplete"><label data-i18n="search.author.label" for="search-author">Author</label> <input autocomplete="off" data-i18n="search.author.input" id="search-author" name="author" placeholder="Name or WebID" type="text" /><ul class="suggestions"></ul></div>
               <p hidden="" id="search-within"><span data-i18n="search.within.span">In</span> <a href=""></a> <button class="remove-within" data-i18n="search.within.button" type="button">Remove</button></p>
               <button class="clear-search" data-i18n="search.clear.button" hidden="" type="button">Clear search</button>
             </fieldset>
@@ -127,7 +129,7 @@
           <section id="search-results" rel="schema:hasPart" resource="#search-results">
             <h2 data-i18n="search.results.h2" property="schema:name">Results</h2>
             <div datatype="rdf:HTML" property="schema:description">
-              <p hidden="" id="search-note" role="note"><strong data-i18n="search.note.strong">Basic search.</strong> <span data-i18n="search.note.span">Your storage doesn't offer a search service, so results only include what you saved with dokieli and may take a moment the first time.</span></p>
+              <p hidden="" id="search-note" role="note"><strong data-i18n="search.note.strong">Basic search.</strong> <span data-i18n="search.note.span">Your storage doesn't offer a search service, so your search terms only match titles and addresses.</span></p>
               <p data-i18n="search.empty-query">Type in the search box to find your documents and annotations.</p>
               <ul></ul>
             </div>

@@ -20,12 +20,20 @@ import Config from '../src/config.js';
 import { i18n } from '../src/i18n.js';
 import { lazyImport } from '../src/utils/lazy.js';
 import { getButtonHTML } from '../src/ui/buttons.js';
+import { filterContacts, handleSuggestionKeys, loadUserContacts } from '../src/contacts.js';
 import { removeChildren } from '../src/utils/html.js';
 import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
 import { getTimeHTML } from './time.js';
 import { getViewParams, getViewURL } from './index.js';
 
-const Params = ['search', 'type', 'from', 'to', 'tags', 'within'];
+const Params = ['search', 'type', 'template', 'from', 'to', 'tags', 'author', 'within'];
+const Templates = {
+  article: 'http://schema.org/Article',
+  slideshow: 'http://purl.org/ontology/bibo/Slideshow',
+  'curriculum-vitae': 'http://w3id.org/roh#CurriculumVitae',
+  specification: 'http://usefulinc.com/ns/doap#Specification',
+  questionnaire: 'http://schema.org/Question'
+};
 let noteDismissed = false;
 // Index documents read within this time are not read again
 const FreshFor = 30000;
@@ -50,6 +58,7 @@ function setAddress(form, { push = false } = {}) {
   const within = getSearchParams().get('within');
   const params = new URLSearchParams();
   new FormData(form).forEach((value, key) => { if (String(value).trim()) params.set(key, String(value).trim()); });
+  if (params.get('template') && params.get('type') === 'annotation') params.set('type', 'document');
   if (within && !document.getElementById('search-within').hidden) params.set('within', within);
   setSearchParams(params, { push });
 }
@@ -62,11 +71,15 @@ export function initSearch() {
     runSearch();
   });
   // Filters apply as they change; typing in the search box waits for Enter
+  const input = document.getElementById('search-q');
+  input.addEventListener('input', () => setSearchButton(input));
   form.addEventListener('change', e => {
     if (e.target.name === 'search') return;
     setAddress(form);
     runSearch();
   });
+
+  initAuthorSuggestions(form);
 
   document.getElementById('search-results').addEventListener('click', e => {
     const button = e.target.closest('button[data-tag]');
@@ -112,6 +125,53 @@ function getParams() {
   return Object.fromEntries(Params.map(key => [key, params.get(key) || '']));
 }
 
+function setSearchButton(input) {
+  document.querySelector('#search-query button[type="submit"]').disabled = !input.value.trim();
+}
+
+function initAuthorSuggestions(form) {
+  const input = document.getElementById('search-author');
+  const list = input.parentNode.querySelector('.suggestions');
+
+  const pick = value => {
+    input.value = value;
+    list.replaceChildren();
+    form.dispatchEvent(new Event('change'));
+  };
+
+  const show = () => {
+    const query = input.value.trim().toLowerCase();
+    const user = Config.User.IRI && [Config.User.IRI, Config.User.Name, Config.User.URL].some(value => !query || value?.toLowerCase().includes(query)) ? [Config.User.IRI] : [];
+    const people = [...user, ...filterContacts(query, { exclude: [Config.User.IRI] })];
+    list.replaceChildren();
+    sanitizeInsertAdjacentHTML(list, 'beforeend', people.map(iri => {
+      const person = iri === Config.User.IRI ? Config.User : Config.User.Contacts[iri];
+      const image = person?.Image || Config.IconBase64['.fas.fa-user-secret'];
+      return `<li data-iri="${htmlEncode(iri)}"><img alt="" height="32" src="${htmlEncode(image)}" width="32" /><span title="${htmlEncode(iri)}">${htmlEncode(person?.Name || iri)}</span></li>`;
+    }).join(''));
+  };
+
+  input.addEventListener('focus', () => {
+    show();
+    loadUserContacts().then(() => { if (document.activeElement === input) show(); });
+  });
+  input.addEventListener('input', show);
+  input.addEventListener('blur', () => list.replaceChildren());
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !list.querySelector('li.active')) {
+      e.preventDefault();
+      pick(input.value.trim());
+      return;
+    }
+    handleSuggestionKeys(e, list);
+  });
+  list.addEventListener('mousedown', e => e.preventDefault());
+  list.addEventListener('click', e => {
+    const item = e.target.closest('li[data-iri]');
+    if (item) pick(item.dataset.iri);
+  });
+}
+
 // Tags as typed, e.g., "poverty, open data"
 const getTags = value => value.split(',').map(tag => tag.trim()).filter(Boolean);
 
@@ -119,8 +179,9 @@ const getTags = value => value.split(',').map(tag => tag.trim()).filter(Boolean)
 function showParams(params) {
   const input = document.getElementById('search-q');
   if (document.activeElement !== input) input.value = params.search;
+  setSearchButton(input);
   document.querySelectorAll('#search-filters input[name="type"]').forEach(radio => { radio.checked = radio.value === params.type; });
-  ['from', 'to', 'tags'].forEach(key => { document.getElementById(`search-${key}`).value = params[key]; });
+  ['template', 'from', 'to', 'tags', 'author'].forEach(key => { document.getElementById(`search-${key}`).value = params[key]; });
   const within = document.getElementById('search-within');
   within.hidden = !params.within;
   const link = within.querySelector('a');
@@ -150,7 +211,7 @@ async function runSearch() {
   showNote(false);
 
   const tags = getTags(params.tags);
-  if (!params.search.trim() && !tags.length && !params.within) return setStatus('search.empty-query');
+  if (!params.search.trim() && !tags.length && !params.author && !params.template && !params.within) return setStatus('search.empty-query');
   if (!Config.User.IRI || !Config.Session?.isActive) return setStatus('search.signed-out');
 
   setStatus('search.searching');
@@ -166,10 +227,12 @@ async function runSearch() {
     searchedAt = Date.now();
     results = await query.search({
       text: params.search,
-      types: params.type ? [params.type] : undefined,
+      types: Templates[params.template] ? ['document'] : (params.type ? [params.type] : undefined),
+      template: Templates[params.template],
       from: params.from && `${params.from}T00:00:00`,
       to: params.to && `${params.to}T23:59:59.999`,
       tags,
+      author: params.author,
       within: params.within,
       sources
     });

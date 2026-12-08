@@ -160,6 +160,20 @@ describe("getDocument", () => {
     expect(result).toContain('src="https://alice.example/notes/article/media/images/car.png"');
     expect(document.querySelector('img').getAttribute('src')).toBe("blob:https://alice.example/inserted");
   });
+
+  it("makes the main article the document's description, unless its RDFa says something else", () => {
+    const saved = body => {
+      document.documentElement.innerHTML = `<head></head><body>${body}</body>`;
+      return new DOMParser().parseFromString(getDocument(document.documentElement), 'text/html').querySelector('article');
+    };
+
+    const article = saved('<main><article dir="auto"><h1 property="schema:name">Notes</h1></article></main>');
+    expect(['about', 'datatype', 'property'].map(name => article.getAttribute(name))).toEqual(['', 'rdf:HTML', 'schema:description']);
+    expect(saved('<main><article about="" datatype="rdf:HTML" property="schema:description"><p>Once</p></article></main>').getAttribute('property')).toBe('schema:description');
+    expect(saved('<main><article about="#review" typeof="schema:Review"><p>A</p></article></main>').hasAttribute('property')).toBe(false);
+    expect(saved('<main><article typeof="schema:Review"><p>A</p></article></main>').hasAttribute('property')).toBe(false);
+    expect(saved('<main><article property="schema:articleBody"><p>A</p></article></main>').getAttribute('property')).toBe('schema:articleBody');
+  });
 });
 
 describe("createFeedXML", () => {

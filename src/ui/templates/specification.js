@@ -916,7 +916,7 @@ export function setTemplateNewSpecification(mode, options) {
     .map(specificationSectionHTML)
     .join('');
 
-  replaceDocumentBody(`<main><article about="" dir="auto"><h1 aria-label="${i18n.t('editor.new.h1.aria-label')}" property="schema:name"></h1>${specificationStatusHTML()}${documentDetailsBlockHTML()}${sections}</article></main><p id="back-to-top" role="navigation"><a href="#toc"><abbr title="Back to top">↑</abbr></a></p>`);
+  replaceDocumentBody(`<main><article about="" datatype="rdf:HTML" dir="auto" property="schema:description"><h1 aria-label="${i18n.t('editor.new.h1.aria-label')}" property="schema:name"></h1>${specificationStatusHTML()}${documentDetailsBlockHTML()}${sections}</article></main><p id="back-to-top" role="navigation"><a href="#toc"><abbr title="Back to top">↑</abbr></a></p>`);
 
   initSpecification();
 }

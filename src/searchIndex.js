@@ -31,8 +31,8 @@ export const DocumentClass = ns.schema.CreativeWork.value;
 const IndexedKey = 'DO.DocumentIndex';
 // Who made a document, in the order results show them: editors, else authors, else contributors
 export const PeopleRoles = ['editor', 'author', 'contributor'];
-// A document saved again keeps its entry for this long unless its title changed
-const RefreshAfter = 60 * 60 * 1000;
+// A document saved again keeps its entry for this long unless its title, people or template changed
+const RefreshAfter = 5 * 60 * 1000;
 
 let entries;
 let writes = Promise.resolve();
@@ -88,9 +88,9 @@ async function getEntries(indexURL, { refresh } = {}) {
 }
 
 // Pointers with the title and the people, like the annotation index keeps the target; the content stays in the document
-function entryStatements({ url, title, modified, format, people = {} }) {
+function entryStatements({ url, title, modified, format, people = {}, types = [] }) {
   const s = `<${url}>`;
-  const statements = [`${s} a <${DocumentClass}> .\n`];
+  const statements = [`${s} a <${DocumentClass}> .\n`, ...types.filter(type => type in Config.ResourceType).map(type => `${s} a <${type}> .\n`)];
   if (title?.trim()) statements.push(`${s} <${ns.dcterms.title.value}> ${turtleString(title.trim())} .\n`);
   PeopleRoles.forEach(role => (people[role] || []).forEach(person => {
     if (isSafeIRI(person.uri)) statements.push(`${s} <${ns.schema[role].value}> <${person.uri}> .\n`);
@@ -101,9 +101,11 @@ function entryStatements({ url, title, modified, format, people = {} }) {
   return statements;
 }
 
-// One write at a time; a PATCH that no longer matches the index, e.g., written from another device, reads it again and retries once
+// One write at a time, none where an endpoint indexes the storage; a PATCH that no longer matches the index reads it again and retries once
 function queueWrite(write) {
   writes = writes.catch(() => {}).then(async () => {
+    const { hasSPARQLEndpoint } = await import('./query.js');
+    if (await hasSPARQLEndpoint()) return;
     const indexURL = await ensureDocumentIndex();
     if (!indexURL) return;
     try {
@@ -170,12 +172,15 @@ export function removeFromDocumentIndex(url) {
   });
 }
 
-// Editors, authors and contributors with their names, from the document's own statements
-async function getPeople(url, html) {
+// Editors, authors and contributors with their names, and the document's types, from its own statements
+async function getDocumentDetails(url, html) {
   try {
     const g = await getGraphFromData(html, { contentType: 'text/html', subjectURI: url });
     const node = g.node(rdf.namedNode(url));
-    return Object.fromEntries(PeopleRoles.map(role => [role, (getGraphContributorsRole(node, { role }) || []).filter(person => isSafeIRI(person.uri)).map(({ uri, name }) => ({ uri, name }))]));
+    return {
+      people: Object.fromEntries(PeopleRoles.map(role => [role, (getGraphContributorsRole(node, { role }) || []).filter(person => isSafeIRI(person.uri)).map(({ uri, name }) => ({ uri, name }))])),
+      types: node.out(ns.rdf.type).values.filter(type => type in Config.ResourceType)
+    };
   }
   catch (e) {
     return {};
@@ -188,21 +193,21 @@ function getTitle(html, format) {
   return (doc.querySelector('main h1, article h1, h1')?.textContent || doc.title || '').replace(/\s+/g, ' ').trim();
 }
 
-// After a document is saved to the user's storage; repeated saves only write when the title or the people changed, or an hour later
+// After a document is saved to the user's storage; repeated saves only write when the title, people or template changed, or five minutes later
 export async function indexSavedDocument(url, html, { format = 'text/html' } = {}) {
   url = stripFragmentFromString(url);
   if (!isOwnDocument(url) || typeof html !== 'string') return;
 
   const title = getTitle(html, format);
-  const people = format === 'text/markdown' ? {} : await getPeople(url, html);
-  const peopleKey = JSON.stringify(people);
+  const { people = {}, types = [] } = format === 'text/markdown' ? {} : await getDocumentDetails(url, html);
+  const peopleKey = JSON.stringify({ people, types });
   const stored = await getDeviceStorageItem(IndexedKey);
   const indexed = stored?.user === Config.User.IRI ? stored : { user: Config.User.IRI, documents: {} };
   const last = indexed.documents[url];
   if (last && last.title === title && last.people === peopleKey && Date.now() - last.at < RefreshAfter) return;
 
   const modified = new Date().toISOString();
-  await addToDocumentIndex([{ url, title, modified, format, people }]);
+  await addToDocumentIndex([{ url, title, modified, format, people, types }]);
   indexed.documents[url] = { title, people: peopleKey, at: Date.now() };
   await setDeviceStorageItem(IndexedKey, indexed);
 }
