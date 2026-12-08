@@ -260,9 +260,9 @@ function getPlace(url) {
   }
 }
 
-// Editors, else authors, else contributors, linked to them
+// Editors, else authors, linked to them
 function getPeopleHTML(people = {}) {
-  const role = ['editor', 'author', 'contributor'].find(r => people[r]?.length);
+  const role = ['editor', 'author'].find(r => people[r]?.length);
   if (!role) return '';
   const key = people[role].length > 1 ? `search.${role}s.dt` : `search.${role}.dt`;
   const names = people[role].map(person => `<a href="${htmlEncode(person.uri)}">${htmlEncode(person.name || getPlace(person.uri))}</a>`).join(', ');

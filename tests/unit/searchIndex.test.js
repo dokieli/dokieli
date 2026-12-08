@@ -111,7 +111,7 @@ describe('document index', () => {
     expect(patch).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps the editors, authors and contributors, with each name once and replaced when it changes', async () => {
+  it('keeps the editors and authors, with each name once and replaced when it changes', async () => {
     const url = `${root}notes/people-${Date.now()}.html`;
     const html = name => `<html><body about="" prefix="schema: http://schema.org/"><main><article><h1>With people</h1>
       <dl><dt>Editors</dt><dd><span rel="schema:editor"><a about="https://bob.example/#i" href="https://bob.example/" typeof="schema:Person"><span property="schema:name">${name}</span></a></span></dd></dl>

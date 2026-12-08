@@ -1313,8 +1313,6 @@
   "search.editors.dt.textContent": "Editores",
   "search.author.dt.textContent": "Autor",
   "search.authors.dt.textContent": "Autores",
-  "search.contributor.dt.textContent": "Colaborador",
-  "search.contributors.dt.textContent": "Colaboradores",
   "search.modified.dt.textContent": "Modificado",
   "search.note.strong.textContent": "Búsqueda básica.",
   "search.note.span.textContent": "Tu almacenamiento no ofrece un servicio de búsqueda, así que lo que busques solo coincide con títulos y direcciones.",

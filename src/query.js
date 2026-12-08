@@ -159,7 +159,6 @@ function annotationResult(node, iri) {
     text: node.out(ns.dcterms.description).values[0] || node.out(ns.oa.hasBody).out(ns.rdf.value).values[0],
     datetime: firstValue(node, ns.dcterms.created, ns.as.published),
     target: node.out(ns.oa.hasTarget).values[0],
-    motivation: node.out(ns.oa.motivatedBy).values[0],
     creator: node.out(ns.dcterms.creator).values[0],
     tags: node.out(ns.schema.keywords).values,
     people: getItemPeople(node)
@@ -488,7 +487,6 @@ export function buildSearchQuery({ text, types = ['document', 'annotation'], tem
     firstOf('?item', Properties.description, 'description'),
     firstOf('?item', Properties.creator, 'creator'),
     optional('?item oa:hasTarget ?target'),
-    optional('?item oa:motivatedBy ?motivation'),
     optional(`?item ${Paths.bodyText} ?body FILTER(isLiteral(?body))`),
     optional(`?item ${Paths.quote} ?quote`),
     optional(tagOf('tag')),
@@ -504,7 +502,6 @@ export function buildSearchQuery({ text, types = ['document', 'annotation'], tem
     '(SAMPLE(?latest) AS ?datetime)',
     '(SAMPLE(?target) AS ?about)',
     '(SAMPLE(?creator) AS ?author)',
-    '(SAMPLE(?motivation) AS ?motivatedBy)',
     `(GROUP_CONCAT(DISTINCT STR(?tag); separator="${TagSeparator}") AS ?tags)`,
     ...PeopleRoles.map(peopleColumn)
   ];
@@ -539,9 +536,8 @@ function toResult(row) {
     datetime: row.datetime,
     target: row.about,
     creator: row.author,
-    motivation: row.motivatedBy,
     tags: row.tags ? row.tags.split(TagSeparator).filter(Boolean) : [],
-    // e.g., { editor: [{ uri, name }], author: [], contributor: [] }
+    // e.g., { editor: [{ uri, name }], author: [] }
     people: Object.fromEntries(PeopleRoles.map(role => [role, (row[`${role}s`] || '').split(TagSeparator).filter(Boolean).map(pair => {
       const [uri, name] = pair.split(PairSeparator);
       return { uri, name: name || undefined };
@@ -620,7 +616,7 @@ const inRange = (result, from, to) => {
   return (!from || time >= Date.parse(from)) && (!to || time <= Date.parse(to));
 };
 
-// Results as { iri, kind, title, text, quote, datetime, target, creator, motivation, tags, people }
+// Results as { iri, kind, title, text, quote, datetime, target, creator, tags, people }
 // Without an endpoint, text only matches titles and addresses, and only the annotations shown are read
 export async function search(options = {}) {
   let sources = options.sources || await getSearchSources();

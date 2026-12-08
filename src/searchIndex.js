@@ -29,8 +29,8 @@ import { notifyIndexChanged, turtleString } from './util.js';
 const ns = Config.ns;
 export const DocumentClass = ns.schema.CreativeWork.value;
 const IndexedKey = 'DO.DocumentIndex';
-// Who made a document, in the order results show them: editors, else authors, else contributors
-export const PeopleRoles = ['editor', 'author', 'contributor'];
+// Who made a document, in the order results show them: editors, else authors
+export const PeopleRoles = ['editor', 'author'];
 // A document saved again keeps its entry for this long unless its title, people or template changed
 const RefreshAfter = 5 * 60 * 1000;
 
@@ -172,7 +172,7 @@ export function removeFromDocumentIndex(url) {
   });
 }
 
-// Editors, authors and contributors with their names, and the document's types, from its own statements
+// Editors and authors with their names, and the document's types, from its own statements
 async function getDocumentDetails(url, html) {
   try {
     const g = await getGraphFromData(html, { contentType: 'text/html', subjectURI: url });

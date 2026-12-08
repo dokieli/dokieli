@@ -169,8 +169,7 @@ describe('search query', () => {
     const [a, b] = await search({ types: ['document'], sources });
     expect(a.people.editor.sort((x, y) => x.uri.localeCompare(y.uri))).toEqual([{ uri: 'https://bob.example/#i', name: 'Bob' }, { uri: 'https://dan.example/#i', name: undefined }]);
     expect(a.people.author).toEqual([{ uri: 'https://carol.example/#i', name: 'Carol' }]);
-    expect(a.people.contributor).toEqual([]);
-    expect(b.people).toEqual({ editor: [], author: [], contributor: [] });
+    expect(b.people).toEqual({ editor: [], author: [] });
   });
 
   it('filters by the tags and dates in the index, and shows those only the annotation has once it is read', async () => {
