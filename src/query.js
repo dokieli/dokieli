@@ -408,7 +408,7 @@ LIMIT ${CandidateLimit}`), storage);
   return rows && rows.map(row => ({ iri: row.annotation, target: row.target, reply: !!row.parent }));
 }
 
-// Markup is only stripped from short values; it is slow on whole articles
+// Cheapest first, since the first match is enough; descriptions hold whole articles, so markup is only stripped from short values
 function textConditions(text) {
   const q = lowercase(text);
   const contains = variable => `CONTAINS(LCASE(STR(${variable})), ${q})`;
@@ -416,38 +416,43 @@ function textConditions(text) {
   return {
     address: contains('?item'),
     title: exists(`?item ${anyOf(Properties.title)} ?label`, containsWithoutMarkup('?label')),
-    description: exists(`?item ${anyOf(Properties.description)} ?descriptionText`, contains('?descriptionText')),
     comment: exists(`?item ${Paths.bodyText} ?bodyText`, `isLiteral(?bodyText) && ${containsWithoutMarkup('?bodyText')}`),
     quote: exists(`?item ${Paths.quote} ?quoteText`, contains('?quoteText')),
-    tag: exists(tagOf('textTag'), contains('?textTag'))
+    tag: exists(tagOf('textTag'), contains('?textTag')),
+    description: exists(`?item ${anyOf(Properties.description)} ?descriptionText`, contains('?descriptionText'))
   };
 }
 
 function searchConditions({ text, tags, template, from, to, author }) {
-  const conditions = {};
   const isDate = value => value && !isNaN(Date.parse(value));
   const dateTime = value => `"${new Date(value).toISOString()}"^^xsd:dateTime`;
+  const patterns = [];
+  const filters = [];
+  const dateRange = [];
 
-  if (text?.trim()) conditions.text = `(${Object.values(textConditions(text.trim())).join(' || ')})`;
-
-  tags.map(tag => tag.trim()).filter(Boolean).forEach((tag, i) => {
-    conditions[`tag${i}`] = exists(tagOf('wantedTag'), `LCASE(STR(?wantedTag)) = ${lowercase(tag)}`);
-  });
-
-  if (isSafeIRI(template)) conditions.template = exists(`?item a <${template}>`);
-  if (isDate(from)) conditions.from = `?date >= ${dateTime(from)}`;
-  if (isDate(to)) conditions.to = `?date <= ${dateTime(to)}`;
+  if (isSafeIRI(template)) patterns.push(`?item a <${template}> .`);
 
   if (isSafeIRI(author)) {
-    conditions.author = exists(`?item ${anyOf(Properties.creator)} <${author}>`);
+    patterns.push(`?item ${anyOf(Properties.creator)} <${author}> .`);
   }
   else if (author?.trim()) {
     const whoAndName = 'CONCAT(STR(?who), " ", STR(COALESCE(?whoName, "")))';
-    conditions.author = exists(`?item ${anyOf(Properties.creator)} ?who OPTIONAL { ?who ${anyOf(Properties.title)} ?whoName }`, `CONTAINS(LCASE(${whoAndName}), ${lowercase(author.trim())})`);
+    filters.push(exists(`?item ${anyOf(Properties.creator)} ?who OPTIONAL { ?who ${anyOf(Properties.title)} ?whoName }`, `CONTAINS(LCASE(${whoAndName}), ${lowercase(author.trim())})`));
   }
 
-  return Object.values(conditions);
+  tags.map(tag => tag.trim()).filter(Boolean).forEach(tag => {
+    filters.push(exists(tagOf('wantedTag'), `LCASE(STR(?wantedTag)) = ${lowercase(tag)}`));
+  });
+
+  if (isDate(from)) dateRange.push(`?date >= ${dateTime(from)}`);
+  if (isDate(to)) dateRange.push(`?date <= ${dateTime(to)}`);
+
+  const textMatch = text?.trim() ? [`(${Object.values(textConditions(text.trim())).join(' || ')})`] : [];
+
+  return { patterns: patterns.join(' '), filters, dateRange, textMatch };
 }
+
+const filter = conditions => conditions.length ? `FILTER(${conditions.join(' && ')})` : '';
 
 // Each role as "IRI<PairSeparator>name" pairs; IF keeps an unbound person from making the whole list an error
 function peopleColumn(role) {
@@ -458,29 +463,49 @@ function peopleColumn(role) {
 // The inner SELECT finds the newest matches; the details are then read for those alone, so a large storage stays quick
 export function buildSearchQuery({ text, types = ['document', 'annotation'], template, from, to, author, tags = [], within, scope, graphs = 'any', limit = 50 } = {}) {
   const places = [within, scope].filter(isSafeIRI).map(place => startsWith('?item', place));
-  const inPlace = places.length ? `FILTER(${places.join(' && ')})` : '';
+  const inPlace = filter(places);
+  const { patterns, filters, dateRange, textMatch } = searchConditions({ text, tags, template, from, to, author });
+
+  // With a graph per resource, the document is the graph's own name
+  const anyDocument = graphs === 'named'
+    ? `{ ?g a schema:CreativeWork } UNION { ?g ${anyOf([Properties.title[0], Properties.description[0]])} ?anyText } BIND(?g AS ?item)`
+    : `{ ?item a schema:CreativeWork } UNION { ?item ${anyOf([Properties.title[0], Properties.description[0]])} ?anyText } FILTER(!CONTAINS(STR(?item), "#"))`;
 
   const kinds = {
-    document: `{
-      { ?item a schema:CreativeWork } UNION { ?item ${anyOf([Properties.title[0], Properties.description[0]])} ?anyText } FILTER(!CONTAINS(STR(?item), "#"))
+    document: {
+      dates: Properties.date,
+      candidate: `{
+      ${anyDocument}
+      ${patterns}
       ${inPlace}
       FILTER NOT EXISTS { ?item a oa:Annotation }
       BIND("document" AS ?type)
-      ${firstOf('?item', Properties.date, 'date')}
-    }`,
-    annotation: `{
+    }`
+    },
+    annotation: {
+      dates: Properties.created,
+      candidate: `{
       ?item a oa:Annotation .
+      ${patterns}
       ${inPlace}
       BIND("annotation" AS ?type)
-      ${firstOf('?item', Properties.created, 'date')}
     }`
+    }
   };
-  const candidates = Object.keys(kinds).filter(kind => types.includes(kind)).map(kind => kinds[kind]);
-  if (!candidates.length) return;
+  const wanted = Object.keys(kinds).filter(kind => types.includes(kind));
+  if (!wanted.length) return;
 
-  const conditions = searchConditions({ text, tags, template, from, to, author });
-  const matches = `${candidates.join(' UNION ')}
-    ${conditions.length ? `FILTER(${conditions.join(' && ')})` : ''}`;
+  const candidates = wanted.map(kind => kinds[kind].candidate).join(' UNION ');
+  const dates = wanted.map(kind => firstOf('?item', kinds[kind].dates, `${kind}Date`)).join('\n    ');
+  const dateOfKind = wanted.length > 1 ? 'IF(?type = "document", ?documentDate, ?annotationDate)' : `?${wanted[0]}Date`;
+
+  // Dates are only read for what is left: before the text when they narrow the search, else after it
+  const beforeDates = dateRange.length ? filters : [...filters, ...textMatch];
+  const afterDates = dateRange.length ? [...dateRange, ...textMatch] : [];
+  const matches = `{ ${candidates} ${filter(beforeDates)} }
+    ${dates}
+    BIND(${dateOfKind} AS ?date)
+    ${filter(afterDates)}`;
 
   const details = [
     firstOf('?item', Properties.title, 'title'),

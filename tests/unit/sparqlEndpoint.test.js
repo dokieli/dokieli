@@ -109,10 +109,34 @@ describe('SPARQL endpoint', () => {
     expect(buildSearchQuery({ types: ['document'] })).toMatch(/\} FILTER\(!CONTAINS\(STR\(\?item\), "#"\)\)/);
   });
 
-  it('filters by template and by author, as a WebID or as text', () => {
-    expect(buildSearchQuery({ template: 'http://purl.org/ontology/bibo/Slideshow' })).toContain('EXISTS { ?item a <http://purl.org/ontology/bibo/Slideshow> }');
-    expect(buildSearchQuery({ author: `${base}profile/card#me` })).toContain(`<${base}profile/card#me> }`);
+  it('picks candidates by template and by author WebID, and filters by an author given as text', () => {
+    expect(buildSearchQuery({ template: 'http://purl.org/ontology/bibo/Slideshow' })).toContain('?item a <http://purl.org/ontology/bibo/Slideshow> .');
+    expect(buildSearchQuery({ author: `${base}profile/card#me` })).toContain(`<${base}profile/card#me> .`);
     expect(buildSearchQuery({ author: 'Bob' })).toContain('LCASE("Bob")');
+  });
+
+  it('takes the graph\'s own name as the document where each resource has its graph', () => {
+    const query = buildSearchQuery({ types: ['document'], graphs: 'named' });
+    expect(query).toContain('{ ?g a schema:CreativeWork }');
+    expect(query).toContain('BIND(?g AS ?item)');
+    expect(query).not.toContain('"#"');
+  });
+
+  it('checks the description last, and the other filters before the text', () => {
+    const query = buildSearchQuery({ text: 'research', tags: ['solid'], author: 'Bob' });
+    const position = part => query.indexOf(part);
+    expect(position('?descriptionText')).toBeGreaterThan(position('?textTag'));
+    expect(position('?wantedTag')).toBeLessThan(position('?label'));
+    expect(position('LCASE("Bob")')).toBeLessThan(position('?label'));
+  });
+
+  it('reads dates after the text is matched, or before it when the search has a date range', () => {
+    const position = (query, part) => query.indexOf(part);
+    const anytime = buildSearchQuery({ text: 'research' });
+    expect(position(anytime, '?documentDate0')).toBeGreaterThan(position(anytime, '?descriptionText'));
+    const ranged = buildSearchQuery({ text: 'research', from: '2026-11-01' });
+    expect(position(ranged, '?documentDate0')).toBeLessThan(position(ranged, '?date >= '));
+    expect(position(ranged, '?date >= ')).toBeLessThan(position(ranged, '?descriptionText'));
   });
 
   it('does not count annotations as documents', () => {
