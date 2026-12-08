@@ -281,13 +281,16 @@ const HTMLResource = '<http://www.w3.org/ns/iana/media-types/text/html#Resource>
 
 const anyOf = groups => groups.flat().join('|');
 
-function firstOf(subject, groups, variable) {
-  const perGroup = groups.map((group, i) => `OPTIONAL { ${subject} ${group.join('|')} ?${variable}${i} }`);
+const inBraces = pattern => `{ ${pattern} }`;
+
+// Each OPTIONAL has to stand where its subject is already bound, so `place` says which graphs it reads
+function firstOf(subject, groups, variable, place = inBraces) {
+  const perGroup = groups.map((group, i) => `OPTIONAL ${place(`${subject} ${group.join('|')} ?${variable}${i}`)}`);
   const inOrder = groups.map((_, i) => `?${variable}${i}`);
   return `${perGroup.join(' ')} BIND(COALESCE(${inOrder.join(', ')}) AS ?${variable})`;
 }
 
-const optional = pattern => `OPTIONAL { ${pattern} }`;
+const optional = (pattern, place = inBraces) => `OPTIONAL ${place(pattern)}`;
 const exists = (pattern, filter) => `EXISTS { ${pattern}${filter ? ` FILTER(${filter})` : ''} }`;
 const startsWith = (variable, iri) => `STRSTARTS(STR(${variable}), ${turtleString(iri)})`;
 const lowercase = value => `LCASE(${turtleString(value)})`;
@@ -326,14 +329,13 @@ export async function selectRecentDocuments(limit) {
   if (!storage) return null;
 
   const htmlDocument = `?container ldp:contains ?doc . ?doc a ${HTMLResource} . OPTIONAL { ?doc dcterms:modified ?date }`;
-  const title = firstOf('?doc', Properties.title, 'name');
   const status = '?part pso:withStatus ?withStatus';
 
   const rows = await selectFromStorageEndpoint(mode => withPrefixes(`
 SELECT ?doc (MAX(STR(?date)) AS ?modified) (SAMPLE(?name) AS ?title) (SAMPLE(?withStatus) AS ?status)
 WHERE {
   ${inGraphs(htmlDocument, mode, 'gc')}
-  OPTIONAL { ${inGraphs(title, mode, 'gt')} }
+  ${firstOf('?doc', Properties.title, 'name', pattern => inGraphs(pattern, mode, 'gt'))}
   OPTIONAL { ${inGraphs(status, mode, 'gs')} FILTER(STRSTARTS(STR(?part), STR(?doc))) }
   FILTER(${startsWith('?doc', forceTrailingSlash(storage))})
 }
@@ -507,15 +509,16 @@ export function buildSearchQuery({ text, types = ['document', 'annotation'], tem
     BIND(${dateOfKind} AS ?date)
     ${filter(afterDates)}`;
 
+  const inItemGraphs = pattern => inGraphs(pattern, graphs);
   const details = [
-    firstOf('?item', Properties.title, 'title'),
-    firstOf('?item', Properties.description, 'description'),
-    firstOf('?item', Properties.creator, 'creator'),
-    optional('?item oa:hasTarget ?target'),
-    optional(`?item ${Paths.bodyText} ?body FILTER(isLiteral(?body))`),
-    optional(`?item ${Paths.quote} ?quote`),
-    optional(tagOf('tag')),
-    ...PeopleRoles.map(role => optional(`?item schema:${role} ?${role} . OPTIONAL { ?${role} schema:name ?${role}Name }`))
+    firstOf('?item', Properties.title, 'title', inItemGraphs),
+    firstOf('?item', Properties.description, 'description', inItemGraphs),
+    firstOf('?item', Properties.creator, 'creator', inItemGraphs),
+    optional(targetOf('?item', 'target'), inItemGraphs),
+    optional(`?item ${Paths.bodyText} ?body FILTER(isLiteral(?body))`, inItemGraphs),
+    optional(`?item ${Paths.quote} ?quote`, inItemGraphs),
+    optional(tagOf('tag'), inItemGraphs),
+    ...PeopleRoles.map(role => optional(`?item schema:${role} ?${role} . OPTIONAL { ?${role} schema:name ?${role}Name }`, inItemGraphs))
   ];
 
   const columns = [
@@ -543,7 +546,7 @@ WHERE {
     ORDER BY DESC(?latest)
     LIMIT ${resultLimit}
   }
-  OPTIONAL ${inGraphs(details.join('\n    '), graphs)}
+  ${details.join('\n  ')}
   BIND(COALESCE(?description, ?body) AS ?text)
 }
 GROUP BY ?item

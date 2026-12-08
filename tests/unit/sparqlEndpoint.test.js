@@ -97,6 +97,14 @@ describe('SPARQL endpoint', () => {
     ['schema:text', 'schema:hasPart'].forEach(part => expect(query).not.toContain(part));
   });
 
+  it('reads each detail where the item is already known, so another subject in the graph is not taken for it', () => {
+    const query = buildSearchQuery({ text: 'research', graphs: 'named' });
+    const details = query.slice(query.indexOf('LIMIT'));
+    expect(details).toContain('OPTIONAL { GRAPH ?g { ?item foaf:name|vcard:fn|rdfs:label ?title2 } }');
+    expect(details).toContain('OPTIONAL { GRAPH ?g { ?item oa:hasTarget ?targetRef . OPTIONAL { ?targetRef oa:hasSource ?targetSource }');
+    expect(details).not.toContain('GRAPH ?g { OPTIONAL');
+  });
+
   it('finds the matches first and reads the details of only those', () => {
     const query = buildSearchQuery({ text: 'research', graphs: 'named', limit: 20 });
     const end = query.indexOf('LIMIT 20');
