@@ -1,0 +1,23 @@
+diff --git a/node_modules/rdfa-streaming-parser/lib/RdfaParser.js b/node_modules/rdfa-streaming-parser/lib/RdfaParser.js
+index 4b37cec..7d01cc9 100755
+--- a/node_modules/rdfa-streaming-parser/lib/RdfaParser.js
++++ b/node_modules/rdfa-streaming-parser/lib/RdfaParser.js
+@@ -88,7 +88,8 @@ class RdfaParser extends readable_stream_1.Transform {
+         if (activeTag.collectChildTags) {
+             // Add explicitly defined xmlns, xmlns:* and prefixes to attributes, as required by the spec (Step 11, note)
+             // Sort prefixes alphabetically for deterministic namespace declaration order
+-            for (const prefix of Object.keys(parentTag.prefixesCustom).sort()) {
++            const inHTMLLiteral = this.activeTagStack.some(tag => tag.datatype && tag.datatype.value === Util_1.Util.RDF + 'HTML');
++            for (const prefix of inHTMLLiteral ? [] : Object.keys(parentTag.prefixesCustom).sort()) {
+                 const suffix = parentTag.prefixesCustom[prefix];
+                 const attributeKey = prefix === '' ? 'xmlns' : 'xmlns:' + prefix;
+                 if (!(attributeKey in attributes)) {
+@@ -581,7 +582,7 @@ class RdfaParser extends readable_stream_1.Transform {
+                     }
+                 }
+                 // Reset text, unless the parent is also collecting text
+-                if (!parentTag.predicates) {
++                if (!this.activeTagStack.some(tag => tag !== activeTag && tag.predicates)) {
+                     activeTag.textWithoutTags = null;
+                     activeTag.textWithTags = null;
+                 }
