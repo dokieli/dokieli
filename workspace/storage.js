@@ -35,11 +35,11 @@ const SortKey = 'dokieli:storage-sort';
 const Sorts = ['name', 'modified', 'size'];
 
 const Kinds = [
-  { kind: 'image', icon: '.fas.fa-image', pattern: /\.(avif|bmp|gif|ico|jpe?g|png|svg|webp)$/i, type: /^image\// },
-  { kind: 'video', icon: '.fas.fa-video', pattern: /\.(avi|m4v|mkv|mov|mp4|ogv|webm)$/i, type: /^video\// },
-  { kind: 'audio', icon: '.fas.fa-music', pattern: /\.(aac|flac|m4a|mp3|oga|ogg|opus|wav)$/i, type: /^audio\// },
-  { kind: 'data', icon: '.fas.fa-table', pattern: /\.(csv|jsonld|n3|nq|nt|rdf|trig|tsv|ttl)$/i, type: /^(text\/(csv|turtle|n3)|application\/(ld\+json|n-triples|n-quads|trig|rdf\+xml))/ },
-  { kind: 'code', icon: '.fas.fa-code', pattern: /\.(css|js|json|mjs)$/i, type: /^(text\/(css|javascript)|application\/(json|javascript))/ },
+  { kind: 'image', icon: 'fa-image', pattern: /\.(avif|bmp|gif|ico|jpe?g|png|svg|webp)$/i, type: /^image\// },
+  { kind: 'video', icon: 'fa-video', pattern: /\.(avi|m4v|mkv|mov|mp4|ogv|webm)$/i, type: /^video\// },
+  { kind: 'audio', icon: 'fa-music', pattern: /\.(aac|flac|m4a|mp3|oga|ogg|opus|wav)$/i, type: /^audio\// },
+  { kind: 'data', icon: 'fa-table', pattern: /\.(csv|jsonld|n3|nq|nt|rdf|trig|tsv|ttl)$/i, type: /^(text\/(csv|turtle|n3)|application\/(ld\+json|n-triples|n-quads|trig|rdf\+xml))/ },
+  { kind: 'code', icon: 'fa-code', pattern: /\.(css|js|json|mjs)$/i, type: /^(text\/(css|javascript)|application\/(json|javascript))/ },
 ];
 
 const state = {
@@ -343,8 +343,8 @@ function itemHTML(item) {
   const size = formatSize(item.size);
   const date = formatDate(item.modified);
   const meta = (size ? `<data value="${item.size}">${htmlEncode(size)}</data>` : '') + (date ? `<time datetime="${item.modified.toISOString()}">${htmlEncode(date)}</time>` : '');
-  const kind = item.container ? { kind: 'folder', icon: '.fas.fa-folder' } : (kindOf(item.name) || { kind: 'file', icon: '.fas.fa-file' });
-  const thumb = `<span data-kind="${kind.kind}">${Icon[kind.icon]}</span>`;
+  const kind = item.container ? { kind: 'folder', icon: 'fa-folder' } : (kindOf(item.name) || { kind: 'file', icon: 'fa-file' });
+  const thumb = `<span data-kind="${kind.kind}"><i class="fas ${kind.icon}"></i></span>`;
   const label = `${thumb}<span>${name}</span>${meta}`;
   const box = `<input aria-label="${htmlEncode(i18n.t('storage.select.item.aria-label', { name: item.name, interpolation: { escapeValue: false } }), { mode: 'attribute' })}"${state.checked.has(item.url) ? ' checked=""' : ''} type="checkbox" value="${url}" />`;
   return item.container

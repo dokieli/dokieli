@@ -33,11 +33,11 @@ const RecentDocumentsLimit = 4;
 const NotesLimit = 10;
 const PreviewLength = 80;
 const TemplateIcons = {
-  article: Icon['.fas.fa-newspaper'],
-  slideshow: Icon['.fas.fa-slideshow'],
-  'curriculum-vitae': Icon['.fas.fa-book-skull'],
-  specification: Icon['.fas.fa-scroll'],
-  questionnaire: Icon['.fas.fa-list-check']
+  article: 'fa-newspaper',
+  slideshow: 'fa-slideshow',
+  'curriculum-vitae': 'fa-book-skull',
+  specification: 'fa-scroll',
+  questionnaire: 'fa-list-check'
 };
 const ViewLimit = 50;
 let authReady = false;
@@ -553,7 +553,7 @@ function getRecentDocument(entry) {
   const untitled = title ? '' : ' data-i18n="document.untitled.title"';
   const preview = getPreviewHTML(entry.summary);
   const templateName = templateOf(entry.types);
-  const template = templateName ? `<span data-i18n="resource-type.${templateName}.option">${TemplateIcons[templateName].replace('<svg ', '<svg aria-hidden="true" ')} ${i18n.t(`resource-type.${templateName}.option.textContent`)}</span>` : '';
+  const template = templateName ? `<span data-i18n="resource-type.${templateName}.option"><i class="fas ${TemplateIcons[templateName]}"></i> ${i18n.t(`resource-type.${templateName}.option.textContent`)}</span>` : '';
   const publicationStatus = entry.publicationStatus || doc?.querySelector('[rel="pso:withStatus"]')?.getAttribute('resource');
 
   // Unsaved when this browser has edits newer than what the storage has
