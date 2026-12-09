@@ -10295,6 +10295,7 @@ body.do-workspace #workspace-nav button.connect-storage {
   border-radius: 0.25rem;
   color: var(--do-color-fg-secondary);
   font-size: 1rem;
+  letter-spacing: 0.03em;
 }
 
 body.do-workspace #workspace-nav svg {
@@ -10317,6 +10318,12 @@ body.do-workspace #storage-actions .select[aria-pressed="true"] {
   background-color: var(--do-color-accent-bg);
   color: var(--do-color-fg);
   font-weight: bold;
+}
+
+/* Regular text is spaced to the width of bold, so selecting an item does not move or wrap it */
+body.do-workspace #workspace-nav a[aria-current="page"],
+body.do-workspace[data-view="storages"] #workspace-nav ul ul a[aria-current="location"] {
+  letter-spacing: 0;
 }
 
 body.do-workspace #workspace-nav a[aria-current="page"] svg {
