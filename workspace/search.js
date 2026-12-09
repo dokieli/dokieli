@@ -25,15 +25,9 @@ import { removeChildren } from '../src/utils/html.js';
 import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
 import { getTimeHTML } from './time.js';
 import { getViewParams, getViewURL } from './index.js';
+import { Templates } from './templates.js';
 
 const Params = ['search', 'type', 'template', 'from', 'to', 'tags', 'author', 'within'];
-const Templates = {
-  article: 'http://schema.org/Article',
-  slideshow: 'http://purl.org/ontology/bibo/Slideshow',
-  'curriculum-vitae': 'http://w3id.org/roh#CurriculumVitae',
-  specification: 'http://usefulinc.com/ns/doap#Specification',
-  questionnaire: 'http://schema.org/Question'
-};
 let noteDismissed = false;
 // Index documents read within this time are not read again
 const FreshFor = 30000;
@@ -273,7 +267,8 @@ function getPeopleHTML(people = {}) {
 function getResultHTML(result) {
   const kind = result.kind === 'annotation' ? 'annotation' : 'document';
   const href = kind === 'annotation' ? (result.target || result.iri) : result.iri;
-  const title = kind === 'document' ? (result.title || result.iri) : (result.text || result.quote || getPlace(href));
+  const untitled = kind === 'document' && !result.title;
+  const title = kind === 'document' ? (result.title || i18n.t('document.untitled.title.textContent')) : (result.text || result.quote || getPlace(href));
   // The quoted text under the comment, as the annotations list shows it
   const summary = kind === 'annotation' && result.text && result.quote ? `<p>“${htmlEncode(result.quote)}”</p>` : '';
   const tags = result.tags.length
@@ -288,5 +283,5 @@ function getResultHTML(result) {
   else {
     meta = `<span>${htmlEncode(getPlace(href))}${result.datetime ? ` - ${getTimeHTML(result.datetime)}` : ''}</span>`;
   }
-  return `<li class="${kind}-result"><span data-i18n="search.type.${kind}.label">${i18n.t(`search.type.${kind}.label.textContent`)}</span><a href="${htmlEncode(href)}">${htmlEncode(title)}</a>${summary}${tags}${meta}</li>`;
+  return `<li class="${kind}-result"><span data-i18n="search.type.${kind}.label">${i18n.t(`search.type.${kind}.label.textContent`)}</span><a${untitled ? ' data-i18n="document.untitled.title"' : ''} href="${htmlEncode(href)}">${htmlEncode(title)}</a>${summary}${tags}${meta}</li>`;
 }

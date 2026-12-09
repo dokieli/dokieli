@@ -330,20 +330,62 @@ export async function selectRecentDocuments(limit) {
 
   const htmlDocument = `?container ldp:contains ?doc . ?doc a ${HTMLResource} . OPTIONAL { ?doc dcterms:modified ?date }`;
   const status = '?part pso:withStatus ?withStatus';
+  const abstract = '?abstractOf schema:abstract ?abstract';
 
-  const rows = await selectFromStorageEndpoint(mode => withPrefixes(`
-SELECT ?doc (MAX(STR(?date)) AS ?modified) (SAMPLE(?name) AS ?title) (SAMPLE(?withStatus) AS ?status)
+  // The inner SELECT finds the newest documents; titles, types and the abstract or description are then read for those alone
+  const rows = await selectFromStorageEndpoint(mode => {
+    const inDocumentGraphs = pattern => inGraphs(pattern, mode, 'gt');
+    return withPrefixes(`
+SELECT ?doc ?modified (SAMPLE(?name) AS ?title) (SAMPLE(SUBSTR(STR(COALESCE(?abstract, ?description)), 1, 4000)) AS ?summary) (GROUP_CONCAT(DISTINCT STR(?type); separator="${TagSeparator}") AS ?types) (SAMPLE(?withStatus) AS ?status)
 WHERE {
-  ${inGraphs(htmlDocument, mode, 'gc')}
-  ${firstOf('?doc', Properties.title, 'name', pattern => inGraphs(pattern, mode, 'gt'))}
+  {
+    SELECT ?doc (MAX(STR(?date)) AS ?modified)
+    WHERE {
+      ${inGraphs(htmlDocument, mode, 'gc')}
+      FILTER(${startsWith('?doc', forceTrailingSlash(storage))})
+    }
+    GROUP BY ?doc
+    ORDER BY DESC(?modified)
+    LIMIT ${limitOf(limit, 4)}
+  }
+  ${firstOf('?doc', Properties.title, 'name', inDocumentGraphs)}
+  ${firstOf('?doc', Properties.description, 'description', inDocumentGraphs)}
+  ${optional('?doc a ?type', inDocumentGraphs)}
+  OPTIONAL { ${inGraphs(abstract, mode, 'gt')} FILTER(STRSTARTS(STR(?abstractOf), STR(?doc))) }
   OPTIONAL { ${inGraphs(status, mode, 'gs')} FILTER(STRSTARTS(STR(?part), STR(?doc))) }
-  FILTER(${startsWith('?doc', forceTrailingSlash(storage))})
 }
-GROUP BY ?doc
-ORDER BY DESC(?modified)
-LIMIT ${limitOf(limit, 4)}`));
+GROUP BY ?doc ?modified
+ORDER BY DESC(?modified)`);
+  });
 
-  return rows && rows.map(row => ({ iri: row.doc, modified: row.modified || '', title: row.title, publicationStatus: row.status, loaded: true }));
+  return rows && rows.map(row => ({
+    iri: row.doc,
+    modified: row.modified || '',
+    title: row.title,
+    summary: previewOf(row.summary),
+    types: row.types ? row.types.split(TagSeparator).filter(Boolean) : [],
+    publicationStatus: row.status,
+    loaded: true
+  }));
+}
+
+// The start of the article as [{ text, heading }], without its title, document details, table of contents and buttons
+function previewOf(markup) {
+  if (!markup || isJWE(markup)) return;
+  const body = new DOMParser().parseFromString(markup, 'text/html').body;
+  body.querySelectorAll('h1, details, nav, button').forEach(node => node.remove());
+
+  const parts = [];
+  const walker = body.ownerDocument.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  let length = 0;
+  while (length < 300 && walker.nextNode()) {
+    const heading = !!walker.currentNode.parentElement.closest('h2, h3, h4, h5, h6');
+    if (parts.at(-1)?.heading !== heading) parts.push({ text: '', heading });
+    parts.at(-1).text += walker.currentNode.nodeValue;
+    length += walker.currentNode.nodeValue.length;
+  }
+  const preview = parts.map(part => ({ ...part, text: part.text.replace(/\s+/g, ' ').trim() })).filter(part => part.text);
+  return preview.length ? preview : undefined;
 }
 
 export async function selectOwnAnnotations(limit) {

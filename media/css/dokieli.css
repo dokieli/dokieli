@@ -10435,8 +10435,10 @@ body.do-workspace #documents-list li {
   border-radius: 0.5rem;
 }
 
-body.do-workspace #continue-writing li > span:first-child,
-body.do-workspace #documents-list li > span:first-child {
+body.do-workspace #continue-writing li > span[data-i18n^="resource-type."],
+body.do-workspace #documents-list li > span[data-i18n^="resource-type."],
+body.do-workspace #continue-writing li > span:last-child > span:last-child:not(:first-child),
+body.do-workspace #documents-list li > span:last-child > span:last-child:not(:first-child) {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
@@ -10449,8 +10451,20 @@ body.do-workspace #documents-list li > span:first-child {
   font-weight: 500;
 }
 
-body.do-workspace #continue-writing li > span:first-child::before,
-body.do-workspace #documents-list li > span:first-child::before {
+body.do-workspace #continue-writing li > span[data-i18n^="resource-type."] svg,
+body.do-workspace #documents-list li > span[data-i18n^="resource-type."] svg {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+}
+
+body.do-workspace #continue-writing li > span:last-child:has(> span:last-child:not(:first-child)),
+body.do-workspace #documents-list li > span:last-child:has(> span:last-child:not(:first-child)) {
+  white-space: nowrap;
+}
+
+body.do-workspace #continue-writing li > span:last-child > span:last-child:not(:first-child)::before,
+body.do-workspace #documents-list li > span:last-child > span:last-child:not(:first-child)::before {
   content: "";
   width: 0.4375rem;
   height: 0.4375rem;
@@ -10458,20 +10472,20 @@ body.do-workspace #documents-list li > span:first-child::before {
   background-color: currentColor;
 }
 
-body.do-workspace #continue-writing li.unsaved-item > span:first-child,
-body.do-workspace #documents-list li.unsaved-item > span:first-child {
+body.do-workspace #continue-writing li.unsaved-item > span:last-child > span:last-child:not(:first-child),
+body.do-workspace #documents-list li.unsaved-item > span:last-child > span:last-child:not(:first-child) {
   background-color: var(--do-color-warning-bg);
   color: var(--do-color-warning);
 }
 
-body.do-workspace #continue-writing li.published-item > span:first-child,
-body.do-workspace #documents-list li.published-item > span:first-child {
+body.do-workspace #continue-writing li.published-item > span:last-child > span:last-child:not(:first-child),
+body.do-workspace #documents-list li.published-item > span:last-child > span:last-child:not(:first-child) {
   background-color: var(--do-color-accent-bg);
   color: var(--do-color-fg);
 }
 
-body.do-workspace #continue-writing li.published-item > span:first-child::before,
-body.do-workspace #documents-list li.published-item > span:first-child::before {
+body.do-workspace #continue-writing li.published-item > span:last-child > span:last-child:not(:first-child)::before,
+body.do-workspace #documents-list li.published-item > span:last-child > span:last-child:not(:first-child)::before {
   background-color: var(--do-color-accent-strong);
 }
 
@@ -11182,6 +11196,13 @@ body.do-workspace #search-results li > dl > dt {
 body.do-workspace #search-results li > dl > dd + dt::before {
   content: "- ";
   font-weight: normal;
+}
+
+body.do-workspace #continue-writing li > p,
+body.do-workspace #documents-list li > p {
+  margin: 0;
+  color: var(--do-color-fg-secondary);
+  overflow-wrap: anywhere;
 }
 
 body.do-workspace #search-results > div > ul > li > p {

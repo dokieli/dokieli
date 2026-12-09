@@ -26,10 +26,19 @@ import { lazyImport } from '../src/utils/lazy.js';
 import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
 import { Icon } from '../src/ui/icons.js';
 import { getTimeHTML } from './time.js';
+import { templateOf } from './templates.js';
 
 const ns = Config.ns;
 const RecentDocumentsLimit = 4;
 const NotesLimit = 10;
+const PreviewLength = 80;
+const TemplateIcons = {
+  article: Icon['.fas.fa-newspaper'],
+  slideshow: Icon['.fas.fa-slideshow'],
+  'curriculum-vitae': Icon['.fas.fa-book-skull'],
+  specification: Icon['.fas.fa-scroll'],
+  questionnaire: Icon['.fas.fa-list-check']
+};
 const ViewLimit = 50;
 let authReady = false;
 
@@ -155,7 +164,7 @@ async function showDocuments(id) {
   let renders = 0;
   const render = async (storageDocuments, loading, pending = Math.min(limit, 5)) => {
     const renderToken = ++renders;
-    const entries = new Map(storageDocuments.map(doc => [doc.iri, { url: doc.iri, title: doc.title, modified: doc.modified, publicationStatus: doc.publicationStatus, saved: true }]));
+    const entries = new Map(storageDocuments.map(doc => [doc.iri, { url: doc.iri, title: doc.title, summary: doc.summary, types: doc.types, modified: doc.modified, publicationStatus: doc.publicationStatus, saved: true }]));
     locals.forEach(local => {
       const entry = entries.get(local.collection.id) || { url: local.collection.id };
       entry.local = local;
@@ -523,11 +532,28 @@ function setStatus(node, key) {
   node.textContent = i18n.t(`${key}.textContent`);
 }
 
+// Headings in bold, e.g., "Summary bunny Experience…"
+function getPreviewHTML(parts) {
+  if (!Array.isArray(parts)) return '';
+  let left = PreviewLength;
+  const html = parts.map(({ text, heading }) => {
+    if (left <= 0) return '';
+    const shown = text.length > left ? `${text.slice(0, left).trim()}…` : text;
+    left -= text.length;
+    return heading ? `<strong>${htmlEncode(shown)}</strong>` : htmlEncode(shown);
+  }).filter(Boolean).join(' ');
+  return html ? `<p>${html}</p>` : '';
+}
+
 // Status from the local copies: unsaved when the newest copy was not written to the storage, otherwise the document's publication status
 function getRecentDocument(entry) {
   const { collection, latest } = entry.local || {};
   const doc = latest?.content ? new DOMParser().parseFromString(latest.content, 'text/html') : null;
-  const title = (entry.title || doc?.querySelector('main h1, article h1, h1')?.textContent || doc?.title || '').trim() || entry.url;
+  const title = (entry.title || doc?.querySelector('main h1, article h1, h1')?.textContent || doc?.title || '').trim();
+  const untitled = title ? '' : ' data-i18n="document.untitled.title"';
+  const preview = getPreviewHTML(entry.summary);
+  const templateName = templateOf(entry.types);
+  const template = templateName ? `<span data-i18n="resource-type.${templateName}.option">${TemplateIcons[templateName].replace('<svg ', '<svg aria-hidden="true" ')} ${i18n.t(`resource-type.${templateName}.option.textContent`)}</span>` : '';
   const publicationStatus = entry.publicationStatus || doc?.querySelector('[rel="pso:withStatus"]')?.getAttribute('resource');
 
   // Unsaved when this browser has edits newer than what the storage has
@@ -543,11 +569,12 @@ function getRecentDocument(entry) {
     verb = 'saved';
   }
 
+  const statusLabel = status === 'saved' ? '' : ` <wbr /><span data-i18n="workspace.continue-writing.${status}">${i18n.t(`workspace.continue-writing.${status}.textContent`)}</span>`;
   // The action and when, e.g., "Saved 2 weeks ago"
   const time = datetime ? ` ${getTimeHTML(datetime)}` : '';
 
   return {
     datetime,
-    html: `<li class="${status}-item"><span data-i18n="workspace.continue-writing.${status}">${i18n.t(`workspace.continue-writing.${status}.textContent`)}</span><a href="${htmlEncode(entry.url)}">${htmlEncode(title)}</a><span><span data-i18n="workspace.continue-writing.${verb}">${i18n.t(`workspace.continue-writing.${verb}.textContent`)}</span>${time}</span></li>`
+    html: `<li class="${status}-item">${template}<a${untitled} href="${htmlEncode(entry.url)}">${htmlEncode(title || i18n.t('document.untitled.title.textContent'))}</a>${preview}<span><span data-i18n="workspace.continue-writing.${verb}">${i18n.t(`workspace.continue-writing.${verb}.textContent`)}</span>${time}${statusLabel}</span></li>`
   };
 }

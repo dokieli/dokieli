@@ -153,12 +153,12 @@ describe('SPARQL endpoint', () => {
 
   it('lists the most recent documents with their titles and status', async () => {
     vi.stubGlobal('fetch', endpoint([
-      { doc: uri(`${base}a.html`), modified: literal('2026-11-20T10:00:00Z'), title: literal('Linked Research notes') },
+      { doc: uri(`${base}a.html`), modified: literal('2026-11-20T10:00:00Z'), title: literal('Linked Research notes'), summary: literal('<h1 property="schema:name">Linked Research notes</h1><h2>Notes</h2><p>First findings</p>'), types: literal('http://schema.org/CreativeWork\u001fhttp://purl.org/ontology/bibo/Slideshow') },
       { doc: uri(`${base}b.html`), modified: literal('2026-10-01T10:00:00Z'), title: literal('Shopping list'), status: uri('http://purl.org/spar/pso/published') }
     ]));
     expect(await selectRecentDocuments(4)).toEqual([
-      { iri: `${base}a.html`, modified: '2026-11-20T10:00:00Z', title: 'Linked Research notes', publicationStatus: undefined, loaded: true },
-      { iri: `${base}b.html`, modified: '2026-10-01T10:00:00Z', title: 'Shopping list', publicationStatus: 'http://purl.org/spar/pso/published', loaded: true }
+      { iri: `${base}a.html`, modified: '2026-11-20T10:00:00Z', title: 'Linked Research notes', summary: [{ text: 'Notes', heading: true }, { text: 'First findings', heading: false }], types: ['http://schema.org/CreativeWork', 'http://purl.org/ontology/bibo/Slideshow'], publicationStatus: undefined, loaded: true },
+      { iri: `${base}b.html`, modified: '2026-10-01T10:00:00Z', title: 'Shopping list', summary: undefined, types: [], publicationStatus: 'http://purl.org/spar/pso/published', loaded: true }
     ]);
   });
 
