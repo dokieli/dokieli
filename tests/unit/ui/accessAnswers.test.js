@@ -24,12 +24,18 @@ const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
 const resources = {
   [inbox]: `@prefix ldp: <http://www.w3.org/ns/ldp#>. @prefix dc: <http://purl.org/dc/terms/>. @prefix xsd: <http://www.w3.org/2001/XMLSchema#>.
-<${inbox}> ldp:contains <${inbox}accepted>, <${inbox}old>, <${inbox}note>.
+<${inbox}> ldp:contains <${inbox}accepted>, <${inbox}again>, <${inbox}rewritten>, <${inbox}old>, <${inbox}note>.
+<${inbox}again> dc:modified "${now}"^^xsd:dateTime.
+<${inbox}rewritten> dc:modified "${now}"^^xsd:dateTime.
 <${inbox}accepted> dc:modified "${now}"^^xsd:dateTime.
 <${inbox}old> dc:modified "${old}"^^xsd:dateTime.
 <${inbox}note> dc:modified "${now}"^^xsd:dateTime.`,
   [`${inbox}accepted`]: `@prefix as: <https://www.w3.org/ns/activitystreams#>.
 <#a> a as:Accept; as:object <https://friend.example/inbox/request>; as:target <https://friend.example/notes/article/>; as:summary "<img src=x onerror=alert(1)>".`,
+  [`${inbox}again`]: `@prefix as: <https://www.w3.org/ns/activitystreams#>.
+<#a> a as:Accept; as:object <https://friend.example/inbox/request2>; as:target <https://friend.example/notes/article/>.`,
+  [`${inbox}rewritten`]: `@prefix as: <https://www.w3.org/ns/activitystreams#>. @prefix xsd: <http://www.w3.org/2001/XMLSchema#>.
+<#a> a as:Accept; as:object <https://friend.example/inbox/r3>; as:target <https://friend.example/long-ago.html>; as:updated "${old}"^^xsd:dateTime.`,
   [`${inbox}old`]: `@prefix as: <https://www.w3.org/ns/activitystreams#>.
 <#a> a as:Accept; as:object <https://friend.example/inbox/r2>; as:target <https://friend.example/old.html>.`,
   [`${inbox}note`]: `@prefix as: <https://www.w3.org/ns/activitystreams#>.
@@ -62,7 +68,7 @@ vi.mock('../../../src/doc.js', () => ({
 }));
 
 describe('answers to access requests', () => {
-  it('shows recent answers waiting in the inbox once, with their target', async () => {
+  it('shows recent answers waiting in the inbox once per document, with their target, and not ones answered long ago', async () => {
     Config.User = { ...Config.User, IRI: 'https://me.example/profile#me', Inbox: [inbox] };
     const { watchAccessAnswers } = await import('../../../src/ui/accessAnswers.js');
 
@@ -75,6 +81,8 @@ describe('answers to access requests', () => {
     expect(content).toContain('href="https://friend.example/notes/article/"');
     expect(content).not.toContain('onerror');
     expect(removeActionMessage).toHaveBeenCalledWith('cannot-save');
-    expect(localStorage.getItem('dokieli:shown-access-answers')).toContain(`${inbox}accepted`);
+    const shown = localStorage.getItem('dokieli:shown-access-answers');
+    [`${inbox}accepted`, `${inbox}again`, `${inbox}rewritten`, `${inbox}note`].forEach(item => expect(shown).toContain(item));
+    expect(shown).not.toContain(`${inbox}old`);
   });
 });

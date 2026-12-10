@@ -84,7 +84,8 @@ export async function readAnswer(url) {
     for (const { subject } of dataset.match(null, ns.rdf.type, ns.as[type])) {
       const target = [...dataset.match(subject, ns.as.target, null)][0]?.object.value;
       const object = [...dataset.match(subject, ns.as.object, null)][0]?.object.value;
-      if (target && object) return { accepted: type === 'Accept', target };
+      const date = [...dataset.match(subject, ns.as.updated, null), ...dataset.match(subject, ns.as.published, null)][0]?.object.value;
+      if (target && object) return { accepted: type === 'Accept', target, date };
     }
   }
   return null;
@@ -94,11 +95,26 @@ function escapeHTML(text) {
   return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
+const answered = new Set();
+
 async function showAnswer(item) {
   if (shownAnswers().has(item)) return;
-  const answer = await readAnswer(item).catch(() => null);
-  if (!answer || shownAnswers().has(item)) return;
+  let answer;
+  try {
+    answer = await readAnswer(item);
+  }
+  catch {
+    return;
+  }
+  if (shownAnswers().has(item)) return;
   markShown(item);
+  if (!answer) return;
+
+  // The listing's date is when the server last wrote the item, which can be long after the answer
+  if (Date.parse(answer.date) < Date.now() - RECENT) return;
+  const answerTo = `${answer.accepted} ${answer.target}`;
+  if (answered.has(answerTo)) return;
+  answered.add(answerTo);
 
   const target = escapeHTML(answer.target);
   const { addMessageToLog, removeActionMessage, showActionMessage } = await import('../doc.js');
