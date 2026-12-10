@@ -90,12 +90,12 @@ async function cacheFirst(req, key) {
   return response;
 }
 
-// Prefer the network; fall back to the cached copy when it cannot be fetched or the server fails.
+// Prefer the network, revalidated so a script never asks for an older build's chunks; fall back to the cached copy.
 async function networkFirst(req, key) {
   const cache = await caches.open(CACHE_NAME);
 
   try {
-    const response = await fetch(req);
+    const response = await fetch(req, req.mode === 'navigate' ? undefined : { cache: 'no-cache' });
     if (response && response.ok) {
       cache.put(key, response.clone());
       return response;
