@@ -20,7 +20,7 @@ import Config from './config.js'
 import { fragmentFromString, removeChildren } from "./utils/html.js";
 import { getAgentHTML, showActionMessage, getResourceSupplementalInfo, handleDeleteNote, addMessageToLog } from './doc.js';
 import { Icon } from './ui/icons.js';
-import { setPreferredPolicyInfo, getAgentTypeIndex, getAgentSupplementalInfo, getAgentSeeAlsoPrimaryTopicOf, getAgentPreferencesInfo, getAgentPrivateTypeIndex, getSubjectInfo } from './graph.js';
+import { setPreferredPolicyInfo, getAgentTypeIndex, getAgentSupplementalInfo, getAgentSeeAlsoPrimaryTopicOf, getAgentPreferencesInfo, getAgentPrivateTypeIndex, getAgentPreferredLanguages, getSubjectInfo } from './graph.js';
 import { removeDeviceStorageAsSignOut, updateDeviceStorageProfile, updateBrowserStorageOIDC, setDeviceStorageItem } from './storage.js';
 import { clearOriginConsent } from './consent.js';
 import { hasKeystore, isUnlocked, lockKeystore } from './keystore.js';
@@ -1005,7 +1005,7 @@ export function afterSetUserInfo() {
       })
       .then(g => {
         setPreferredPolicyInfo(g);
-        setPreferredLanguagesInfo(g);
+        if (getAgentPreferredLanguages(g)) setPreferredLanguagesInfo(g);
         return setPrivateTypeIndexFromPreferences(g);
       })
       .catch(error => {
