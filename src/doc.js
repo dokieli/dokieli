@@ -104,6 +104,17 @@ export function describeDocumentArticle(nodeDocument) {
   article.setAttribute('property', 'schema:description');
 }
 
+const RDFaAttributes = ['about', 'property', 'content', 'datatype', ...NewSubjectAttributes];
+
+export function nameDocumentHeading(nodeDocument) {
+  const article = nodeDocument.querySelector('body > main > article[about=""], body > article[about=""]');
+  if (!article) return;
+  const heading = article.querySelector(':scope > h1, :scope > header > h1');
+  if (!heading || !heading.textContent.trim()) return;
+  if (RDFaAttributes.some(name => heading.hasAttribute(name))) return;
+  heading.setAttribute('property', 'schema:name');
+}
+
 const LocalHostname = /^(localhost|127(\.\d{1,3}){3}|\[::1\]|.+\.localhost)$/i;
 
 function isLocalURL(url) {
@@ -179,6 +190,8 @@ export function getDocument(cn, options = {}) {
   applyDocumentTransforms(nodeDocument);
 
   describeDocumentArticle(nodeDocument);
+
+  nameDocumentHeading(nodeDocument);
 
   useOnlineAssets(nodeDocument, 'documentURL' in options ? options.documentURL : Config.DocumentURL);
 
