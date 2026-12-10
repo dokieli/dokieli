@@ -334,7 +334,7 @@ function showUpdatePreferredLanguageButton(lang) {
 function showPreferredLanguagePrompt(lang) {
   if (document.getElementById('preferred-language-prompt')) return;
 
-  const language = Config.Languages[lang]?.name || lang;
+  const language = Config.Languages[lang]?.sourceName || Config.Languages[lang]?.name || lang;
   const buttonClose = getButtonHTML({ key: 'dialog.preferred-language.close.button', button: 'close', buttonClass: 'close', iconSize: 'fa-2x' });
 
   document.body.appendChild(fragmentFromString(`
@@ -366,6 +366,59 @@ function showPreferredLanguagePrompt(lang) {
     if (confirm) {
       savePreferredLanguageWithMessage(lang);
     }
+  });
+}
+
+export function translateNodes() {
+  document.querySelectorAll('[data-i18n]:not(.ProseMirror [data-i18n]').forEach(el => {
+    const baseKey = el.dataset.i18n;
+
+    //TODO: Revisit updating text
+
+    // TODO: move to a standalone function - this takes the variable names from data-i18n- suffix and passes them as a vars object to the i18n fn
+    const vars = {};
+    Object.entries(el.dataset).forEach(([name, value]) => {
+      if (name !== 'i18n') {
+        vars[name.replace(/^i18n/, '').toLowerCase()] = value;
+      }
+    });
+
+    // Update textContent
+    const textKey = `${baseKey}.textContent`;
+    const keyOptions = el.hasAttribute('datetime') ? { ...vars, val: new Date(el.getAttribute('datetime')) } : vars;
+
+    const textValue = i18n.t(textKey, keyOptions);
+    if (textValue !== textKey) {
+      const span = el.querySelector(':scope > span');
+      if (span) {
+        span.textContent = textValue;
+      } else {
+        [...el.childNodes].forEach(node => {
+          if (node.nodeType === Node.TEXT_NODE && node.nodeValue.trim()) {
+            node.nodeValue = textValue;
+          }
+        });
+      }
+    }
+
+    // Update innerHTML
+    const htmlKey = `${baseKey}.innerHTML`;
+
+    const translated = i18n.t(htmlKey, vars);
+
+    if (translated !== htmlKey) {
+      el.setHTMLUnsafe(domSanitize(translated));
+    }
+
+    // Update attributes
+    [...el.attributes].forEach(attr => {
+      if (attr.name === 'data-i18n') return;
+      const attrKey = `${baseKey}.${attr.name}`;
+      const value = i18n.t(attrKey);
+      if (value !== attrKey) {
+        el.setAttribute(attr.name, value);
+      }
+    });
   });
 }
 
@@ -410,56 +463,7 @@ export async function updateUILanguage(lang, user) {
       el.value = lang;
     })
 
-    document.querySelectorAll('[data-i18n]:not(.ProseMirror [data-i18n]').forEach(el => {
-      const baseKey = el.dataset.i18n;
-
-      //TODO: Revisit updating text
-
-      // TODO: move to a standalone function - this takes the variable names from data-i18n- suffix and passes them as a vars object to the i18n fn
-      const vars = {};
-      Object.entries(el.dataset).forEach(([name, value]) => {
-        if (name !== 'i18n') {
-          vars[name.replace(/^i18n/, '').toLowerCase()] = value;
-        }
-      });
-
-      // Update textContent
-      const textKey = `${baseKey}.textContent`;
-      const keyOptions = el.hasAttribute('datetime') ? { ...vars, val: new Date(el.getAttribute('datetime')) } : vars;
-
-      const textValue = i18n.t(textKey, keyOptions);
-      if (textValue !== textKey) {
-        const span = el.querySelector(':scope > span');
-        if (span) {
-          span.textContent = textValue;
-        } else {
-          [...el.childNodes].forEach(node => {
-            if (node.nodeType === Node.TEXT_NODE && node.nodeValue.trim()) {
-              node.nodeValue = textValue;
-            }
-          });
-        }
-      }
-
-      // Update innerHTML
-      const htmlKey = `${baseKey}.innerHTML`;
-
-      const translated = i18n.t(htmlKey, vars);
-
-      if (translated !== htmlKey) {
-        el.setHTMLUnsafe(domSanitize(translated));
-      }
-
-      // Update attributes
-      [...el.attributes].forEach(attr => {
-        if (attr.name === 'data-i18n') return;
-        const attrKey = `${baseKey}.${attr.name}`;
-        const value = i18n.t(attrKey);
-        if (value !== attrKey) {
-          el.setAttribute(attr.name, value);
-        }
-      });
-    });
+    translateNodes();
   });
 }
 

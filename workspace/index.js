@@ -27,7 +27,9 @@ import { showUserSigninSignout } from '../src/auth.js';
 import { emitDocEvent, eventButtonClose, eventButtonInfo, eventButtonSignIn, eventButtonSignOut } from '../src/events.js';
 import { lazyImport } from '../src/utils/lazy.js';
 import { removeChildren } from '../src/utils/html.js';
+import i18next from 'i18next';
 import { i18n } from '../src/i18n.js';
+import { translateNodes } from '../src/actions.js';
 import { initNotifications } from './notifications.js';
 import { initAccountMenu, showAccountMenu } from './account.js';
 import { connectStorage, showStorageLinks } from './storages.js';
@@ -73,6 +75,8 @@ export async function initWorkspace(url) {
     loadDialogs().then(() => button.click());
   }, true);
 
+  translateNodes();
+  i18next.on('languageChanged', setTitle);
   showWorkspaceUserInfo();
   document.addEventListener('dokieli:auth-ready', showWorkspaceUserInfo);
   showStorageLinks();
@@ -244,10 +248,13 @@ function getView(url) {
 }
 
 let currentView;
-let currentLabel;
 
 function setTitle() {
   const name = Config.User.Name;
+  // Views without a link in the sidebar, e.g., search, are named by their heading
+  const labelled = document.querySelector('#workspace-nav > ul > li > a[aria-current="page"]') || document.querySelector(`#${currentView}-view > h1`);
+  const key = `${labelled?.dataset.i18n}.textContent`;
+  const currentLabel = labelled && (i18n.t(key) !== key ? i18n.t(key) : labelled.textContent.trim());
   document.title = !currentLabel
     ? i18n.t('workspace.title.textContent')
     : i18n.t(name ? 'workspace.title.view-name.textContent' : 'workspace.title.view.textContent', { view: currentLabel, name, interpolation: { escapeValue: false } });
@@ -264,19 +271,14 @@ async function showView(view) {
     document.dispatchEvent(new CustomEvent('dokieli:view', { detail: { view } }));
   }
 
-  let label;
   document.querySelectorAll('#workspace-nav > ul > li > a[href]').forEach(a => {
     if (getView(a.href) === view) {
       a.setAttribute('aria-current', 'page');
-      label = a.textContent.trim();
     }
     else {
       a.removeAttribute('aria-current');
     }
   });
-  // Views without a link in the sidebar, e.g., search, are named by their heading
-  label ||= document.querySelector(`#${view}-view > h1`)?.textContent.trim();
-  currentLabel = label;
   setTitle();
 
   if (shownViews.has(view)) return;
