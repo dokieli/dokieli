@@ -200,7 +200,7 @@ header nav a.do-workspace {
   border-radius: 0.35em;
   background-color: var(--do-color-accent-solid);
   color: var(--do-color-on-color);
-  font-weight: 500;
+  font-weight: bold;
   text-decoration: none;
   box-shadow: 0 0.2em 0.6em rgba(0, 0, 0, 0.15);
   transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
