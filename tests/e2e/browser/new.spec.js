@@ -16,6 +16,7 @@ limitations under the License.
 */
 
 import { test, expect } from "@playwright/test";
+import { dokieliDir } from "./fixtures/index.js";
 import AxeBuilder from "@axe-core/playwright";
 import path from "path";
 import fs from "fs";
@@ -23,7 +24,7 @@ import fs from "fs";
 test.describe("new page", () => {
   test.beforeEach(async ({ page }) => {
     await page.route("https://dokie.li/scripts/dokieli.js", async (route) => {
-      const localScriptPath = path.resolve("./scripts/dokieli.js");
+      const localScriptPath = path.join(dokieliDir, "scripts/dokieli.js");
       const scriptContent = fs.readFileSync(localScriptPath, "utf8");
       await route.fulfill({
         contentType: "application/javascript",
@@ -101,7 +102,7 @@ test.describe("via new button", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
     await page.waitForLoadState("load");
-    await page.locator("#document-menu button").click();
+    await page.locator("#document-menu > button").click();
     await expect(page.locator("[id=document-menu]")).toBeVisible();
     await page.locator("[class=resource-new]").click();
 

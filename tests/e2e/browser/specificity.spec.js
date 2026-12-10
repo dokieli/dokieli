@@ -17,7 +17,7 @@ limitations under the License.
 
 import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
-import { select } from "./utils";
+import { select, clickToolbarMenuItem, deleteAnnotation } from "./utils";
 
 
 test.beforeEach(async ({ auth, page }) => {
@@ -27,12 +27,7 @@ test.beforeEach(async ({ auth, page }) => {
 });
 
 async function cleanup(page, specificity) {
-  await specificity.click();
-  await page.waitForTimeout(1000);
-  // clean up created specificity
-  await page.locator("button.delete");
-  await page.click("button.delete");
-  await expect(page.locator("sup.ref-annotation")).not.toBeVisible();
+  await deleteAnnotation(page, specificity);
 }
 
 test("should be able to request to increase specificity on selected text", async ({
@@ -49,8 +44,7 @@ test("should be able to request to increase specificity on selected text", async
   expect(documentMenu).not.toBeVisible();
 
   await select(page, "#summary");
-  const specificityButton = page.locator('[id="editor-button-specificity"]');
-  await specificityButton.click();
+  await clickToolbarMenuItem(page, "more", "editor.toolbar.item.specificity.label");
   await expect(page.locator("textarea#specificity-content")).toBeVisible();
   await page.fill("textarea#specificity-content", "This is a specificity");
   const saveButton = page.getByRole("button", { name: "Post" });
@@ -59,7 +53,8 @@ test("should be able to request to increase specificity on selected text", async
 
   // FIXME: double check this is what is supposed to be put in the document (failing now)
   const specificity = page.locator("sup.ref-annotation");
-  await expect(specificity).toBeVisible();
+  // Posting goes to the storage server, which can take a while
+  await expect(specificity).toBeVisible({ timeout: 15000 });
   await cleanup(page, specificity);
 });
 

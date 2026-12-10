@@ -16,10 +16,11 @@ limitations under the License.
 */
 
 import { test, expect } from "@playwright/test";
+import { dokieliDir } from "./fixtures/index.js";
 import path from "path";
 import fs from "fs";
 
-const localScriptContent = fs.readFileSync(path.resolve("./scripts/dokieli.js"), "utf8");
+const localScriptContent = fs.readFileSync(path.join(dokieliDir, "scripts/dokieli.js"), "utf8");
 
 // Bundled cross-module bindings are renamed (showResourceReviewChanges is
 // reached as sync.fx), so these names do not exist at `window.DO = DO;`. They
@@ -58,7 +59,7 @@ function versionPayload(content, updated) {
 }
 
 async function enableAuthorMode(page) {
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   await expect(page.locator("[id=document-menu]")).toBeVisible();
   await page.locator(".editor-enable").click();
   await expect(page.locator(".ProseMirror")).toHaveAttribute("contenteditable", "true");

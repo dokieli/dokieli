@@ -15,16 +15,17 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
+import path from "path";
+import { dokieliDir } from "./fixtures";
 
-test("opens new document from URL", async ({ page }) => {
-  await page.goto("/");
-
+test("opens new document from URL", async ({ page, auth }) => {
+  await auth.login();
   await page.waitForLoadState("load");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 
@@ -40,14 +41,15 @@ test("opens new document from URL", async ({ page }) => {
   await openButton.click();
 
   const documentContent = page.locator('text="This is a test"');
-  await expect(documentContent).toBeVisible();
+  // Opening fetches the document from the storage server, which can take a while
+  await expect(documentContent).toBeVisible({ timeout: 15000 });
 });
 
 test("opens new document from local file", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 
@@ -56,13 +58,11 @@ test("opens new document from local file", async ({ page }) => {
   const openModal = page.locator("[id=open-document]");
   await expect(openModal).toBeVisible();
 
+  // Choosing a file opens it; a page other than the homepage shows that it did
   const fileInput = openModal.locator('input[type="file"]');
-  await fileInput.setInputFiles("index.html");
+  await fileInput.setInputFiles(path.join(dokieliDir, "tests/e2e/browser/html/test.html"));
 
-  const openButton = openModal.locator('button:has-text("Open")');
-  await openButton.click();
-
-  const documentContent = page.locator('h1:has-text("dokieli")');
+  const documentContent = page.locator('h1:has-text("Test article")');
   await expect(documentContent).toBeVisible();
 });
 
@@ -72,7 +72,7 @@ test("open modal should not have any automatically detectable WCAG A or AA viola
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 
@@ -98,7 +98,7 @@ test("open modal should not have any automatically detectable WCAG AAA violation
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 

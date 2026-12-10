@@ -17,14 +17,16 @@ limitations under the License.
 
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { openMenuTab } from "./utils";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("load");
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
+  await openMenuTab(page, "tools");
 
   const graphButton = page.locator("[class=resource-visualise]");
   await graphButton.click();
@@ -34,8 +36,9 @@ test.beforeEach(async ({ page }) => {
 
 test("graph loads", async ({ page }) => {
   const graphModal = page.locator("[id=graph-view]");
-  const graphSvg = graphModal.locator('svg[typeof*="Image"]');
-  await expect(graphSvg).toBeVisible();
+  // The graph is drawn on a canvas; SVG is only for export
+  const graphCanvas = graphModal.locator("canvas.graph-canvas");
+  await expect(graphCanvas).toBeVisible();
 });
 
 test("graph modal has no automatically detectable accessibility issues", async ({ page }) => {

@@ -17,7 +17,7 @@ limitations under the License.
 
 import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
-import { select } from "./utils";
+import { select, enterAuthorMode, clickToolbarMenuItem } from "./utils";
 
 
 test.beforeEach(async ({ auth, page }) => {
@@ -30,12 +30,10 @@ test.beforeEach(async ({ auth, page }) => {
 
   await page.waitForSelector("button.signout-user");
   await expect(page.locator("button.signout-user")).toBeVisible();
-  const editButton = page.locator(".editor-enable");
-  await editButton.click();
+  await enterAuthorMode(page);
 
   await select(page, "#summary");
-  const qButton = page.locator('[id="editor-button-q"]');
-  await qButton.click();
+  await clickToolbarMenuItem(page, "plus", "editor.toolbar.item.q.label");
 });
 
 test("should be able to add a quote with a URL", async ({ page }) => {
@@ -48,7 +46,7 @@ test("should be able to add a quote with a URL", async ({ page }) => {
   // expect the quote to be visible
   const quote = page.locator("q");
   await expect(quote).toBeVisible();
-  expect(quote).toHaveAttribute("cite", "https://example.org");
+  await expect(quote).toHaveAttribute("cite", "https://example.org");
 });
 
 test("quote popup has no automatically detectable accessibility issues", async ({

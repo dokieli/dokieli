@@ -16,11 +16,12 @@ limitations under the License.
 */
 
 import { test as base, chromium, expect } from '@playwright/test';
+import { dokieliDir } from "./fixtures/index.js";
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, '../../..');
+const extensionPath = dokieliDir;
 
 const test = base.extend({
   context: async ({}, use) => {
@@ -69,28 +70,8 @@ test('popup tab switching', async ({ context, extensionId }) => {
   await expect(popup.locator('section#menu-actions.selected')).toHaveCount(0);
 });
 
-test('new document tab opens', async ({ context, extensionId }) => {
-  const popup = await context.newPage();
-  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-
-  const newTabPromise = context.waitForEvent('page');
-  await popup.click('button.resource-new');
-  const newTab = await newTabPromise;
-  expect(newTab.url()).toBe(`chrome-extension://${extensionId}/new.html`);
-});
-
-test('new slideshow tab opens with hash param', async ({ context, extensionId }) => {
-  const popup = await context.newPage();
-  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-
-  const newTabPromise = context.waitForEvent('page');
-  await popup.click('button.resource-new-slideshow');
-  const newTab = await newTabPromise;
-  expect(newTab.url()).toBe(`chrome-extension://${extensionId}/new.html#template=slideshow`);
-});
-
 const expectedButtons = [
-  '.resource-new', '.resource-new-slideshow', '.resource-open', '.editor-enable',
+  '.resource-new', '.resource-open', '.editor-enable',
   '.resource-save', '.resource-save-as', '.create-version', '.create-immutable', '.resource-memento', '.edit-history',
   '.resource-share', '.resource-reply', '.resource-activities',
   '.robustify-links', '.snapshot-internet-archive', '.generate-feed',
@@ -137,7 +118,8 @@ async function activateOnTab(context, tabId) {
   const [sw] = context.serviceWorkers();
   await sw.evaluate(async (id) => {
     await chrome.scripting.insertCSS({ target: { tabId: id }, files: ['media/css/dokieli.css'] });
-    await chrome.scripting.executeScript({ target: { tabId: id }, files: ['scripts/dokieli.js'] });
+    // The bundle, as the extension injects it; the plain build loads its chunks from its own address
+    await chrome.scripting.executeScript({ target: { tabId: id }, files: ['scripts/dokieli.bundle.js'] });
     await chrome.tabs.sendMessage(id, { action: 'dokieli.activate' });
   }, tabId);
 }
@@ -283,4 +265,20 @@ test('works alongside a page that embeds dokieli', async ({ context }) => {
 
   await sw.evaluate(id => chrome.tabs.sendMessage(id, { action: 'dokieli.menuClick', className: 'resource-open' }), tabId);
   await expect(page.locator('#open-document')).toHaveCount(1);
+});
+
+// The popup's New acts on the page, whose New document dialog offers the other templates too
+test('resource-new opens the new document dialog with a slideshow option', async ({ context }) => {
+  const page = await context.newPage();
+  await page.goto('http://localhost:3000/tests/e2e/browser/html/test.html');
+  await page.waitForLoadState('load');
+
+  const tabId = await getTabId(context, page);
+  await activateOnTab(context, tabId);
+  await expect.poll(() => dokieliState(context, tabId), { timeout: 30000 })
+    .toMatchObject({ hasMenu: true });
+
+  await menuClickViaSw(context, tabId, 'resource-new');
+  await expect(page.locator('#new-document')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#new-document-slideshow')).toHaveCount(1);
 });

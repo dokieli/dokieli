@@ -17,14 +17,24 @@ limitations under the License.
 
 import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
+import { select } from "./utils";
+import { postAnnotation, removeAnnotation, waitUntilIndexed } from "./utils/storage.js";
 
+let annotation;
 
 test.beforeEach(async ({ auth, page }) => {
   await auth.login();
   await page.waitForLoadState("load");
 
+  // Something to be notified about: an annotation on this page, found again after a reload
+  await select(page, "#summary");
+  annotation = await postAnnotation(page, { action: "comment", text: "Notifications test annotation", visibility: "private" });
+  await waitUntilIndexed(page, annotation);
+  await page.reload();
+  await page.waitForFunction(() => !!window.DO?.C?.User?.IRI, null, { timeout: 60000 });
 
-  const documentMenuButton = page.locator("#document-menu button");
+
+  const documentMenuButton = page.locator("#document-menu > button");
   await expect(documentMenuButton).toBeVisible();
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
@@ -39,13 +49,18 @@ test.beforeEach(async ({ auth, page }) => {
   await notificationsBtn.click();
 });
 
+test.afterEach(async ({ page }) => {
+  if (annotation) await removeAnnotation(page, annotation);
+  annotation = null;
+});
+
 test("notifications panels displays notifications", async ({ page }) => {
   const notificationsPanel = page.locator("[id=document-activities]");
   await expect(notificationsPanel).toBeVisible();
-  await page.locator("text=Checking activities").waitFor({ state: "hidden" });
-  const notifications = await page.locator("blockquote");
-  const notificationsCount = await notifications.count();
-  expect(notificationsCount).toBeGreaterThan(0);
+  // Checking reads every annotation the index lists from the storage server
+  await page.locator("text=Checking activities").waitFor({ state: "hidden", timeout: 30000 });
+  // The annotations are shown a moment after the check
+  await expect(page.locator("blockquote").first()).toBeVisible({ timeout: 15000 });
 });
 
 test("notifications panel has no automatically detectable accessibility issues", async ({ page }) => {
@@ -78,7 +93,7 @@ test("notifications panel has no WCAG AAA violations", async ({ page }) => {
 
 
 test("annotations are highlighted in the text", async ({ page }) => {
-  const documentMenuButton = page.locator("#document-menu button");
+  const documentMenuButton = page.locator("#document-menu > button");
   await expect(documentMenuButton).toBeVisible();
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
@@ -93,8 +108,7 @@ test("annotations are highlighted in the text", async ({ page }) => {
   await notificationsBtn.click();
   const notificationsPanel = page.locator("[id=document-activities]");
   await expect(notificationsPanel).toBeVisible();
-  await page.locator("text=Checking activities").waitFor({ state: "hidden" });
-  const annotations = await page.locator("mark");
-  const annotationsCount = await annotations.count();
-  expect(annotationsCount).toBeGreaterThan(0);
+  // Checking reads every annotation the index lists from the storage server
+  await page.locator("text=Checking activities").waitFor({ state: "hidden", timeout: 30000 });
+  await expect(page.locator("mark").first()).toBeVisible({ timeout: 15000 });
 });

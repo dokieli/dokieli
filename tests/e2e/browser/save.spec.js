@@ -16,12 +16,26 @@ limitations under the License.
 */
 
 import { test, expect } from "./fixtures";
+import { fillLocation } from "./utils/storage.js";
 
+
+let copyURL;
 
 test.beforeEach(async ({ auth, page }) => {
   await auth.login();
   await page.waitForLoadState("load");
 
+  // Its own copy of the test document, so saving leaves the shared one as it is
+  copyURL = new URL(`save-${Date.now()}.html`, process.env.TEST_RESOURCE_URL).href;
+  await page.evaluate(async ({ from, to }) => {
+    const html = await (await window.DO.C.Session.authFetch(from, { headers: { accept: "text/html" } })).text();
+    const response = await window.DO.C.Session.authFetch(to, { method: "PUT", headers: { "content-type": "text/html" }, body: html });
+    if (!response.ok) throw new Error(`Copying the test document: ${response.status}`);
+  }, { from: process.env.TEST_RESOURCE_URL, to: copyURL });
+});
+
+test.afterEach(async ({ page }) => {
+  await page.evaluate((url) => window.DO.C.Session.authFetch(url, { method: "DELETE" }).catch(() => {}), copyURL);
 });
 test("saves changes to existing documents", async ({ page }) => {
   await page.waitForLoadState("load");
@@ -40,16 +54,17 @@ test("saves changes to existing documents", async ({ page }) => {
   const urlInput = await openModal.locator(
     'input[id="location-open-document-input"]'
   );
-  await urlInput.fill(process.env.TEST_RESOURCE_URL);
+  await fillLocation(urlInput, copyURL);
 
   const openButton = await openModal.locator('button:has-text("Open")');
   await openButton.click();
 
   const documentContent = page.locator('text="This is a test"');
-  await expect(documentContent).toBeVisible();
+  // Opening fetches the document from the storage server, which can take a while
+  await expect(documentContent).toBeVisible({ timeout: 15000 });
 
   // Toggle author mode
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   await expect(menu).toBeVisible();
   const editButton = await page.locator(".editor-enable");
   await editButton.click();
@@ -68,4 +83,10 @@ test("saves changes to existing documents", async ({ page }) => {
   await saveBtn.click();
   const saveSuccess = page.locator("text=Saved document to");
   await expect(saveSuccess).toBeVisible();
+
+  // What was written: the article describes the document, without the editor's wrapper
+  const saved = await page.evaluate(async (url) => (await window.DO.C.Session.authFetch(url, { headers: { accept: "text/html" } })).text(), copyURL);
+  expect(saved).toContain("This is a test - edited");
+  expect(saved).toMatch(/<article[^>]*\sdatatype="rdf:HTML"[^>]*\sproperty="schema:description"/);
+  expect(saved).not.toContain("ProseMirror");
 });

@@ -20,7 +20,9 @@ import path from "path";
 import { fileURLToPath } from "url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const extensionPath = path.resolve(__dirname, "../../../..");
+// The dokieli checkout under test: served, read for its built script, and loaded as the extension
+export const dokieliDir = path.resolve(__dirname, "../../../..");
+const extensionPath = dokieliDir;
 
 export class ExtensionAuth {
   constructor(context, extensionId, page) {

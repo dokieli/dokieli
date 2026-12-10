@@ -17,7 +17,7 @@ limitations under the License.
 
 import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
-import { select } from "./utils";
+import { select, deleteAnnotation } from "./utils";
 
 
 test.beforeEach(async ({ auth, page }) => {
@@ -27,11 +27,7 @@ test.beforeEach(async ({ auth, page }) => {
 });
 
 async function cleanup(page, comment) {
-  await comment.click();
-  await page.waitForTimeout(1000);
-  await page.locator("button.delete");
-  await page.click("button.delete");
-  await expect(page.locator("sup.ref-annotation")).not.toBeVisible();
+  await deleteAnnotation(page, comment);
 }
 
 test("should be able to comment a resource", async ({ page }) => {
@@ -54,8 +50,9 @@ test("should be able to comment a resource", async ({ page }) => {
   expect(saveButton).toBeVisible();
   await saveButton.click();
 
+  // Posting goes to the storage server, which can take a while
   const comment = page.locator("sup.ref-annotation");
-  await expect(comment).toBeVisible();
+  await expect(comment).toBeVisible({ timeout: 15000 });
   await cleanup(page, comment);
 });
 

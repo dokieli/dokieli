@@ -97,8 +97,8 @@ test.describe("social mode", () => {
       // Skip dropdown triggers, mode toggle, and any other non-action buttons
       if (!buttonName) continue;
 
-      if (buttonName === "share") {
-        // Skipping share because it has a different behavior
+      if (buttonName === "share" || buttonName === "ohyeah") {
+        // Skipping share and ohyeah: they open their own panels, not a toolbar form
         continue;
       }
 
@@ -142,8 +142,8 @@ test.describe("social mode", () => {
       // Skip dropdown triggers, mode toggle, and any other non-action buttons
       if (!buttonName) continue;
 
-      if (buttonName === "share") {
-        // Skipping share because it has a different behavior
+      if (buttonName === "share" || buttonName === "ohyeah") {
+        // Skipping share and ohyeah: they open their own panels, not a toolbar form
         continue;
       }
 
@@ -188,8 +188,8 @@ test.describe("social mode", () => {
       // Skip dropdown triggers, mode toggle, and any other non-action buttons
       if (!buttonName) continue;
 
-      if (buttonName === "share") {
-        // Skipping share because it has a different behavior
+      if (buttonName === "share" || buttonName === "ohyeah") {
+        // Skipping share and ohyeah: they open their own panels, not a toolbar form
         continue;
       }
 
@@ -221,15 +221,20 @@ test.describe("author mode", () => {
     await page.waitForLoadState("load");
 
     // Toggle author mode
-    await page.locator("#document-menu button").click();
+    await page.locator("#document-menu > button").click();
     const menu = page.locator("[id=document-menu]");
     await expect(menu).toBeVisible();
+    // The editor reseeds its content once after opening, which would drop an earlier selection
+    await page.evaluate(() => {
+      window.__editorReady = new Promise((resolve) => window.addEventListener("dokieli:editor-ready", resolve, { once: true }));
+    });
     const editButton = page.locator(".editor-enable");
     await editButton.click();
 
     // Wait for document to be editable
     const documentEditor = page.locator(".ProseMirror");
     await expect(documentEditor).toHaveAttribute("contenteditable", "true");
+    await page.evaluate(() => window.__editorReady);
 
     await select(page, "#summary");
   });
@@ -425,17 +430,16 @@ test.describe("layout", () => {
   });
 
   test("narrowing the window switches to the pinned layout and back", async ({ page }) => {
+    // Both layouts share the toolbar markup, so the layout shows in its size and place
     await page.setViewportSize({ width: 500, height: 800 });
-    await expect(page.locator(".editor-toolbar li.editor-mode-toggle")).toHaveCount(0);
+    await expect.poll(async () => (await page.locator(".editor-toolbar").boundingBox())?.width).toBe(500);
     const pinned = await page.locator(".editor-toolbar").boundingBox();
     expect(pinned.x).toBe(0);
     expect(pinned.width).toBe(500);
     expect(Math.abs(pinned.y + pinned.height - 800)).toBeLessThanOrEqual(1);
 
     await page.setViewportSize({ width: 1280, height: 720 });
-    await expect(page.locator(".editor-toolbar li.editor-mode-toggle")).toHaveCount(1);
-    const floating = await page.locator(".editor-toolbar").boundingBox();
-    expect(floating.width).toBeLessThan(1280);
+    await expect.poll(async () => (await page.locator(".editor-toolbar").boundingBox())?.width).toBeLessThan(1280);
   });
 });
 
