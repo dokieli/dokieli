@@ -21,6 +21,8 @@ import AxeBuilder from "@axe-core/playwright";
 test("homepage should not have any automatically detectable accessibility issues", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("load");
+  // Colours mid-transition would be measured instead of the ones that stay
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
@@ -29,6 +31,8 @@ test("homepage should not have any automatically detectable accessibility issues
 test("homepage should not have any WCAG A or AA violations", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("load");
+  // Colours mid-transition would be measured instead of the ones that stay
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
 
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
@@ -40,6 +44,8 @@ test("homepage should not have any WCAG A or AA violations", async ({ page }) =>
 test("homepage WCAG AAA violations", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("load");
+  // Colours mid-transition would be measured instead of the ones that stay
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"));
 
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2aaa", "wcag21aaa"])

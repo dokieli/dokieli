@@ -16,11 +16,13 @@ limitations under the License.
 */
 
 import { test, expect } from "@playwright/test";
+import { dokieliDir } from "./fixtures/index.js";
+import { clickToolbarMenuItem } from "./utils";
 import path from "path";
 import fs from "fs";
 
 // Cache the script content so it's read once per worker, not once per test
-const localScriptContent = fs.readFileSync(path.resolve("./scripts/dokieli.js"), "utf8");
+const localScriptContent = fs.readFileSync(path.join(dokieliDir, "scripts/dokieli.js"), "utf8");
 
 test.describe("markdown mode toggle on new document", () => {
   test.describe.configure({ timeout: 30000 });
@@ -39,7 +41,8 @@ test.describe("markdown mode toggle on new document", () => {
       });
     });
 
-    await page.goto("/new");
+    // The template parameter starts an article directly, without the "New document" dialog over the editor
+    await page.goto("/new?template=article");
     await page.waitForLoadState("domcontentloaded");
     // Wait for ProseMirror to be ready (auto-started on empty documents)
     await expect(page.locator(".ProseMirror")).toBeVisible({ timeout: 8000 });
@@ -89,9 +92,11 @@ test.describe("markdown mode toggle on new document", () => {
     const editor = page.locator(".ProseMirror");
     await editor.click();
 
-    // Add a bullet list via toolbar
-    await page.locator("#editor-button-ul").click();
+    // Add a bullet list via toolbar, which shows for a selection
     await page.keyboard.type("Item one");
+    await page.keyboard.press("Shift+Home");
+    await clickToolbarMenuItem(page, "plus", "editor.toolbar.item.ul.label");
+    await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Item two");
 
@@ -112,9 +117,8 @@ test.describe("markdown mode toggle on new document", () => {
     const mdBtn = page.locator("#editor-area-toggle .mode-markdown");
     await mdBtn.click();
 
-    // document-editor toolbar should still be visible (in markdown mode)
-    const stubToolbar = page.locator("#document-editor");
-    await expect(stubToolbar).toBeVisible();
+    // The W|MD toggle stays visible in markdown mode
+    await expect(page.locator("#editor-area-toggle")).toBeVisible();
 
     // The toggle is in #editor-area-toggle (standalone, not inside #document-editor)
     const stubMd = page.locator("#editor-area-toggle .mode-markdown");

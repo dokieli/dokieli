@@ -16,6 +16,7 @@ limitations under the License.
 */
 
 import { extensionTest as test, expect } from "./fixtures";
+import { deleteAnnotation } from "./utils";
 
 test.describe.configure({ timeout: 180000 });
 test.beforeEach(({}, testInfo) => testInfo.setTimeout(180000));
@@ -28,6 +29,11 @@ test.beforeEach(async ({ extensionAuth }) => {
 });
 
 test("create annotation, see it in notifications, delete it", async ({ context, page }) => {
+  // dokieli asks before contacting third-party services; this test does not need them
+  await page.addLocatorHandler(page.locator("#origin-consent-prompt"), async (prompt) => {
+    await prompt.locator("button.origin-consent-deny").click();
+  });
+
   const [sw] = context.serviceWorkers();
   const tabId = await sw.evaluate(async (url) => {
     const [t] = await chrome.tabs.query({ url });
@@ -60,7 +66,6 @@ test("create annotation, see it in notifications, delete it", async ({ context, 
   await expect(page.locator("#document-activities")).toBeVisible({ timeout: 10000 });
   await expect(page.locator("#document-activities")).toContainText(noteText, { timeout: 30000 });
 
-  await refLink.click();
-  await page.click("button.delete");
+  await deleteAnnotation(page, refLink, noteText);
   await expect(page.locator("sup.ref-annotation", { hasText: noteText })).toHaveCount(0, { timeout: 10000 });
 });

@@ -17,12 +17,12 @@ limitations under the License.
 
 import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
-import { select } from "./utils";
+import { select, enterAuthorMode } from "./utils";
 
 // The menu is tabbed (Actions / Tools / Settings); buttons in an unselected tab
 // are not clickable.
 async function openMenuTab(page, name) {
-  await page.locator("#document-menu button").first().click();
+  await page.locator("#document-menu > button").first().click();
   await expect(page.locator("[id=document-menu]")).toBeVisible();
   await page.locator(`#document-menu nav a:text-is("${name}")`).click();
 }
@@ -32,7 +32,7 @@ test("menu should not have any automatically detectable accessibility issues", a
   await page.waitForLoadState("load");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
   const results = await new AxeBuilder({ page })
@@ -47,7 +47,7 @@ test("menu should not have any WCAG A or AA violations", async ({ page }) => {
   await page.waitForLoadState("load");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
   const results = await new AxeBuilder({ page })
@@ -63,7 +63,7 @@ test("menu WCAG AAA violations", async ({ page }) => {
   await page.waitForLoadState("load");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   const results = await new AxeBuilder({ page })
     .include("#document-menu")
@@ -81,7 +81,7 @@ test("clicking on the menu button displays menu", async ({ page }) => {
   await page.waitForLoadState("load");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 });
@@ -93,7 +93,7 @@ test("clicking on the sign in button displays sign in modal", async ({
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
   const signinbtn = page.locator("[class=signin-user]");
@@ -109,7 +109,7 @@ test("clicking on the reply button displays reply modal", async ({
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 
@@ -126,7 +126,7 @@ test("clicking on the new button displays creates new document", async ({
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 
@@ -148,7 +148,7 @@ test("clicking on the open button displays open document modal", async ({
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 
@@ -165,7 +165,7 @@ test("clicking on the save-as button displays save-as modal", async ({
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 
@@ -188,7 +188,7 @@ test("clicking on the memento button displays memento modal", async ({
   await page.goto("/tests/e2e/browser/html/memento.html");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 
@@ -220,10 +220,19 @@ test("clicking on the robustify links button displays robustify links modal", as
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 
+  // Robustify links works in edit mode, from the menu's Advanced group
+  await enterAuthorMode(page);
+  if (!(await menu.isVisible())) {
+    await page.locator("#document-menu > button").click();
+  }
+  const advanced = page.locator("#menu-group-advanced");
+  if (!(await advanced.evaluate((details) => details.open))) {
+    await advanced.locator("> summary").click();
+  }
   const robustifyLinksBtw = page.locator("[class=robustify-links]");
   await robustifyLinksBtw.click();
   const robustifyLinksModal = page.locator("[id=robustify-links]");
@@ -237,7 +246,7 @@ test("clicking on the edit button button enables author mode", async ({
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 
@@ -269,7 +278,7 @@ test("clicking on the embed button embed data modal", async ({
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 

@@ -17,7 +17,7 @@ limitations under the License.
 
 import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
-import { select } from "./utils";
+import { select, enterAuthorMode, clickToolbarMenuItem, openMoreOptions } from "./utils";
 
 
 test.beforeEach(async ({ auth, page }) => {
@@ -31,17 +31,19 @@ test.beforeEach(async ({ auth, page }) => {
 
   await page.waitForSelector("button.signout-user");
   await expect(page.locator("button.signout-user")).toBeVisible();
-  const editButton = page.locator(".editor-enable");
-  await editButton.click();
+  await enterAuthorMode(page);
 
   await select(page, "#summary");
-  const citationButton = page.locator('[id="editor-button-citation"]');
-  await citationButton.click();
-  await expect(page.locator("textarea#citation-content")).toBeVisible();
+  await clickToolbarMenuItem(page, "meta", "editor.toolbar.item.citation.label");
+  await expect(page.locator("#editor-form-citation")).toBeVisible();
 });
 
 test("should be able to add a citation with a URL", async ({ page }) => {
 
+  // A citation is a URL and how it is referenced; the note is under "More options"
+  await page.fill("#citation-url", "https://example.org/");
+  await page.check("#ref-footnote");
+  await openMoreOptions(page, "#citation-content");
   await page.fill("textarea#citation-content", "This is a citation");
   const saveButton = page.getByRole("button", { name: "Save" });
   expect(saveButton).toBeVisible();

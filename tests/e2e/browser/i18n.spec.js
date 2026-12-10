@@ -15,15 +15,15 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import { test, expect } from "./fixtures";
-import { select } from "./utils";
+import { test, expect, Auth } from "./fixtures";
+import { select, openMenuTab, openMoreOptions } from "./utils";
 
 
 test("language switching updates visible strings", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator('[id="document-menu"]')).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator('[id="document-menu"]');
   await expect(menu).toBeVisible();
   
@@ -62,7 +62,6 @@ test("language switching updates visible strings", async ({ page }) => {
     { selector: '[data-i18n="menu.signin.button"]', expectedText: "Sign in" },
     { selector: '[data-i18n="menu.source.button"]', expectedText: "Source" },
     { selector: '[data-i18n="menu.memento.button"]', expectedText: "Memento" },
-    { selector: '[data-i18n="menu.messages.button"]', expectedText: "Messages" },
     { selector: '[data-i18n="menu.print.button"]', expectedText: "Print" },
     { selector: '[data-i18n="menu.reply.button"]', expectedText: "Reply" },
     { selector: '[data-i18n="menu.version.button"]', expectedText: "Version" },
@@ -87,7 +86,6 @@ test("language switching updates visible strings", async ({ page }) => {
     { selector: '[data-i18n="menu.signin.button"]', expectedText: "Iniciar sesión" },
     { selector: '[data-i18n="menu.source.button"]', expectedText: "Fuente" },
     { selector: '[data-i18n="menu.memento.button"]', expectedText: "Memento" },
-    { selector: '[data-i18n="menu.messages.button"]', expectedText: "Mensajes" },
     { selector: '[data-i18n="menu.print.button"]', expectedText: "Imprimir" },
     { selector: '[data-i18n="menu.reply.button"]', expectedText: "Responder" },
     { selector: '[data-i18n="menu.version.button"]', expectedText: "Versión" },
@@ -112,7 +110,6 @@ test("language switching updates visible strings", async ({ page }) => {
   //   { selector: '[data-i18n="menu.signin.button"]', expectedText: "Se connecter" },
   //   { selector: '[data-i18n="menu.source.button"]', expectedText: "Source" },
   //   { selector: '[data-i18n="menu.memento.button"]', expectedText: "Memento" },
-  //   { selector: '[data-i18n="menu.messages.button"]', expectedText: "Messages" },
   //   { selector: '[data-i18n="menu.print.button"]', expectedText: "Imprimer" },
   //   { selector: '[data-i18n="menu.reply.button"]', expectedText: "Répondre" },
   //   { selector: '[data-i18n="menu.version.button"]', expectedText: "Version" },
@@ -125,6 +122,7 @@ test("language switching updates visible strings", async ({ page }) => {
   }
 
   // Switch to Spanish
+  await openMenuTab(page, "settings");
   await page.selectOption('#ui-language-select', 'es');
   for (const { selector, expectedText } of nodeSelectorsEs) {
     const node = page.locator(selector);
@@ -143,7 +141,7 @@ test("aside opens up in the selected language", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
   
@@ -154,6 +152,7 @@ test("aside opens up in the selected language", async ({ page }) => {
   await expect(shareDialog).toBeVisible();
   await expect(shareDialog).toContainText('Copy URL to clipboard');
 
+  await openMenuTab(page, "settings");
   await page.selectOption('#ui-language-select', 'es');
   await expect(shareDialog).toContainText('Copiar URL al portapapeles');
 });
@@ -166,6 +165,7 @@ test("comment popup uses UI language for content by default", async ({ page }) =
   
   await expect(page.locator("#comment-language")).toHaveValue("en-GB");
 
+  await openMoreOptions(page, "#comment-language");
   await page.selectOption("#comment-language", "ar");
 
   await expect(page.locator("#comment-language")).toHaveValue("ar");
@@ -179,48 +179,65 @@ test("comment popup correctly switches to Arabic and sets dir to auto", async ({
   await commentButton.click();
   await expect(page.locator("textarea#comment-content")).toBeVisible();
 
+  await openMoreOptions(page, "#comment-language");
   await page.selectOption("#comment-language", "ar");
 
   const dir = await page.getAttribute("textarea#comment-content", "dir");
   expect(dir).toBe("auto");
 });
 
-test("preferred language from user profile is used", async ({ page, auth }) => {
-  test.setTimeout(60_000);
-  await auth.login();
-  await page.waitForLoadState("load");
+test("preferred language from user profile is used", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const profile = process.env.WEBID.split("#")[0];
+  const language = `\n<${process.env.WEBID}> <http://schema.org/knowsLanguage> "es".\n`;
 
+  const context = await browser.newContext();
+  try {
+    await context.route(profile, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      if (!/turtle/.test(response.headers()["content-type"] || "")) return route.fulfill({ response });
+      const body = await response.text();
+      const list = /(solid:preferredLanguages|<http:\/\/www\.w3\.org\/ns\/solid\/terms#preferredLanguages>)\s*\([^)]*\)/;
+      await route.fulfill({ response, body: list.test(body) ? body.replace(list, '$1 ( "es" )') : body + language });
+    });
 
-  await expect(page.locator("[id=document-menu]")).not.toBeVisible();
+    const fresh = await context.newPage();
+    await new Auth(fresh).login();
 
-  await page.locator("#document-menu button").click();
-  const menu = page.locator("[id=document-menu]");
-  await expect(menu).toBeVisible();
-
-  await expect(page.locator("#ui-language-select")).toHaveValue("es");
-})
+    await fresh.locator("#document-menu > button").click();
+    await expect(fresh.locator("[id=document-menu]")).toBeVisible();
+    await expect(fresh.locator("#ui-language-select")).toHaveValue("es");
+  }
+  finally {
+    await context.close();
+  }
+});
 
 test("info opens up in the selected language", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[id=document-menu]")).not.toBeVisible();
 
-  await page.locator("#document-menu button").click();
+  await page.locator("#document-menu > button").click();
   const menu = page.locator("[id=document-menu]");
   await expect(menu).toBeVisible();
 
+  await openMenuTab(page, "settings");
   await page.selectOption('#ui-language-select', 'es');
-  
+
+  await openMenuTab(page, "actions");
   const shareButton = await page.locator(".resource-share");
-  shareButton.click();
+  await shareButton.click();
 
   const shareDialog = await page.locator("#share-resource");
   await expect(shareDialog).toBeVisible();
  
   const infoButton = await page.locator('#share-resource button[rel="rel:help"]');
   const resourceUrl = await infoButton.getAttribute('resource');
-  expect(resourceUrl).toBe('https://dokie.li/es/docs#feature-share');
+  // Served locally, the docs sit next to dokieli's files instead of on dokie.li
+  expect(resourceUrl).toMatch(/\/es\/docs(\.html)?#feature-share$/);
   await infoButton.click();
   
-  await expect(shareDialog).toContainText('Acerca de Compartir');
+  await expect(shareDialog).toContainText('Compartir permite notificar');
   await page.waitForTimeout(3000);
 });

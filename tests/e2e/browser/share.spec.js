@@ -17,6 +17,7 @@ limitations under the License.
 
 import { test, expect } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
+import { fillLocation } from "./utils/storage.js";
 
 
 test.beforeEach(async ({ auth, page }) => {
@@ -40,13 +41,14 @@ test.beforeEach(async ({ auth, page }) => {
   const urlInput = await openModal.locator(
     'input[id="location-open-document-input"]'
   );
-  await urlInput.fill(process.env.TEST_RESOURCE_URL);
+  await fillLocation(urlInput, process.env.TEST_RESOURCE_URL);
 
   const openButton = await openModal.locator('button:has-text("Open")');
   await openButton.click();
 
   const documentContent = page.locator('text="This is a test"');
-  await expect(documentContent).toBeVisible();
+  // Opening fetches the document from the storage server, which can take a while
+  await expect(documentContent).toBeVisible({ timeout: 15000 });
 
   // open share modal
   await page.locator("#document-menu > button").click();
@@ -57,9 +59,12 @@ test.beforeEach(async ({ auth, page }) => {
   await expect(shareModal).toBeVisible();
 });
 test("document can be shared with user's contacts", async ({ page }) => {
+  // The account is not listed among its own contacts; npm run setup adds SHARE_CONTACT
+  test.skip(!process.env.SHARE_CONTACT, "Set SHARE_CONTACT in .env and run npm run setup");
   const shareModal = page.locator("[id=share-resource]");
   const contacts = await shareModal.locator('[id="share-resource-contacts"]');
-  expect(await contacts.locator("li").count()).toBeGreaterThan(0);
+  // Contacts are listed once their profiles are fetched
+  await expect(contacts.locator("li").first()).toBeVisible({ timeout: 30000 });
 
   // select first contact
   const firstContact = await contacts.locator("li").first().locator("input");

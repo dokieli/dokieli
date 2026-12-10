@@ -26,7 +26,7 @@ test.describe("author mode", () => {
     await page.waitForLoadState("load");
 
     // Toggle author mode
-    await page.locator("#document-menu button").click();
+    await page.locator("#document-menu > button").click();
     const menu = page.locator("[id=document-menu]");
     await expect(menu).toBeVisible();
     const editButton = page.locator(".editor-enable");
