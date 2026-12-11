@@ -10465,6 +10465,10 @@ body.do-workspace #documents-list li > span:last-child > span:last-child:not(:fi
 
 body.do-workspace #continue-writing li > span:last-child:has(> span:last-child:not(:first-child)),
 body.do-workspace #documents-list li > span:last-child:has(> span:last-child:not(:first-child)) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.3em;
   white-space: nowrap;
 }
 
