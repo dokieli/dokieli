@@ -198,7 +198,6 @@ async function setInboxAccess(inbox, controllers) {
   const aclURL = new URL(aclLink, inbox).href;
   const agents = controllers.map(agent => `<${agent}>`).join(', ');
   const acl = `@prefix acl: <http://www.w3.org/ns/auth/acl#>.
-@prefix foaf: <http://xmlns.com/foaf/0.1/>.
 
 <#controllers>
   a acl:Authorization;
@@ -207,9 +206,9 @@ async function setInboxAccess(inbox, controllers) {
   acl:default <${inbox}>;
   acl:mode acl:Read, acl:Write, acl:Control.
 
-<#public>
+<#authenticated>
   a acl:Authorization;
-  acl:agentClass foaf:Agent;
+  acl:agentClass acl:AuthenticatedAgent;
   acl:accessTo <${inbox}>;
   acl:mode acl:Append.
 `;
