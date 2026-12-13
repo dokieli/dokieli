@@ -21,7 +21,7 @@ import Config from './config.js';
 import { init } from './init.js';
 import { showUserIdentityInput } from './auth.js';
 import { getDocumentContentNode } from './utils/html.js';
-import { showDocumentMenu } from './dialog.js';
+import { showDocumentMenu, handleDocumentDoClick } from './dialog.js';
 import { updateUILanguage } from './actions.js';
 import { getButtonStates } from './ui/buttons.js';
 import { saveUserNameWithMessage } from './profile.js';
@@ -67,6 +67,10 @@ Object.assign(DO.U, {
     b.className = className;
     b.type = 'button';
     wrapper.appendChild(b);
+    wrapper.addEventListener('click', e => {
+      e.stopPropagation();
+      handleDocumentDoClick(e);
+    });
     document.body.appendChild(wrapper);
     b.click();
     wrapper.remove();

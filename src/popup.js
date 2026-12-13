@@ -62,6 +62,8 @@ async function renderUserInfo() {
   } else {
     node.setHTMLUnsafe(domSanitize(Config.Button.Menu.SignIn));
   }
+
+  showPageUnavailable();
 }
 
 async function getActiveTab() {
@@ -69,17 +71,29 @@ async function getActiveTab() {
   return tabs[0];
 }
 
-async function activateOnActiveTab() {
-  const tab = await getActiveTab();
-  if (!tab?.id || !tab.url) return;
-  if (/^(chrome|about|edge|brave|moz-extension|chrome-extension):/.test(tab.url)) return;
+async function getTabStatus(tab) {
+  if (!tab?.id) return null;
 
   try {
-    const status = await WebExtension.tabs.sendMessage(tab.id, { action: 'dokieli.status' });
-    if (status?.loaded) return;
+    return await WebExtension.tabs.sendMessage(tab.id, { action: 'dokieli.status' });
+  } catch {}
+
+  try {
+    await WebExtension.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ['extension-content-script.js'],
+    });
+    return await WebExtension.tabs.sendMessage(tab.id, { action: 'dokieli.status' });
   } catch {
-    return;
+    return null;
   }
+}
+
+async function activateOnActiveTab() {
+  const tab = await getActiveTab();
+  const status = await getTabStatus(tab);
+  if (!status) return false;
+  if (status.loaded) return true;
 
   try {
     await WebExtension.scripting.insertCSS({
@@ -93,6 +107,24 @@ async function activateOnActiveTab() {
     await WebExtension.tabs.sendMessage(tab.id, { action: 'dokieli.activate' });
   } catch (e) {
     console.warn(e);
+    return false;
+  }
+
+  return true;
+}
+
+let pageUnavailable = false;
+
+function showPageUnavailable() {
+  if (!pageUnavailable) return;
+
+  document.querySelectorAll('#document-do button, #document-tools button, #user-info button.signin-user').forEach(button => {
+    button.disabled = true;
+  });
+
+  const userInfo = document.getElementById('user-info');
+  if (userInfo && !document.querySelector('#document-menu > p.warning')) {
+    userInfo.insertAdjacentHTML('afterend', domSanitize(`<p class="warning" data-i18n="menu.page-unavailable.p">${i18next.t('menu.page-unavailable.p.textContent')}</p>`));
   }
 }
 
@@ -210,7 +242,7 @@ function initLanguageHandler() {
     await setLanguage(lang);
     initButtons();
     renderMenu();
-    renderUserInfo();
+    await renderUserInfo();
 
     try {
       const tab = await getActiveTab();
@@ -261,8 +293,13 @@ async function init() {
   initMenuActions();
   renderUserInfo();
 
-  await activateOnActiveTab();
-  applyButtonStates();
+  if (await activateOnActiveTab()) {
+    applyButtonStates();
+  }
+  else {
+    pageUnavailable = true;
+    showPageUnavailable();
+  }
 }
 
 document.addEventListener('DOMContentLoaded', init);

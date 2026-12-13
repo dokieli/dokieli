@@ -1103,6 +1103,7 @@
   "menu.keys.import-button.title": "Restaurar claves desde un archivo que descargaste antes",
   "menu.keys.unlock-button.textContent": "Desbloquear claves",
   "menu.encryption.ready-button.textContent": "Claves de cifrado listas",
+  "menu.page-unavailable.p.textContent": "dokieli no puede ejecutarse en esta página. Abre una página web para usar estas acciones.",
   "menu.permissions.button.textContent": "Permisos",
   "menu.permissions.button.title": "Revisar quién puede acceder a este documento",
   "menu.signing.ready-button.textContent": "Claves de firma listas",

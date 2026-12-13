@@ -60,6 +60,7 @@ import { lazyImport } from './utils/lazy.js';
 import { setupResourceBrowser, attachBrowseStoragePopup } from './ui/resourceBrowser.js';
 import { buttonSubscribeNotificationChannel, getCommunicationOptions } from './ui/notificationChannels.js';
 import { csvStringToJson, jsonToHtmlTableString } from './csv.js';
+import { isPageMenuEvent } from './events.js';
 import { restoreYjsContent, addYjsVersion, getYjsVersions, getYjsVersionsFromIDB, getCurrentVersionKey, onYjsVersionsChanged } from "./editor/editor.js";
 import { rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, hasUploadTarget, resolveAuthenticatedImages, offerToSave } from "./editor/utils/imageAssets.js";
 import { createKeystore, unlockKeystore, isUnlocked, getSessionKid, getSessionPublicKey, hasKeystore, publishPublicKeyToProfile, getAgentEncryptionKey, exportKeyDocument, exportKeyDocuments, exportKeyPair, importKeyDocuments, importPrivateKeyPEM, verifyPassphrase, hasAnyKeys, listKeys, KEY_AGREEMENT, ASSERTION } from './keystore.js';
@@ -581,205 +582,210 @@ export function initDocumentDoEvents() {
   documentDoClickInitialized = true;
 
   document.addEventListener('click', e => {
-    if (e.target.closest('.resource-share')) {
-      shareResource(e);
-    }
+    if (isPageMenuEvent(e)) return;
+    handleDocumentDoClick(e);
+  });
+}
 
-    if (e.target.closest('.resource-permissions')) {
-      showResourcePermissions(e);
-    }
+export function handleDocumentDoClick(e) {
+  if (e.target.closest('.resource-share')) {
+    shareResource(e);
+  }
 
-    if (e.target.closest('.resource-reply')) {
-      replyToResource(e);
-    }
+  if (e.target.closest('.resource-permissions')) {
+    showResourcePermissions(e);
+  }
 
-    var b;
+  if (e.target.closest('.resource-reply')) {
+    replyToResource(e);
+  }
 
-    b = e.target.closest('button.editor-disable');
+  var b;
 
+  b = e.target.closest('button.editor-disable');
+
+  if (b && b.isConnected) {
+    b.outerHTML = Config.Button.Menu.EditEnable;
+    hideDocumentMenu();
+    Config.Editor.toggleEditor('social');
+
+    disableAutoSave(Config.DocumentURL, {'method': 'IndexedDB', saveSnapshot: true });
+  }
+  else {
+    b = e.target.closest('button.editor-enable');
     if (b && b.isConnected) {
-      b.outerHTML = Config.Button.Menu.EditEnable;
-      hideDocumentMenu();
-      Config.Editor.toggleEditor('social');
-
-      disableAutoSave(Config.DocumentURL, {'method': 'IndexedDB', saveSnapshot: true });
-    }
-    else {
-      b = e.target.closest('button.editor-enable');
-      if (b && b.isConnected) {
-        if (editNotAllowed()) {
-          hideDocumentMenu();
-          showEditNotAllowed();
-        }
-        else {
-          b.outerHTML = Config.Button.Menu.EditDisable;
-          hideDocumentMenu();
-          Config.Editor.toggleEditor('author');
-
-          enableAutoSave(Config.DocumentURL, {'method': 'IndexedDB'});
-        }
-      }
-    }
-
-    const setDocumentEncrypt = async (value) => {
-      Config.User.Keys.Encryption.DocumentEncrypt = value;
-      refreshEncryptToggle();
-      if (value) {
-        await ensureEncryptedDocumentACL().catch(e => console.warn('dokieli: could not restrict access on encrypted document', e));
-      }
-
-      // The stored copy should match the toggle, so write it now rather than waiting for a save
-      const documentURL = Config.DocumentURL;
-      if (navigator.onLine && Config.DocumentAction !== 'new' && isHttpOrHttpsProtocol(documentURL) && accessModePossiblyAllowed(documentURL, 'write')) {
-        try {
-          await updateMutableResource(documentURL);
-          await markLocalSnapshotPublished(documentURL);
-        }
-        catch (e) {
-          // The toggle was optimistic; the stored copy is still the other way
-          console.warn('dokieli: could not save the document after changing encryption', e);
-          Config.User.Keys.Encryption.DocumentEncrypt = !value;
-          refreshEncryptToggle();
-        }
-      }
-    };
-
-    b = e.target.closest('button.encrypt-enable');
-    if (b && b.isConnected) {
-      if (isUnlocked()) {
-        setDocumentEncrypt(true);
+      if (editNotAllowed()) {
+        hideDocumentMenu();
+        showEditNotAllowed();
       }
       else {
-        hasKeystore().then(exists => {
-          exists
-            ? showEncryptionUnlock(() => setDocumentEncrypt(true))
-            : showEncryptionSetup(() => setDocumentEncrypt(true));
-        });
+        b.outerHTML = Config.Button.Menu.EditDisable;
+        hideDocumentMenu();
+        Config.Editor.toggleEditor('author');
+
+        enableAutoSave(Config.DocumentURL, {'method': 'IndexedDB'});
       }
+    }
+  }
+
+  const setDocumentEncrypt = async (value) => {
+    Config.User.Keys.Encryption.DocumentEncrypt = value;
+    refreshEncryptToggle();
+    if (value) {
+      await ensureEncryptedDocumentACL().catch(e => console.warn('dokieli: could not restrict access on encrypted document', e));
+    }
+
+    // The stored copy should match the toggle, so write it now rather than waiting for a save
+    const documentURL = Config.DocumentURL;
+    if (navigator.onLine && Config.DocumentAction !== 'new' && isHttpOrHttpsProtocol(documentURL) && accessModePossiblyAllowed(documentURL, 'write')) {
+      try {
+        await updateMutableResource(documentURL);
+        await markLocalSnapshotPublished(documentURL);
+      }
+      catch (e) {
+        // The toggle was optimistic; the stored copy is still the other way
+        console.warn('dokieli: could not save the document after changing encryption', e);
+        Config.User.Keys.Encryption.DocumentEncrypt = !value;
+        refreshEncryptToggle();
+      }
+    }
+  };
+
+  b = e.target.closest('button.encrypt-enable');
+  if (b && b.isConnected) {
+    if (isUnlocked()) {
+      setDocumentEncrypt(true);
     }
     else {
-      b = e.target.closest('button.encrypt-disable');
-      if (b && b.isConnected) {
-        setDocumentEncrypt(false);
-      }
+      hasKeystore().then(exists => {
+        exists
+          ? showEncryptionUnlock(() => setDocumentEncrypt(true))
+          : showEncryptionSetup(() => setDocumentEncrypt(true));
+      });
     }
-
-    if (e.target.closest('.resource-activities')) {
-      showActivitiesPanel(e);
+  }
+  else {
+    b = e.target.closest('button.encrypt-disable');
+    if (b && b.isConnected) {
+      setDocumentEncrypt(false);
     }
+  }
 
-    if (e.target.closest('.resource-new')) {
-      showNewDocument(e);
+  if (e.target.closest('.resource-activities')) {
+    showActivitiesPanel(e);
+  }
+
+  if (e.target.closest('.resource-new')) {
+    showNewDocument(e);
+  }
+
+  if (e.target.closest('.resource-new-slide')) {
+    addSlide(e);
+  }
+
+  if (e.target.closest('.resource-open')) {
+    openDocument(e);
+  }
+
+  if (e.target.closest('.resource-source')) {
+    viewSource(e);
+  }
+
+  if (e.target.closest('.resource-native-style')) {
+    initCurrentStylesheet({ target: { textContent: '' } });
+  }
+
+  if (e.target.closest('.resource-edit-custom-style')) {
+    editCustomStylesheet(e);
+  }
+
+  const stylesheetBtn = e.target.closest('#document-views button:not([class~="resource-visualise"]):not([class~="resource-edit-custom-style"]):not([class~="resource-native-style"])');
+  if (stylesheetBtn) {
+    initCurrentStylesheet(e);
+  }
+
+  if (e.target.closest('.resource-markdown')) {
+    toggleMarkdownMode(e);
+  }
+
+  if (e.target.closest('.embed-data-meta')) {
+    showEmbedData(e);
+  }
+
+  if (e.target.closest('.resource-save')){
+    exitSingleBeforeSerialize();
+    resourceSave(e);
+  }
+
+  if (e.target.closest('.resource-save-as')) {
+    exitSingleBeforeSerialize();
+    saveAsDocument(e);
+  }
+
+  if (e.target.closest('.resource-memento')) {
+    mementoDocument(e);
+  }
+
+  if (e.target.closest('.create-version') ||
+      e.target.closest('.create-immutable')) {
+    exitSingleBeforeSerialize();
+    resourceSave(e);
+  }
+
+  if (e.target.closest('.edit-history')) {
+    showEditHistory();
+  }
+
+  if (e.target.closest('.export-as-html')) {
+    exitSingleBeforeSerialize();
+
+    const documentOptions = {
+      ...Config.DOMProcessing,
+      format: true,
+      sanitize: true,
+      normalize: true
+    };
+
+    var options = {
+      subjectURI: Config.DocumentURL,
+      mediaType: 'text/html',
+      filenameExtension: '.html'
     }
+    exportAsDocument(getDocument(null, documentOptions), options);
+  }
 
-    if (e.target.closest('.resource-new-slide')) {
-      addSlide(e);
-    }
+  if (e.target.closest('.robustify-links')){
+    showRobustLinks(e);
+  }
 
-    if (e.target.closest('.resource-open')) {
-      openDocument(e);
-    }
+  if (e.target.closest('.snapshot-internet-archive')){
+    // snapshotAtEndpoint(e, Config.DocumentURL, 'https://pragma.archivelab.org/', '', {'contentType': 'application/json'});
+    snapshotAtEndpoint(e, Config.DocumentURL, 'https://web.archive.org/save/', '', {'Accept': '*/*', 'showActionMessage': true }).catch(() => {});
+  }
 
-    if (e.target.closest('.resource-source')) {
-      viewSource(e);
-    }
+  if (e.target.closest('.generate-feed')) {
+    generateFeed(e);
+  }
 
-    if (e.target.closest('.resource-native-style')) {
-      initCurrentStylesheet({ target: { textContent: '' } });
-    }
+  if (e.target.closest('.resource-ohyeah')) {
+    hideDocumentMenu(e);
+    lazyImport(() => import(/* webpackChunkName: "ohyeah" */ './ohyeah.js'))
+      .then(({ showOhYeahDocument }) => showOhYeahDocument());
+  }
 
-    if (e.target.closest('.resource-edit-custom-style')) {
-      editCustomStylesheet(e);
-    }
+  if (e.target.closest('.resource-print')) {
+    exitSingleBeforeSerialize();
+    window.print();
+    return false;
+  }
 
-    const stylesheetBtn = e.target.closest('#document-views button:not([class~="resource-visualise"]):not([class~="resource-edit-custom-style"]):not([class~="resource-native-style"])');
-    if (stylesheetBtn) {
-      initCurrentStylesheet(e);
-    }
+  if (e.target.closest('.resource-delete')){
+    resourceDelete(e, Config.DocumentURL);
+  }
 
-    if (e.target.closest('.resource-markdown')) {
-      toggleMarkdownMode(e);
-    }
-
-    if (e.target.closest('.embed-data-meta')) {
-      showEmbedData(e);
-    }
-
-    if (e.target.closest('.resource-save')){
-      exitSingleBeforeSerialize();
-      resourceSave(e);
-    }
-
-    if (e.target.closest('.resource-save-as')) {
-      exitSingleBeforeSerialize();
-      saveAsDocument(e);
-    }
-
-    if (e.target.closest('.resource-memento')) {
-      mementoDocument(e);
-    }
-
-    if (e.target.closest('.create-version') ||
-        e.target.closest('.create-immutable')) {
-      exitSingleBeforeSerialize();
-      resourceSave(e);
-    }
-
-    if (e.target.closest('.edit-history')) {
-      showEditHistory();
-    }
-
-    if (e.target.closest('.export-as-html')) {
-      exitSingleBeforeSerialize();
-
-      const documentOptions = {
-        ...Config.DOMProcessing,
-        format: true,
-        sanitize: true,
-        normalize: true
-      };
-
-      var options = {
-        subjectURI: Config.DocumentURL,
-        mediaType: 'text/html',
-        filenameExtension: '.html'
-      }
-      exportAsDocument(getDocument(null, documentOptions), options);
-    }
-
-    if (e.target.closest('.robustify-links')){
-      showRobustLinks(e);
-    }
-
-    if (e.target.closest('.snapshot-internet-archive')){
-      // snapshotAtEndpoint(e, Config.DocumentURL, 'https://pragma.archivelab.org/', '', {'contentType': 'application/json'});
-      snapshotAtEndpoint(e, Config.DocumentURL, 'https://web.archive.org/save/', '', {'Accept': '*/*', 'showActionMessage': true }).catch(() => {});
-    }
-
-    if (e.target.closest('.generate-feed')) {
-      generateFeed(e);
-    }
-
-    if (e.target.closest('.resource-ohyeah')) {
-      hideDocumentMenu(e);
-      lazyImport(() => import(/* webpackChunkName: "ohyeah" */ './ohyeah.js'))
-        .then(({ showOhYeahDocument }) => showOhYeahDocument());
-    }
-
-    if (e.target.closest('.resource-print')) {
-      exitSingleBeforeSerialize();
-      window.print();
-      return false;
-    }
-
-    if (e.target.closest('.resource-delete')){
-      resourceDelete(e, Config.DocumentURL);
-    }
-
-    if (e.target.closest('.document-info')) {
-      showDocumentInfo(e);
-    }
-  });
+  if (e.target.closest('.document-info')) {
+    showDocumentInfo(e);
+  }
 }
 
 export function showViews(node) {

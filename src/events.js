@@ -45,6 +45,10 @@ function rebaseDescriptionLinks(html, base) {
   return template.innerHTML;
 }
 
+export function isPageMenuEvent(e) {
+  return !!Config.HideInPageMenu && !!e.target.closest('#document-menu');
+}
+
 export function emitDocEvent(name, detail = {}) {
   document.dispatchEvent(new CustomEvent(`dokieli:${name}`, {
     bubbles: true,
@@ -65,7 +69,7 @@ export function eventButtonClose() {
 export function eventButtonSignIn() {
   document.addEventListener('click', e => {
     var button = e.target.closest('button.signin-user');
-    if (button) {
+    if (button && !isPageMenuEvent(e)) {
       button.disabled = true;
       showUserIdentityInput();
     }
@@ -75,7 +79,7 @@ export function eventButtonSignIn() {
 export function eventButtonSignOut() {
   document.addEventListener('click', async (e) => {
     var button = e.target.closest('button.signout-user');
-    if (button) {
+    if (button && !isPageMenuEvent(e)) {
       button.disabled = true;
       await signOut();
       var userInfo = document.getElementById('user-info');

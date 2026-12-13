@@ -249,3 +249,38 @@ for (const { className, selector } of dialogActions) {
     await expect(page.locator(selector)).toBeVisible({ timeout: 10000 });
   });
 }
+
+test('works alongside a page that embeds dokieli', async ({ context }) => {
+  let [sw] = context.serviceWorkers();
+  if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 15000 });
+
+  const page = await context.newPage();
+  await page.goto('http://localhost:3000/');
+  await expect(page.locator('#document-menu button.show:not(.do-loading)')).toBeVisible({ timeout: 30000 });
+
+  const tabId = await sw.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    return tabs.find(t => t.url === 'http://localhost:3000/').id;
+  });
+
+  await sw.evaluate(async (id) => {
+    await chrome.scripting.insertCSS({ target: { tabId: id }, files: ['media/css/dokieli.css'] });
+    await chrome.scripting.executeScript({ target: { tabId: id }, files: ['scripts/dokieli.bundle.js'] });
+    await chrome.tabs.sendMessage(id, { action: 'dokieli.activate' });
+  }, tabId);
+
+  await expect.poll(() => sw.evaluate(id => chrome.tabs.sendMessage(id, { action: 'dokieli.status' }), tabId), { timeout: 15000 })
+    .toMatchObject({ injected: true, loaded: true });
+  await page.waitForTimeout(2000);
+  await expect(page.locator('#document-menu')).toHaveCount(1);
+
+  await page.click('#document-menu button.show.do-menu');
+  await expect(page.locator('#document-menu.on #document-do')).toBeVisible();
+  await page.click('#document-menu button.resource-open');
+  await expect(page.locator('#open-document')).toHaveCount(1);
+  await page.click('#open-document button.close');
+  await expect(page.locator('#open-document')).toHaveCount(0);
+
+  await sw.evaluate(id => chrome.tabs.sendMessage(id, { action: 'dokieli.menuClick', className: 'resource-open' }), tabId);
+  await expect(page.locator('#open-document')).toHaveCount(1);
+});

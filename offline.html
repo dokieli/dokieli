@@ -25,7 +25,11 @@
 
         const idb = await new Promise((resolve) => {
           const request = indexedDB.open('dokieli');
-          request.onsuccess = () => resolve(request.result);
+          request.onupgradeneeded = () => request.result.createObjectStore('keyval');
+          request.onsuccess = () => {
+            request.result.onversionchange = () => request.result.close();
+            resolve(request.result);
+          };
           request.onerror = () => resolve(null);
         });
 

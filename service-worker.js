@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dokieli-app-cache-v9';
+const CACHE_NAME = 'dokieli-app-cache-v10';
 
 const OFFLINE_SHELL = '/offline.html';
 

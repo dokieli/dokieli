@@ -15,34 +15,59 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import { get as idbGet, set as idbSet, del as idbDel, entries as idbEntries, createStore as idbCreateStore } from 'idb-keyval';
+import { get as idbGet, set as idbSet, del as idbDel, entries as idbEntries } from 'idb-keyval';
 
 // Named database to avoid colliding with idb-keyval's default store.
 const DB_NAME = 'dokieli';
 const STORE_NAME = 'keyval';
-let store = idbCreateStore(DB_NAME, STORE_NAME);
+const store = createStore();
 
-// If the DB was partially cleared (store missing), delete it and rebuild.
-function idbRebuildStore() {
-  return new Promise(resolve => {
-    const req = indexedDB.deleteDatabase(DB_NAME);
-    req.onsuccess = req.onerror = () => {
-      store = idbCreateStore(DB_NAME, STORE_NAME);
-      resolve();
+function openDatabase(version) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, version);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains(STORE_NAME)) {
+        request.result.createObjectStore(STORE_NAME);
+      }
     };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
   });
 }
-async function get(key) {
-  try { return await idbGet(key, store); }
-  catch { await idbRebuildStore(); return idbGet(key, store); }
+
+function createStore() {
+  let dbp;
+
+  const getDB = () => {
+    if (dbp) return dbp;
+
+    dbp = openDatabase().then(db => {
+      if (db.objectStoreNames.contains(STORE_NAME)) return db;
+
+      const version = db.version + 1;
+      db.close();
+      return openDatabase(version);
+    }).then(db => {
+      db.onclose = () => { dbp = undefined; };
+      db.onversionchange = () => { db.close(); dbp = undefined; };
+      return db;
+    });
+    dbp.catch(() => { dbp = undefined; });
+
+    return dbp;
+  };
+
+  return (txMode, callback) => getDB().then(db => callback(db.transaction(STORE_NAME, txMode).objectStore(STORE_NAME)));
 }
-async function set(key, value) {
-  try { return await idbSet(key, value, store); }
-  catch { await idbRebuildStore(); return idbSet(key, value, store); }
+
+function get(key) {
+  return idbGet(key, store);
 }
-async function del(key) {
-  try { return await idbDel(key, store); }
-  catch { await idbRebuildStore(); return idbDel(key, store); }
+function set(key, value) {
+  return idbSet(key, value, store);
+}
+function del(key) {
+  return idbDel(key, store);
 }
 
 import Config from './config.js';

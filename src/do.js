@@ -66,22 +66,16 @@ const DO = window.DO ?? {
       start = start || DO.U.start;
       initTheme();
 
-      document.addEventListener('i18n-ready', () => {
-        DO.U.initUserLanguage().then(() => {
-          const params = new URLSearchParams(window.location.search);
+      i18nextInit().then(() => DO.U.initUserLanguage()).then(() => {
+        const params = new URLSearchParams(window.location.search);
 
-          // Started before init() so document modes that fetch resources can await a live session
-          Config.AuthReady = (params.has('code') && params.has('iss') && params.has('state'))
-            ? DO.U.initAuth().then(() => DO.U.handleIncomingRedirect())
-            : DO.U.initAuth();
+        // Started before init() so document modes that fetch resources can await a live session
+        Config.AuthReady = (params.has('code') && params.has('iss') && params.has('state'))
+          ? DO.U.initAuth().then(() => DO.U.handleIncomingRedirect())
+          : DO.U.initAuth();
 
-          if (typeof start === 'function') start();
-        })
+        if (typeof start === 'function') start();
       });
-
-      i18nextInit().then(() => {
-        document.dispatchEvent(new Event('i18n-ready'));
-      })
     },
 
     initAuth: async function() {

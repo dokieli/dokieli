@@ -1121,6 +1121,7 @@
   "menu.keys.import-button.title": "Restore keys from a file you downloaded earlier",
   "menu.keys.unlock-button.textContent": "Unlock keys",
   "menu.encryption.ready-button.textContent": "Encryption keys ready",
+  "menu.page-unavailable.p.textContent": "dokieli cannot run on this page. Open a web page to use these actions.",
   "menu.permissions.button.textContent": "Permissions",
   "menu.permissions.button.title": "Review who can access this document",
   "menu.signing.ready-button.textContent": "Signing keys ready",

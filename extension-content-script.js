@@ -18,12 +18,15 @@ limitations under the License.
 const WebExtension = (typeof browser !== 'undefined') ? browser : chrome;
 
 var C = {
-  'Loaded': false,
-  'WebID': null
+  'Loaded': false
+}
+
+function isDokieliInjected() {
+  return typeof DO !== 'undefined' && DO.U !== undefined;
 }
 
 function isDokieliReady() {
-  return typeof DO !== 'undefined' && DO.U !== undefined && C.Loaded;
+  return isDokieliInjected() && C.Loaded;
 }
 
 WebExtension.runtime.onMessage.addListener(function (request, sender, sendResponse) {
@@ -31,52 +34,11 @@ WebExtension.runtime.onMessage.addListener(function (request, sender, sendRespon
     if (request.action === 'dokieli.status') {
       var ready = isDokieliReady();
       sendResponse({
-        injected: typeof DO !== 'undefined' && DO.U !== undefined,
+        injected: isDokieliInjected(),
         loaded: ready,
         editMode: ready ? (DO.C.EditorEnabled || false) : false,
         user: ready && DO.C.User.IRI ? { iri: DO.C.User.IRI } : null
       });
-    }
-    else if (request.action === 'dokieli.showDocumentMenu') {
-      if (!C.Loaded && !document.querySelector('#document-menu')) {
-        DO.C.HideInPageMenu = true;
-        var attributes = {
-          'about': '',
-          'prefix': DO.C.prefixStrings.document,
-          'typeof': 'schema:CreativeWork'
-        };
-
-        var rootNode = DO.U.getContentNode(document);
-        var existingAttributes = Array.from(rootNode.attributes).map(attr => attr.name);
-
-        Object.keys(attributes).forEach(function (attribute) {
-          if (!existingAttributes.includes(attribute)) {
-            rootNode.setAttribute(attribute, attributes[attribute]);
-          }
-        });
-
-        DO.U.load();
-        C.Loaded = true;
-      }
-
-      if (request.webid) {
-        try {
-          var w = JSON.parse(request.webid);
-          var iri = w.id;
-          if (iri && C.WebID !== iri) {
-            DO.C.User.WebIdDelegate = iri;
-            C.WebID = iri;
-          }
-        } catch (e) {
-          console.log(e);
-        }
-      }
-
-      window.setTimeout(function () {
-        DO.U.showDocumentMenu();
-      }, 50);
-
-      sendResponse({ loaded: true });
     }
     else if (request.action === 'dokieli.buttonStates') {
       if (typeof DO === 'undefined' || !DO.U) {
