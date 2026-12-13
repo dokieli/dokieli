@@ -12029,6 +12029,27 @@ body.do-workspace #storage-details > p {
   color: var(--do-color-fg-muted);
 }
 
+body.do-workspace #storage-details details[role="alert"] {
+  margin-top: 1rem;
+}
+
+body.do-workspace #storage-details details[role="alert"] summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+body.do-workspace #storage-details details[role="alert"] p {
+  margin: 0.75rem 0 0.25rem;
+}
+
+body.do-workspace #storage-details details[role="alert"] ul {
+  margin: 0 0 0.5rem;
+}
+
+body.do-workspace #storage-details details[role="alert"] li {
+  word-break: break-word;
+}
+
 body.do-workspace #storage-details output {
   align-self: center;
   color: var(--do-color-fg-muted);

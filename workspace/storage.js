@@ -482,14 +482,14 @@ async function showSelectionDetails(aside) {
   const checks = await Promise.all(selected.map(async (item) => {
     try {
       if (item.container) {
-        const { items, folder } = await listContainer(item.url, { noCache: true });
-        return { url: item.url, empty: !items.length, wacAllow: folder?.wacAllow || '' };
+        const { folder } = await listContainer(item.url, { noCache: true });
+        return { url: item.url, wacAllow: folder?.wacAllow || '' };
       }
       const response = await Config.Storage.head(item.url);
-      return { url: item.url, empty: true, wacAllow: response.headers.get('wac-allow') || '' };
+      return { url: item.url, wacAllow: response.headers.get('wac-allow') || '' };
     }
     catch {
-      return { url: item.url, empty: !item.container, wacAllow: '' };
+      return { url: item.url, wacAllow: '' };
     }
   }));
   if (!state.selecting || [...state.items.filter(item => state.checked.has(item.url))].map(item => item.url).join('\n') !== key) return;
@@ -502,13 +502,6 @@ async function showSelectionDetails(aside) {
   list.replaceChildren();
   aside.querySelectorAll(':scope > p').forEach(node => node.remove());
   sanitizeInsertAdjacentHTML(list, 'beforeend', actions.join(''));
-
-  const remove = list.querySelector('button.delete');
-  if (remove && checks.some(c => !c.empty)) {
-    remove.disabled = true;
-    remove.title = i18n.t('storage.details.delete-not-empty-selection.textContent');
-    sanitizeInsertAdjacentHTML(list, 'afterend', `<p>${htmlEncode(i18n.t('storage.details.delete-not-empty-selection.textContent'))}</p>`);
-  }
 }
 
 async function onSelectionAction(button) {
@@ -522,29 +515,86 @@ async function onSelectionAction(button) {
   deleteItems(urls, button);
 }
 
+function statusOf(error) {
+  return error?.response?.status ?? error?.status ?? 0;
+}
+
+export async function deleteResource(url) {
+  const failed = [];
+
+  if (url.endsWith('/')) {
+    let items;
+    try {
+      ({ items } = await listContainer(url, { noCache: true }));
+    }
+    catch (error) {
+      const status = statusOf(error);
+      return status === 404 ? [] : [{ url, status }];
+    }
+    for (const childFailed of await Promise.all(items.map(item => deleteResource(item.url)))) {
+      failed.push(...childFailed);
+    }
+    // Survivors inside: don't attempt this container (the server would 409); list it as a folder that remains
+    if (failed.length) return [...failed, { url, status: 'contains' }];
+  }
+
+  try {
+    await Config.Storage.delete(url);
+  }
+  catch (error) {
+    const status = statusOf(error);
+    if (status !== 404) failed.push({ url, status });
+  }
+  return failed;
+}
+
 async function deleteItems(urls, button) {
   const folder = state.url;
   button.disabled = true;
-  const results = await Promise.allSettled(urls.map(url => Config.Storage.delete(url)));
-  results.forEach((result, i) => {
-    if (result.status === 'rejected') console.log('Could not delete ' + urls[i], result.reason);
-  });
+  const results = await Promise.all(urls.map(url => deleteResource(url)));
   if (state.url !== folder) return;
 
-  const deleted = urls.filter((url, i) => results[i].status === 'fulfilled');
-  const failed = state.items.filter(item => urls.includes(item.url) && !deleted.includes(item.url));
+  const deleted = urls.filter((_, i) => !results[i].length);
   state.items = state.items.filter(item => !deleted.includes(item.url));
   if (deleted.includes(state.selected)) state.selected = '';
   setSelecting(false);
   showItems();
   showDetails();
   showActions();
-  if (!failed.length) return;
 
-  const message = failed.length === 1
-    ? i18n.t('storage.details.not-deleted-name.textContent', { name: failed[0].name, interpolation: { escapeValue: false } })
-    : i18n.t('storage.details.not-deleted.textContent', { count: failed.length });
-  sanitizeInsertAdjacentHTML(document.getElementById('storage-details'), 'beforeend', `<p role="alert">${htmlEncode(message)}</p>`);
+  showDeleteFailures(results.flat());
+}
+
+function deleteFailureReason(status) {
+  switch (status) {
+    case 'contains': return 'contains';
+    case 403: return 'forbidden';
+    case 401: return 'auth';
+    case 409: return 'conflict';
+    default: return 'other';
+  }
+}
+
+function showDeleteFailures(failures) {
+  if (!failures.length) return;
+
+  const groups = new Map();
+  failures.forEach(({ url, status }) => {
+    const reason = deleteFailureReason(status);
+    if (!groups.has(reason)) groups.set(reason, []);
+    groups.get(reason).push(url);
+  });
+
+  const sections = [...groups].map(([reason, urls]) => {
+    const intro = htmlEncode(i18n.t(`storage.details.delete-failed.${reason}.p.textContent`));
+    const items = urls.map(url => `<li>${htmlEncode(decodeURIComponent(url.replace(rootOf(url), '')))}</li>`).join('');
+    return `<p>${intro}</p><ul>${items}</ul>`;
+  }).join('');
+
+  const summary = htmlEncode(i18n.t('storage.details.delete-failed.summary.textContent'));
+  const details = document.getElementById('storage-details');
+  details.hidden = false;
+  sanitizeInsertAdjacentHTML(details, 'beforeend', `<details open role="alert"><summary>${summary}</summary>${sections}</details>`);
 }
 
 function showFolderDetails(aside) {
@@ -572,13 +622,6 @@ function showFolderDetails(aside) {
   if (state.writable && url !== root) actions.push(actionHTML('delete', '.fas.fa-trash-alt', 'storage.details.delete.button.textContent'));
   if (url === root && accountOf(root)) actions.push(actionHTML('disconnect delete', '.fas.fa-times', 'storage.details.disconnect.button.textContent'));
   sanitizeInsertAdjacentHTML(aside.querySelector('ul'), 'beforeend', actions.join(''));
-
-  const remove = aside.querySelector('button.delete:not(.disconnect)');
-  if (remove && state.items.length) {
-    remove.disabled = true;
-    remove.title = i18n.t('storage.details.delete-not-empty.textContent');
-    sanitizeInsertAdjacentHTML(aside.querySelector('ul'), 'afterend', `<p>${htmlEncode(i18n.t('storage.details.delete-not-empty.textContent'))}</p>`);
-  }
 }
 
 async function showFileDetails(aside, url) {
@@ -728,22 +771,21 @@ async function onDetailsAction(e) {
     }
   }
   else if (button.classList.contains('delete')) {
-    if (!window.confirm(i18n.t('storage.details.delete-confirm.textContent', { name: nameOf(url) }))) return;
+    const confirmKey = url.endsWith('/') ? 'storage.details.delete-folder-confirm.textContent' : 'storage.details.delete-confirm.textContent';
+    if (!window.confirm(i18n.t(confirmKey, { name: nameOf(url), interpolation: { escapeValue: false } }))) return;
     if (state.selected) {
       deleteItems([url], button);
       return;
     }
     button.disabled = true;
-    try {
-      await Config.Storage.delete(url);
+    const failures = await deleteResource(url);
+    if (!failures.length) {
       history.pushState({}, '', storageURL(url.replace(/[^/]+\/$/, '')));
       document.dispatchEvent(new CustomEvent('dokieli:location'));
+      return;
     }
-    catch (error) {
-      console.log('Could not delete ' + url, error);
-      button.disabled = false;
-      flash(button, `browser.error.${errorKeyFor(error?.status)}.p.textContent`);
-    }
+    await showLocation({ force: true });
+    showDeleteFailures(failures);
   }
 }
 
