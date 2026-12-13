@@ -3587,10 +3587,6 @@ export async function saveAsDocument(e) {
     var filenameInputEl = saveAsDocument.querySelector('#' + id + '-filename');
     var baseUrlValue = (urlInputEl?.value || '').trim();
     var filenameValue = (filenameInputEl?.value || '').trim();
-    // Without an extension the saved file's type is unclear, so default to HTML
-    if (filenameValue && !filenameValue.endsWith('/') && !/\.[^./]+$/.test(filenameValue.split('/').pop())) {
-      filenameValue += '.html';
-    }
     var storageIRI = '';
     try {
       if (baseUrlValue) {
@@ -3599,6 +3595,9 @@ export async function saveAsDocument(e) {
       }
     } catch {
       storageIRI = '';
+    }
+    if (storageIRI && filenameValue && !filenameValue.endsWith('/')) {
+      storageIRI = Config.Storage.for(storageIRI).ensureExtension?.(storageIRI, isMarkdownTarget(storageIRI) ? 'text/markdown' : 'text/html') ?? storageIRI;
     }
 
     var rm = saveAsDocument.querySelector('.response-message')
@@ -3730,11 +3729,13 @@ export async function saveAsDocument(e) {
         Config.DocumentAction = 'save-as';
 
         const savedURL = stripFragmentFromString(url);
-        const localCopiesCleared = savedURL === Config.DocumentURL ? Promise.resolve() : clearLocalCopies(savedURL);
+        const draftURL = Config.DocumentURL;
+        const localCopiesCleared = savedURL === draftURL ? Promise.resolve() : clearLocalCopies(savedURL);
 
         setTimeout(async () => {
           await localCopiesCleared;
           if (wasNewDocument) {
+            if (savedURL !== draftURL) await clearLocalCopies(draftURL);
             Config.Editor['new'] = false;
             Config.Editor.replaceSharedContent = true;
             // Keeps the saved location on screen until dismissed; opening the saved document replaces the page, so the dialog is put back

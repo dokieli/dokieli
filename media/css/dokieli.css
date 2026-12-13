@@ -1808,6 +1808,16 @@ min-width:0;
 width:calc(100% - 0.5em);
 box-sizing:border-box;
 }
+.do .resource-browser > .suggestions {
+grid-column:2 / 3;
+grid-row:2 / 3;
+top:-1em;
+left:0.5em;
+right:-0.5em;
+width:auto;
+margin:0;
+padding:0;
+}
 #save-as-document .container-empty em {
 margin-left:1em;
 }

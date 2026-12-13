@@ -27,6 +27,8 @@ import { escapeRDFLiteral, generateAttributeId, getDefaultDocumentBasename } fro
 import { createHTML, fragmentFromString, selectArticleNode } from '../utils/html.js';
 import { domSanitize, sanitizeIRI, sanitizeInsertAdjacentHTML } from '../utils/sanitization.js';
 import { buttonSubscribeNotificationChannel, getCommunicationOptions } from './notificationChannels.js';
+import { detectAccountRoots, getRoots, storageLabel } from '../storageRoots.js';
+import { handleSuggestionKeys } from '../contacts.js';
 
 const ns = Config.ns;
 
@@ -64,12 +66,10 @@ export function setupResourceBrowser(parent, id, action, options){
         defaultDirUrl = u.toString();
       }
     } catch {}
-    var inMarkdownMode = !!document.querySelector('[data-markdown-mode]');
-    var preferredExt = inMarkdownMode ? 'md' : 'html';
     if (!defaultFilename) {
-      defaultFilename = getDefaultDocumentBasename(selectArticleNode(document)) + '.' + preferredExt;
-    } else if (inMarkdownMode) {
-      defaultFilename = defaultFilename.replace(/\.[^./]+$/, '') + '.md';
+      defaultFilename = getDefaultDocumentBasename(selectArticleNode(document));
+    } else if (document.querySelector('[data-markdown-mode]')) {
+      defaultFilename = defaultFilename.replace(/\.x?html?$/i, '.md');
     }
 
     // New resources (e.g. replies) must not default to the source document's name
@@ -86,11 +86,13 @@ export function setupResourceBrowser(parent, id, action, options){
   }
 
   var filenameField = action === 'write'
-    ? ` <label data-i18n="browser.filename.label" for="${id}-filename">${i18n.t('browser.filename.label.textContent')}</label> <input dir="ltr" id="${id}-filename" name="${id}-filename" placeholder="document.html" type="text" value="${defaultFilename}" />`
+    ? ` <label data-i18n="browser.filename.label" for="${id}-filename">${i18n.t('browser.filename.label.textContent')}</label> <input dir="ltr" id="${id}-filename" name="${id}-filename" placeholder="document" type="text" value="${defaultFilename}" />`
     : '';
 
   var urlLabel = (action === 'write' && Config.User?.GitForge) ? 'URL or repo URL' : 'URL';
-  sanitizeInsertAdjacentHTML(parent, 'beforeend', `<div class="resource-browser" id="${id}"${containersOnlyAttr}><label for="${id}-input">${urlLabel}</label> <input dir="ltr" id="${id}-input" name="${id}-input" placeholder="https://example.org/path/to/" required="" type="url" value="${defaultDirUrl}" /><button data-i18n="browser.browse-location.button" id="${id}-update" ${defaultDirUrl ? '' : 'disabled="disabled"'} title="${i18n.t('browser.browse-location.button.textContent')}">${i18n.t('browser.browse-location.button.textContent')}</button>${createContainerButton}${filenameField}</div>${createContainerDiv}<div id="${id}-listing"></div>`);
+  var hasStorages = action === 'write' && (getRoots().length || Config.User?.Accounts?.length);
+  var storageSuggestions = hasStorages ? `<ul class="suggestions" id="${id}-storages" role="listbox"></ul>` : '';
+  sanitizeInsertAdjacentHTML(parent, 'beforeend', `<div class="resource-browser${hasStorages ? ' autocomplete' : ''}" id="${id}"${containersOnlyAttr}><label for="${id}-input">${urlLabel}</label> <input${hasStorages ? ` aria-controls="${id}-storages" aria-expanded="false" autocomplete="off" role="combobox"` : ''} dir="ltr" id="${id}-input" name="${id}-input" placeholder="https://example.org/path/to/" required="" type="url" value="${defaultDirUrl}" /><button data-i18n="browser.browse-location.button" id="${id}-update" ${defaultDirUrl ? '' : 'disabled="disabled"'} title="${i18n.t('browser.browse-location.button.textContent')}">${i18n.t('browser.browse-location.button.textContent')}</button>${createContainerButton}${storageSuggestions}${filenameField}</div>${createContainerDiv}<div id="${id}-listing"></div>`);
 
   // var inputBox = document.getElementById(id);
   var createContainer = document.getElementById(id + '-create-container');
@@ -99,6 +101,40 @@ export function setupResourceBrowser(parent, id, action, options){
   var input = document.getElementById(id + '-input');
   var filenameInput = document.getElementById(id + '-filename');
   var browseButton = document.getElementById(id + '-update');
+  var storageSuggestions = document.getElementById(id + '-storages');
+
+  if (storageSuggestions) {
+    var hideStorages = () => {
+      storageSuggestions.replaceChildren();
+      input.setAttribute('aria-expanded', 'false');
+    };
+    var showStorages = (filter = '') => {
+      var roots = getRoots().filter(root => root.includes(filter));
+      storageSuggestions.setHTMLUnsafe(domSanitize(roots.map(root => `<li data-url="${root}" role="option">${storageLabel(root)}</li>`).join('')));
+      input.setAttribute('aria-expanded', roots.length ? 'true' : 'false');
+    };
+    var storageOf = (url) => getRoots().filter(root => url.startsWith(root)).sort((a, b) => b.length - a.length)[0] || '';
+
+    input.addEventListener('click', () => showStorages());
+    input.addEventListener('blur', hideStorages);
+    input.addEventListener('input', (e) => {
+      if (e.isTrusted) showStorages(input.value.trim());
+    });
+    storageSuggestions.addEventListener('mousedown', (e) => e.preventDefault());
+    storageSuggestions.addEventListener('click', (e) => {
+      var url = e.target.closest('li')?.dataset.url;
+      if (!url) return;
+      var changed = storageOf(input.value) !== url;
+      input.value = url;
+      input.dispatchEvent(new Event('input'));
+      hideStorages();
+      if (changed) {
+        document.getElementById(id + '-storage-description-details')?.remove();
+        triggerBrowse(url, id, action);
+      }
+    });
+    detectAccountRoots();
+  }
 
   var isValidBase = (v) => v.length > 10 && /^https?:\/\//.test(v);
   var withTrailingSlash = (v) => v.slice(-1) === '/' ? v : v + '/';
@@ -127,6 +163,16 @@ export function setupResourceBrowser(parent, id, action, options){
   }, false);
 
   input.addEventListener('keydown', (e) => {
+    if (storageSuggestions?.children.length) {
+      handleSuggestionKeys(e, storageSuggestions);
+      if (e.key === 'Escape') input.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    if (storageSuggestions && e.key === 'ArrowDown') {
+      e.preventDefault();
+      showStorages();
+      return;
+    }
     if (e.key === 'Enter' && isValidBase(input.value)) {
       triggerBrowse(input.value, id, action);
     }

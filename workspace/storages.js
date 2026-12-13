@@ -17,33 +17,13 @@ limitations under the License.
 
 import Config from '../src/config.js';
 import { i18n } from '../src/i18n.js';
-import { forceTrailingSlash } from '../src/uri.js';
 import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
-import { detectForgeAccount, signOutGitForge } from '../src/auth.js';
+import { signOutGitForge } from '../src/auth.js';
+import { accountOf, detectAccountRoots, forgetAccountRoot, getRoots, storageLabel } from '../src/storageRoots.js';
 import { Icon } from '../src/ui/icons.js';
 import { getViewParams, getViewURL } from './index.js';
 
-const accountRoots = new Map();
-
-export function getRoots() {
-  const roots = (Config.User.Storage || []).map(forceTrailingSlash);
-  if (!roots.length && Config.User.Outbox?.length) roots.push(forceTrailingSlash(Config.User.Outbox[0]));
-  const forge = Config.User.GitForge;
-  if (forge?.host && forge?.login) roots.push(`https://${forge.host}/${forge.login}/`);
-  (Config.User.Accounts || []).forEach((account) => {
-    if (accountRoots.get(account)) roots.push(accountRoots.get(account));
-  });
-  return [...new Set(roots)];
-}
-
-async function detectAccountRoots() {
-  const pending = (Config.User.Accounts || []).filter(account => !accountRoots.has(account));
-  await Promise.all(pending.map(async (account) => {
-    const profile = await detectForgeAccount(account).catch(() => null);
-    accountRoots.set(account, profile ? `https://${profile.host}/${profile.username}/` : null);
-  }));
-  return pending.length > 0;
-}
+export { accountOf, getRoots, storageLabel };
 
 export function isForge(url) {
   return !!Config.Storage?.backend?.('gitforge')?.canList?.(url);
@@ -63,13 +43,6 @@ function storageIcon(root) {
   return provider === 'github' ? Icon['.fab.fa-github'] : Icon['.fas.fa-code-branch'];
 }
 
-export function storageLabel(root) {
-  const forge = Config.User.GitForge;
-  if (forge?.host && root === `https://${forge.host}/${forge.login}/`) return `${forge.host} · ${forge.login}`;
-  const u = new URL(root);
-  return u.host + (u.pathname === '/' ? '' : decodeURI(u.pathname.replace(/\/$/, '')));
-}
-
 export async function showStorageLinks() {
   renderStorageLinks();
   if (Config.User.IRI && await detectAccountRoots()) renderStorageLinks();
@@ -87,16 +60,12 @@ function renderStorageLinks() {
   document.dispatchEvent(new CustomEvent('dokieli:storages'));
 }
 
-export function accountOf(root) {
-  return (Config.User.Accounts || []).find(account => accountRoots.get(account) === root);
-}
-
 export async function disconnectStorage(root) {
   const account = accountOf(root);
   if (!account) return;
   const { removeUserAccount } = await import('../src/profile.js');
   await removeUserAccount(account);
-  accountRoots.delete(account);
+  forgetAccountRoot(account);
   const host = new URL(root).host;
   if (Config.User.GitForge?.host !== host) await signOutGitForge(host);
   await showStorageLinks();

@@ -670,7 +670,7 @@
   "dialog.save-as-document.request-access.not-notified.span.textContent": "No se pudo notificar. Inténtelo más tarde.",
   "dialog.save-as-document.save-changes.button.textContent": "Guardar cambios",
   "dialog.save-as-document.save-changes.button.title": "Guardar a destino",
-  "dialog.save-as-document.save-destination.legend.textContent": "URL de destino",
+  "dialog.save-as-document.save-destination.legend.textContent": "Destino",
   "dialog.save-as-document.save-locally.button.textContent": "Guardar localmente",
   "dialog.save-as-document.save-locally.button.title": "Descargar una copia a este dispositivo",
   "dialog.save-as-document.save-location.p.textContent": "El artículo se guardará en:",

@@ -658,7 +658,7 @@
   "dialog.save-as-document.request-access.not-notified.span.textContent": "Unable to notify. Try later.",
   "dialog.save-as-document.save-changes.button.textContent": "Save Changes",
   "dialog.save-as-document.save-changes.button.title": "Save to destination",
-  "dialog.save-as-document.save-destination.legend.textContent": "Save Destination URL",
+  "dialog.save-as-document.save-destination.legend.textContent": "Save Destination",
   "dialog.save-as-document.save-locally.button.textContent": "Save locally",
   "dialog.save-as-document.save-locally.button.title": "Download a copy to this device",
   "dialog.save-as-document.save-location.p.textContent": "Article will be saved at:",
