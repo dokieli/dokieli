@@ -574,6 +574,7 @@ export function activateQuestionnaire(questionnaire, base = Config.DocumentURL) 
   syncFormAction(questionnaire);
   getQuestions(questionnaire).forEach(question => activateQuestion(question, base));
   questionnaire.insertAdjacentHTML('beforeend', actionsHTML(questionnaire, base));
+  updateCopyAvailability(questionnaire);
   updateReadiness(questionnaire);
 }
 
@@ -592,10 +593,14 @@ export function updateReadiness(questionnaire) {
   const { answers, missing } = collectAnswers(questionnaire, baseOf(questionnaire));
   const ready = !missing.length && answers.length > 0;
 
-  actions.querySelector('.questionnaire-submit')?.classList.toggle('questionnaire-ready', ready);
+  const submitted = 'submitted' in actions.dataset;
+  const submit = actions.querySelector('.questionnaire-submit');
+  submit?.classList.toggle('questionnaire-ready', ready && !submitted);
+  if (submit && !('sending' in actions.dataset)) submit.disabled = submitted;
   const status = actions.querySelector('.questionnaire-status');
   if (status) {
-    status.textContent = ready ? t('status.ready')
+    status.textContent = submitted ? t('status.submitted')
+      : ready ? t('status.ready')
       : missing.length ? t('status.missing', { count: missing.length })
       : t('status.empty');
   }
@@ -666,7 +671,10 @@ export function clearAnswers(questionnaire) {
   const message = questionnaire.querySelector('.questionnaire-response-message');
   if (message) message.replaceChildren();
   const actions = actionsOf(questionnaire);
-  if (actions) delete actions.dataset.attempted;
+  if (actions) {
+    delete actions.dataset.attempted;
+    delete actions.dataset.submitted;
+  }
   updateReadiness(questionnaire);
 }
 
@@ -778,7 +786,13 @@ function questionnaireInbox(questionnaire) {
 
 function showMessage(questionnaire, html) {
   const message = questionnaire.querySelector('.questionnaire-response-message');
-  if (message) message.setHTMLUnsafe(domSanitize(html));
+  if (!message) return;
+  message.setHTMLUnsafe(domSanitize(html));
+  if (html) revealMessage(questionnaire);
+}
+
+function revealMessage(questionnaire) {
+  questionnaire.querySelector('.questionnaire-response-message')?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
 }
 
 function showMissing(questionnaire, missing, { focus = true } = {}) {
@@ -819,10 +833,20 @@ export function submitQuestionnaire(questionnaire) {
 
   const submit = actions?.querySelector('.questionnaire-submit');
   if (submit) submit.disabled = true;
+  if (actions) actions.dataset.sending = '';
   showMessage(questionnaire, '');
 
   return sendResponse(questionnaire, { answers, inbox, locations: copyLocationsOf(questionnaire) })
-    .finally(() => { if (submit) submit.disabled = false; });
+    .then(result => {
+      if (result?.sent && actions) actions.dataset.submitted = '';
+      return result;
+    })
+    .finally(() => {
+      if (actions) delete actions.dataset.sending;
+      if (submit) submit.disabled = false;
+      updateReadiness(questionnaire);
+      revealMessage(questionnaire);
+    });
 }
 
 // The notification always carries the full answers; stored copies are backups it doesn't refer to.
@@ -961,6 +985,23 @@ function copyKey(location) {
 
 function uniqueLocations(locations) {
   return locations.filter((l, i) => locations.findIndex(o => copyKey(o) === copyKey(l)) === i);
+}
+
+function updateCopyAvailability(questionnaire) {
+  const actions = actionsOf(questionnaire);
+  const toggle = actions?.querySelector('.questionnaire-copy-toggle');
+  const shown = actions?.querySelector('.questionnaire-copy-location');
+  if (!toggle || !shown) return;
+
+  const signedIn = !!Config.User?.IRI;
+  if (toggle.disabled === !signedIn) return;
+
+  setCopyLocations(questionnaire, []);
+  toggle.disabled = !signedIn;
+  if (!signedIn) {
+    shown.textContent = t('dialog.copy.signin');
+    shown.hidden = false;
+  }
 }
 
 function setCopyLocations(questionnaire, locations) {
@@ -1319,10 +1360,23 @@ export function initQuestionnaire() {
     const answered = (e) => {
       if (!e.target.closest?.(`.${CONTROL}`) || e.target.closest('.ProseMirror')) return;
       const questionnaire = e.target.closest(QUESTIONNAIRE_SELECTOR);
-      if (questionnaire) updateReadiness(questionnaire);
+      if (!questionnaire) return;
+      const actions = actionsOf(questionnaire);
+      if (actions && 'submitted' in actions.dataset) {
+        delete actions.dataset.submitted;
+        showMessage(questionnaire, '');
+      }
+      updateReadiness(questionnaire);
     };
     document.addEventListener('input', answered);
     document.addEventListener('change', answered);
+
+    const signInChanged = () => {
+      const root = selectArticleNode(document);
+      if (root) getQuestionnaires(root).forEach(updateCopyAvailability);
+    };
+    document.addEventListener('dokieli:auth-ready', signInChanged);
+    document.addEventListener('dokieli:signed-out', signInChanged);
 
     document.addEventListener('click', (e) => {
       const questionnaire = e.target.closest(QUESTIONNAIRE_SELECTOR);
