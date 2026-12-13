@@ -933,7 +933,7 @@
               <dd id="requirement-connect" resource="#requirement-connect" typeof="ac:Requirement">
                 <dl>
                   <dt>CSP directive</dt>
-                  <dd><code property="ac:cspDirective">connect-src 'self' https:</code></dd>
+                  <dd><code property="ac:cspDirective">connect-src 'self' https: wss:</code></dd>
                   <dt>Purpose</dt>
                   <dd><a href="https://w3id.org/dpv#ServiceProvision" rel="dpv:hasPurpose">Service provision</a></dd>
                 </dl>
@@ -942,7 +942,7 @@
               <dd id="requirement-fonts" resource="#requirement-fonts" typeof="ac:Requirement">
                 <dl>
                   <dt>CSP directive</dt>
-                  <dd><code property="ac:cspDirective">font-src 'self' https://dokie.li/media/font/</code></dd>
+                  <dd><code property="ac:cspDirective">font-src 'self' https://dokie.li/media/fonts/</code></dd>
                   <dt>Purpose</dt>
                   <dd><a href="https://w3id.org/dpv#ServiceProvision" rel="dpv:hasPurpose">Service provision</a></dd>
                 </dl>
@@ -960,7 +960,7 @@
               <dd id="requirement-scripts" resource="#requirement-scripts" typeof="ac:Requirement">
                 <dl>
                   <dt>CSP directive</dt>
-                  <dd><code property="ac:cspDirective">script-src 'self' https://dokie.li/scripts/dokieli.js</code></dd>
+                  <dd><code property="ac:cspDirective">script-src 'self' https://dokie.li/scripts/</code></dd>
                   <dt>Purpose</dt>
                   <dd><a href="https://w3id.org/dpv#ServiceProvision" rel="dpv:hasPurpose">Service provision</a></dd>
                 </dl>
@@ -970,6 +970,15 @@
                 <dl>
                   <dt>CSP directive</dt>
                   <dd><code property="ac:cspDirective">style-src 'self' https://dokie.li/media/css/ 'unsafe-inline'</code></dd>
+                  <dt>Purpose</dt>
+                  <dd><a href="https://w3id.org/dpv#ServiceProvision" rel="dpv:hasPurpose">Service provision</a></dd>
+                </dl>
+              </dd>
+              <dt>Workers</dt>
+              <dd id="requirement-workers" resource="#requirement-workers" typeof="ac:Requirement">
+                <dl>
+                  <dt>CSP directive</dt>
+                  <dd><code property="ac:cspDirective">worker-src 'self'</code></dd>
                   <dt>Purpose</dt>
                   <dd><a href="https://w3id.org/dpv#ServiceProvision" rel="dpv:hasPurpose">Service provision</a></dd>
                 </dl>
