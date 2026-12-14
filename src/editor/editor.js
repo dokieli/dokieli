@@ -54,7 +54,7 @@ import { IndexeddbPersistence } from 'y-indexeddb'
 import { ySyncPlugin, yCursorPlugin, yUndoPlugin, undo, redo, initProseMirrorDoc, prosemirrorToYDoc } from 'y-prosemirror'
 import { currentLocation, stripFragmentFromString } from "../uri.js";
 import { getKnownCollabService, mayEditNow, useNewCollabTicket } from "../collab.js";
-import { editNotAllowed, showEditNotAllowed } from "../ui/editAccess.js";
+import { editNotAllowed, isDemoDocument, showEditNotAllowed } from "../ui/editAccess.js";
 import { getRandomIndex, stringToColor } from "../util.js";
 import { setTemplateNewCV } from "../ui/templates/cv.js";
 import { setTemplateNewSlideshow } from "../ui/templates/slideshow.js";
@@ -83,7 +83,6 @@ let collabBeforeUnloadHandler;
 let newDocumentBeforeUnloadHandler;
 let collabAttentionButton;
 const YWEBSOCKET_URL = process.env.YWEBSOCKET_URL;
-const DEMO_URL = process.env.DEMO_URL;
 
 // Yjs update encoding the current DOM as the initial document. Uses a random
 // clientID (via prosemirrorToYDoc): each seed's structs are independent, so a
@@ -480,7 +479,7 @@ export class Editor {
     localProvider = new IndexeddbPersistence(roomName, ydoc);
     collabService = null;
     provider = null;
-    if (YWEBSOCKET_URL && stripFragmentFromString(window.location.href) === stripFragmentFromString(DEMO_URL)) {
+    if (isDemoDocument()) {
       try {
         provider = new WebsocketProvider(
           YWEBSOCKET_URL,

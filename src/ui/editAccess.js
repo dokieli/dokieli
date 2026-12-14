@@ -18,11 +18,19 @@ limitations under the License.
 import Config from '../config.js';
 import { i18n } from '../i18n.js';
 import { accessModePossiblyAllowed } from '../access.js';
+import { stripFragmentFromString } from '../uri.js';
 import { domSanitize } from '../utils/sanitization.js';
 import { buttonIcons } from './buttons.js';
 import { Icon } from './icons.js';
 
+const YWEBSOCKET_URL = process.env.YWEBSOCKET_URL;
+const DEMO_URL = process.env.DEMO_URL;
+
 let messageId = null;
+
+export function isDemoDocument() {
+  return !!YWEBSOCKET_URL && !!DEMO_URL && stripFragmentFromString(window.location.href) === stripFragmentFromString(DEMO_URL);
+}
 
 export function takeEditNotAllowedMessage() {
   const id = messageId;
@@ -34,7 +42,7 @@ export function takeEditNotAllowedMessage() {
  * True when WAC-Allow is known and does not include Write.
  */
 export function editNotAllowed() {
-  if (Config.Editor?.['new'] || Config.DocumentAction === 'new') return false;
+  if (Config.Editor?.['new'] || Config.DocumentAction === 'new' || isDemoDocument()) return false;
   return !accessModePossiblyAllowed(null, 'write');
 }
 
