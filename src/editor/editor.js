@@ -53,7 +53,7 @@ import { WebsocketProvider } from 'y-websocket'
 import { IndexeddbPersistence } from 'y-indexeddb'
 import { ySyncPlugin, yCursorPlugin, yUndoPlugin, undo, redo, initProseMirrorDoc, prosemirrorToYDoc } from 'y-prosemirror'
 import { currentLocation, stripFragmentFromString } from "../uri.js";
-import { getKnownCollabService, mayEditNow, useNewCollabTicket } from "../collab.js";
+import { discoverCollabService, getKnownCollabService, isCollabServicePending, mayEditNow, useNewCollabTicket } from "../collab.js";
 import { editNotAllowed, isDemoDocument, showEditNotAllowed } from "../ui/editAccess.js";
 import { getRandomIndex, stringToColor } from "../util.js";
 import { setTemplateNewCV } from "../ui/templates/cv.js";
@@ -75,6 +75,8 @@ const ns = Config.ns;
 let provider;
 let collabService;
 let localProvider;
+let outsideRoom = false;
+let findingRoom = false;
 let ydoc;
 let yXmlFragment;
 let originalDoc;
@@ -477,6 +479,8 @@ export class Editor {
     const documentURL = Config.DocumentURL || currentLocation();
     const roomName = encodeURIComponent(documentURL);
     localProvider = new IndexeddbPersistence(roomName, ydoc);
+    outsideRoom = false;
+    findingRoom = false;
     collabService = null;
     provider = null;
     if (isDemoDocument()) {
@@ -493,27 +497,28 @@ export class Editor {
       }
     }
     // Storage offering shared editing; joinRoom decides whether to connect
-    else if (getKnownCollabService(documentURL)) {
+    else if (getKnownCollabService(documentURL) || isCollabServicePending(documentURL)) {
       collabService = getKnownCollabService(documentURL);
+      findingRoom = !collabService;
       try {
         provider = new WebsocketProvider(
-          collabService.replace(/^http/, 'ws'),
+          (collabService || documentURL).replace(/^http/, 'ws'),
           roomName,
           ydoc,
           { connect: false, disableBc: true }
         );
         // Tickets expire, so get a new one for each reconnection
         const roomProvider = provider;
-        const ticketService = collabService;
         roomProvider.on('connection-close', () => {
-          if (roomProvider.shouldConnect) {
-            useNewCollabTicket(roomProvider, ticketService, documentURL);
+          if (roomProvider.shouldConnect && roomProvider === provider && collabService) {
+            useNewCollabTicket(roomProvider, collabService, documentURL);
           }
         });
       } catch (e) {
         console.warn('WebsocketProvider failed to initialise, running local-only:', e);
         provider = null;
         collabService = null;
+        findingRoom = false;
       }
     }
 
@@ -681,14 +686,19 @@ export class Editor {
     // and still-connected peers don't retain the discarded session.
     window.addEventListener('pagehide', (e) => {
       const alone = (provider?.awareness?.getStates().size ?? 0) <= 1;
-      if (!e.persisted && !Config.LeavingForSignIn && alone && ydoc && !ydoc.isDestroyed && hasUnsavedCollabChanges()) {
+      // Disconnected from the room is not alone: a reseed would be added to what the others have
+      const inRoom = !outsideRoom && (!provider || provider.wsconnected);
+      if (!e.persisted && !Config.LeavingForSignIn && alone && inRoom && ydoc && !ydoc.isDestroyed && hasUnsavedCollabChanges()) {
         console.warn('[seed] pagehide WIPE+reseed (alone, unsaved changes)');
         ydoc.transact(() => {
           yXmlFragment.delete(0, yXmlFragment.length);
           ydoc.getMap(VERSIONS_MAP).clear();
           ydoc.getMap('meta').clear();
         });
-        Y.applyUpdate(ydoc, encodeSeed(originalDoc));
+        ydoc.transact(() => {
+          Y.applyUpdate(ydoc, encodeSeed(originalDoc));
+          if (provider) ydoc.getMap('meta').set('seeded', true);
+        });
       }
     }, { once: true });
 
@@ -806,15 +816,47 @@ export class Editor {
     };
 
     localProvider.whenSynced.then(async () => {
+      if (findingRoom) {
+        const roomProvider = provider;
+        const service = await Promise.race([
+          discoverCollabService(Config.DocumentURL || currentLocation()),
+          new Promise(resolve => setTimeout(resolve, 5000, null)),
+        ]);
+        if (roomProvider !== provider || !ydoc || ydoc.isDestroyed) return;
+        findingRoom = false;
+        if (service) {
+          collabService = service;
+        }
+        else {
+          provider.destroy();
+          provider = null;
+        }
+      }
+
+      // A copy made outside any room has its own ids, and would be added to what the room has
+      if (collabService && yXmlFragment.length > 0 && !meta.get('seeded')) {
+        ydoc.transact(() => {
+          yXmlFragment.delete(0, yXmlFragment.length);
+          ydoc.getMap(VERSIONS_MAP).clear();
+        });
+      }
+
       // Only join with write access; the server drops changes from everyone else
       if (collabService) {
         const roomProvider = provider;
         const joined = await joinRoom();
         if (roomProvider !== provider || !ydoc || ydoc.isDestroyed) return;
         if (!joined) {
-          provider.destroy();
-          provider = null;
-          collabService = null;
+          // With the room's history on this device, edits made here merge on the next join
+          if (yXmlFragment.length > 0) {
+            provider.destroy();
+            provider = null;
+            collabService = null;
+            outsideRoom = true;
+          }
+          else {
+            workOutsideRoom();
+          }
         }
       }
 
@@ -828,7 +870,22 @@ export class Editor {
 
       console.log(`[seed] whenSynced provider=${!!provider} len=${yXmlFragment.length} seeded=${meta.get('seeded')}`);
 
+      if (outsideRoom) {
+        finish(false);
+        return;
+      }
+
       if (!provider) {
+        // Nothing of a session without a room is kept under the room's name
+        const deviceCopy = localProvider;
+        localProvider = null;
+        if (yXmlFragment.length > 0 && !meta.get('seeded')) {
+          deviceCopy?.clearData().catch(() => {});
+        }
+        else {
+          deviceCopy?.destroy();
+        }
+
         // Single-user: local DOM is authoritative. Clear then reseed.
         // (Clear first because Y.applyUpdate is additive, not a replace.)
         if (yXmlFragment.length > 0) {
@@ -897,6 +954,7 @@ export class Editor {
       // not stuck empty when working offline.
       const fallback = setTimeout(() => {
         provider.off('sync', onSync);
+        if (yXmlFragment.length === 0 && !meta.get('seeded')) workOutsideRoom();
         seedFromDom();
         finish(false);
       }, 5000);
@@ -1266,10 +1324,19 @@ export function insertDocumentLevelHTMLToEditor(html, id) {
   return true;
 }
 
+// Leaves the copy kept on this device as the room last had it, so a local seed is never added to the room's content later
+function workOutsideRoom() {
+  provider?.destroy();
+  provider = null;
+  collabService = null;
+  localProvider?.destroy();
+  localProvider = null;
+}
+
 // Connects to the room with a new ticket if the user may edit. Resolves to whether it connected.
 async function joinRoom() {
   const current = provider;
-  if (!current) return false;
+  if (!current || findingRoom) return false;
   if (!collabService) {
     current.connect();
     return true;

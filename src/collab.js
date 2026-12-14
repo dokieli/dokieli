@@ -61,6 +61,11 @@ export function getKnownCollabService(documentURL) {
   return services.get(stripFragmentFromString(documentURL)) || null;
 }
 
+export function isCollabServicePending(documentURL) {
+  const url = stripFragmentFromString(documentURL);
+  return discoveries.has(url) && !services.has(url);
+}
+
 export async function rediscoverCollabService(documentURL) {
   const url = stripFragmentFromString(documentURL);
   const known = await (discoveries.get(url) || Promise.resolve(null)).catch(() => null);
