@@ -482,7 +482,8 @@ test.describe("demo-backed collab", () => {
       await page.keyboard.type("scratch text that should be replaced");
 
       await page.evaluate(() => window.doCollabTest.showEditHistory());
-      await page.locator("#document-edit-history button.edit-history-preview").first().click();
+      // By key: versions saved while typing are newer, so the added one is not necessarily first
+      await page.locator('#document-edit-history button.edit-history-preview[data-key="2026-05-22T10:00:00Z"]').click();
 
       await expect(page.locator("#review-changes")).toBeVisible();
       await page.locator("#review-changes .version-restore").click();
@@ -567,5 +568,153 @@ test.describe("demo-backed collab", () => {
       await ctx1.close();
       await ctx2.close();
     });
+  });
+});
+
+const ROOM_SERVICE = "http://localhost:3000/shared-editing/";
+const STORAGE_DESCRIPTION = "http://localhost:3000/storage-description";
+
+const SHARED_HTML = `<!DOCTYPE html>
+<html lang="en" xml:lang="en" xmlns="http://www.w3.org/1999/xhtml">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shared document</title>
+    <link href="/media/css/basic.css" media="all" rel="stylesheet" title="Basic" />
+    <link href="/media/css/dokieli.css" media="all" rel="stylesheet" />
+    <script defer="" src="/scripts/dokieli.js"></script>
+  </head>
+  <body>
+    <main>
+      <article about="" typeof="schema:Article">
+        <h1 property="schema:name">Shared document</h1>
+        <div datatype="rdf:HTML" property="schema:description">
+          <p>This is a test</p>
+        </div>
+      </article>
+    </main>
+  </body>
+</html>`;
+
+// A storage offering shared editing: the document links to a storage description whose YjsChannel service hands out rooms on the test WebSocket server
+async function serveSharedDocument(page, url, { lookup = "found" } = {}) {
+  await setupRoutes(page);
+  const headers = {
+    "wac-allow": 'user="read write",public="read write"',
+    ...(lookup === "hidden" ? {} : { link: `<${STORAGE_DESCRIPTION}>; rel="http://www.w3.org/ns/solid/terms#storageDescription"` }),
+  };
+  await page.route(url, async (route) => {
+    if (route.request().method() === "HEAD" && lookup === "slow") await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.fulfill({ contentType: "text/html", headers, body: route.request().method() === "HEAD" ? "" : SHARED_HTML });
+  });
+  await page.route(STORAGE_DESCRIPTION, (route) =>
+    route.fulfill({
+      contentType: "text/turtle",
+      body: `<${STORAGE_DESCRIPTION}> <http://www.w3.org/ns/solid/notifications#subscription> <${ROOM_SERVICE}> .
+<${ROOM_SERVICE}> <http://www.w3.org/ns/solid/notifications#channelType> <https://dokie.li/ns#YjsChannel> .`,
+    })
+  );
+  await page.route(ROOM_SERVICE, (route) =>
+    route.fulfill({
+      status: 201,
+      contentType: "application/ld+json",
+      body: JSON.stringify({ receiveFrom: `ws://localhost:4000/${encodeURIComponent(url)}` }),
+    })
+  );
+}
+
+async function editSharedDocument(page, url) {
+  await page.goto(url);
+  await expect(page.getByText("This is a test").first()).toBeVisible();
+  const ready = page.evaluate(() => new Promise((resolve) => window.addEventListener("dokieli:editor-ready", resolve, { once: true })));
+  await enableAuthorMode(page);
+  await ready;
+}
+
+async function typeInSharedDocument(page, text) {
+  await page.evaluate(() => {
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector(".ProseMirror p"));
+    range.collapse(false);
+    document.querySelector(".ProseMirror").focus();
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  });
+  await page.keyboard.type(text);
+  await expect(page.locator(".ProseMirror")).toContainText(text.trim());
+  await page.waitForTimeout(1000);
+}
+
+async function expectOneCopy(pages) {
+  await pages[0].waitForTimeout(3000);
+  for (const page of pages) {
+    await expect(page.locator(".ProseMirror h1")).toHaveCount(1);
+  }
+}
+
+test.describe("joining a storage room after editing outside it", () => {
+  test.describe.configure({ timeout: 60000 });
+
+  let url;
+  let page;
+  let other;
+
+  test.beforeEach(async ({ browser }) => {
+    url = `http://localhost:3000/shared-${Date.now()}-${Math.random().toString(36).slice(2)}.html`;
+    // Routed pages may not reach the local WebSocket server otherwise, and a service worker would bypass the routes
+    const options = { permissions: ["local-network-access"], serviceWorkers: "block" };
+    page = await (await browser.newContext(options)).newPage();
+    other = await (await browser.newContext(options)).newPage();
+    await serveSharedDocument(page, url);
+    await editSharedDocument(page, url);
+  });
+
+  test.afterEach(async () => {
+    await page.context().close();
+    await other.context().close();
+  });
+
+  test("does not duplicate it when it was first edited before shared editing was found", async () => {
+    await serveSharedDocument(other, url, { lookup: "hidden" });
+    await editSharedDocument(other, url);
+    await typeInSharedDocument(other, "typed outside ");
+
+    await other.unrouteAll();
+    await serveSharedDocument(other, url);
+    await editSharedDocument(other, url);
+
+    await expectOneCopy([page, other]);
+  });
+
+  test("keeps what the room has when shared editing was not found after an earlier visit", async () => {
+    await serveSharedDocument(other, url);
+    await editSharedDocument(other, url);
+    await expectOneCopy([page, other]);
+
+    await other.unrouteAll();
+    await serveSharedDocument(other, url, { lookup: "hidden" });
+    await editSharedDocument(other, url);
+    await typeInSharedDocument(other, "typed outside ");
+    await typeInSharedDocument(page, "typed inside ");
+
+    await other.unrouteAll();
+    await serveSharedDocument(other, url);
+    await editSharedDocument(other, url);
+
+    await expectOneCopy([page, other]);
+    for (const editor of [page, other]) {
+      await expect(editor.locator(".ProseMirror")).toContainText("typed inside");
+    }
+  });
+
+  test("joins the room when editing starts before shared editing is found", async () => {
+    await serveSharedDocument(other, url, { lookup: "slow" });
+    await other.goto(url);
+    await expect(other.getByText("This is a test").first()).toBeVisible();
+    await other.evaluate(() => window.DO.C.Editor.toggleEditor("author"));
+    await expect(other.locator(".ProseMirror h1")).toHaveCount(1, { timeout: 15000 });
+    await typeInSharedDocument(other, "typed by the other ");
+
+    await expectOneCopy([page, other]);
+    await expect(page.locator(".ProseMirror")).toContainText("typed by the other");
   });
 });
