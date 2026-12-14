@@ -1012,6 +1012,11 @@ export class Editor {
       localProvider = null;
     }
     if (provider) {
+      // Yjs may have given the document a new client id, which the provider's disconnect looks up
+      const { awareness } = provider;
+      if (ydoc && !awareness.meta.has(ydoc.clientID)) {
+        awareness.meta.set(ydoc.clientID, awareness.meta.get(awareness.clientID));
+      }
       provider.disconnect();
       provider.destroy();
       provider = null;

@@ -19,6 +19,7 @@ import rdf from "rdf-ext";
 import { showUserIdentityInput, signOut, userInfoSignOut } from "./auth.js";
 import { i18n } from "./i18n.js";
 import Config from "./config.js";
+import { isDemoDocument } from "./ui/editAccess.js";
 import { stripFragmentFromString } from "./uri.js";
 import { getGraphDescription, getGraphImage, getGraphLabel, getResourceGraph } from "./graph.js";
 import { fragmentFromString, removeChildren } from "./utils/html.js";
@@ -82,6 +83,9 @@ export function eventButtonSignOut() {
     if (button && !isPageMenuEvent(e)) {
       button.disabled = true;
       await signOut();
+      if (Config.Editor?.mode === 'author' && !Config.Editor['new'] && Config.DocumentAction !== 'new' && !isDemoDocument()) {
+        Config.Editor.toggleEditor('social');
+      }
       var userInfo = document.getElementById('user-info');
       if (userInfo) {
         await userInfoSignOut(userInfo);
