@@ -175,12 +175,12 @@
                   <section id="embeddable-web-application" inlist="" rel="schema:hasPart" resource="#embeddable-web-application">
                     <h4 property="schema:name">Embeddable Web Application</h4>
                     <div datatype="rdf:HTML" property="schema:description">
-                      <p>Dokieli can be embedded into any HTML document by including its CSS and JavaScript in the <code>&lt;head&gt;</code> section of the document. Once the document is opened in any browser, dokieli provides authoring, annotating, and publishing features.</p>
+                      <p>Dokieli can be embedded into any HTML document by including its CSS and JavaScript in the <code>&lt;head&gt;</code> section of the document. It then runs as part of your own document, providing authoring, annotating, and publishing features. This is the recommended way to embed dokieli. The host document's Content Security Policy must permit dokieli's sources; see the <a href="https://dokie.li/#requirements">requirements</a>.</p>
                       <pre><code>&lt;link href="https://dokie.li/media/css/basic.css" media="all" rel="stylesheet" title="Basic" /&gt;</code>
 <code>&lt;link href="https://dokie.li/media/css/dokieli.css" media="all" rel="stylesheet" /&gt;</code>
 <code>&lt;script src="https://dokie.li/scripts/dokieli.js" defer=""&gt;&lt;/script&gt;</code></pre>
-                      <p>Dokieli can also be embedded in an <code>iframe</code> within an existing HTML document or dynamically as a <code>Blob</code> using JavaScript. This enables full editing and annotation features directly inside the frame. For example:</p>
-                      <pre><code>&lt;iframe height="720" src="https://dokie.li/new" width="1280"&gt;&lt;/iframe&gt;</code></pre>
+                      <p>Dokieli can also be embedded inline within another page using an <code>iframe</code> with <code>srcdoc</code>, or a <code>Blob</code> URL, rather than loading dokie.li in the frame. In a normal, same origin frame dokieli behaves as it does with the method above. A host that sandboxes the frame will limit it to viewing.</p>
+                      <p>Because dokieli performs authenticated operations, embed it in a context you control. Framing the dokie.li application from another origin is intentionally restricted. If you host dokieli documents and want to allow or deny framing, set the appropriate response header, e.g., <code>Content-Security-Policy: frame-ancestors</code>, on your own server.</p>
                     </div>
                   </section>
                   <section id="web-extension" inlist="" rel="schema:hasPart" resource="#web-extension">
