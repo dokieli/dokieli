@@ -21,13 +21,10 @@ import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitizatio
 import { signOutGitForge } from '../src/auth.js';
 import { accountOf, detectAccountRoots, forgetAccountRoot, getRoots, storageLabel } from '../src/storageRoots.js';
 import { Icon } from '../src/ui/icons.js';
+import { isForge } from '../src/ui/storageBrowser.js';
 import { getViewParams, getViewURL } from './index.js';
 
-export { accountOf, getRoots, storageLabel };
-
-export function isForge(url) {
-  return !!Config.Storage?.backend?.('gitforge')?.canList?.(url);
-}
+export { accountOf, getRoots, isForge, storageLabel };
 
 export function storageURL(url) {
   return getViewURL('storages', new URLSearchParams({ open: url }));
