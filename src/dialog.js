@@ -58,6 +58,7 @@ import { initQuestionnaire } from './ui/templates/questionnaire.js';
 import * as Slideshow from './ui/templates/slideshow.js';
 import { lazyImport } from './utils/lazy.js';
 import { setupResourceBrowser, attachBrowseStoragePopup } from './ui/resourceBrowser.js';
+import { setupStorageBrowser } from './ui/storageBrowser.js';
 import { buttonSubscribeNotificationChannel, getCommunicationOptions } from './ui/notificationChannels.js';
 import { csvStringToJson, jsonToHtmlTableString } from './csv.js';
 import { isPageMenuEvent } from './events.js';
@@ -3153,7 +3154,7 @@ export function saveResource(options = {}) {
     try {
       if (baseUrlValue) {
         const baseHref = baseUrlValue.slice(-1) === '/' ? baseUrlValue : baseUrlValue + '/';
-        storageIRI = filenameValue ? new URL(filenameValue, baseHref).href : baseHref;
+        storageIRI = filenameValue ? baseHref + encodeURIComponent(filenameValue) : '';
       }
     }
     catch {
@@ -3460,6 +3461,7 @@ export async function saveAsDocument(e) {
           <p class="save-as-filename-row">
             <label for="save-as-local-filename" data-i18n="dialog.save-as-document.local-filename.label">${i18n.t('dialog.save-as-document.local-filename.label.textContent')}</label>
             <input id="save-as-local-filename" name="save-as-local-filename" type="text" value="${defaultLocalFilename}" />
+            <select aria-label="${i18n.t('browser.format.select.aria-label')}" data-i18n="browser.format.select" id="save-as-local-format" name="save-as-local-format"${document.querySelector('[data-markdown-mode]') ? ' disabled=""' : ''}><option value="html">HTML</option><option value="md">Markdown</option></select>
           </p>
           <fieldset class="save-as-asset-handling">
             <legend data-i18n="dialog.save-as-document.asset-handling.legend">${i18n.t('dialog.save-as-document.asset-handling.legend.textContent')}</legend>
@@ -3524,13 +3526,11 @@ export async function saveAsDocument(e) {
   sanitizeInsertAdjacentHTML(saveAsDocument, 'beforeend', saveAsBody);
 
   fieldset = saveAsDocument.querySelector('fieldset#' + id + '-fieldset');
-  setupResourceBrowser(fieldset, id, action);
-  sanitizeInsertAdjacentHTML(fieldset, 'beforeend', `<p data-i18n="dialog.save-as-document.save-location.p" id="${id}-samp">${i18n.t('dialog.save-as-document.save-location.p.textContent')} <samp id="${id}-${action}"></samp></p>`);
-  var bli = document.getElementById(id + '-input');
-  bli.focus();
-  bli.placeholder = 'https://example.org/path/to/article';
-
-  attachBrowseStoragePopup(id, action);
+  var storageBrowser = setupStorageBrowser(fieldset, id);
+  var nameInput = document.getElementById(id + '-filename');
+  nameInput.focus();
+  nameInput.select();
+  saveAsDocument.querySelector('#save-as-local-format').value = document.getElementById(id + '-format').value;
 
   saveAsDocument.addEventListener('click', (e) => {
     var tabLink = e.target.closest('.save-as-tabs nav a');
@@ -3560,11 +3560,10 @@ export async function saveAsDocument(e) {
       var localBase = (localFilenameInput?.value || 'document').trim().replace(/\.[^./]+$/, '') || 'document';
       var localChoice = saveAsDocument.querySelector('input[name="local-asset-handling"]:checked')?.value || 'bundle';
 
-      var mdMode = !!document.querySelector('[data-markdown-mode]');
-      var localExtension = mdMode ? 'md' : 'html';
+      var localExtension = saveAsDocument.querySelector('#save-as-local-format').value;
       var localFilename = localBase + '.' + localExtension;
 
-      if (mdMode) {
+      if (localExtension === 'md') {
         var payload = getSavePayload(localFilename, documentOptions);
         exportAsDocument(payload.data, { filename: localFilename, mediaType: payload.contentType });
       }
@@ -3598,14 +3597,13 @@ export async function saveAsDocument(e) {
     }
 
     var urlInputEl = saveAsDocument.querySelector('#' + id + '-input');
-    var filenameInputEl = saveAsDocument.querySelector('#' + id + '-filename');
     var baseUrlValue = (urlInputEl?.value || '').trim();
-    var filenameValue = (filenameInputEl?.value || '').trim();
+    var filenameValue = storageBrowser.fileName();
     var storageIRI = '';
     try {
       if (baseUrlValue) {
         var baseHref = baseUrlValue.slice(-1) === '/' ? baseUrlValue : baseUrlValue + '/';
-        storageIRI = filenameValue ? new URL(filenameValue, baseHref).href : baseHref;
+        storageIRI = filenameValue ? baseHref + encodeURIComponent(filenameValue) : '';
       }
     } catch {
       storageIRI = '';
@@ -3626,6 +3624,10 @@ export async function saveAsDocument(e) {
         `<div class="response-message"><p class="error" data-i18n="dialog.save-as-document.error.missing-location.p">${i18n.t("dialog.save-as-document.error.missing-location.p.textContent")}</p></div>`
       )
 
+      return
+    }
+
+    if (storageBrowser.exists() && !window.confirm(i18n.t('storage.upload.replace-confirm.textContent', { name: filenameValue }))) {
       return
     }
 

@@ -40,12 +40,6 @@ export function setupResourceBrowser(parent, id, action, options){
   options = options || {};
   const containersOnlyAttr = options.containersOnly ? ' data-containers-only=""' : '';
 
-  const documentOptions = {
-    ...Config.DOMProcessing,
-    //sanitize: in this context, seems low risk.
-    normalize: true
-  };
-
   var isAuthed = !!Config['Session']?.isActive;
   var createContainerButton = ` <button data-i18n="browser.create-container.button" id="${id}-create-container-button" ${isAuthed ? '' : 'disabled="disabled"'} title="${i18n.t('browser.create-container.button.title')}">${i18n.t('browser.create-container.button.textContent')}</button>`;
   var createContainerDiv = `<div id="${id}-create-container"></div>`;
@@ -211,50 +205,35 @@ export function setupResourceBrowser(parent, id, action, options){
     storageBox.appendChild(browserul);
   }
 
-  var baseUrl;
+  getDefaultBrowseURL().then((baseUrl) => {
+    initBrowse(baseUrl, input, browseButton, createButton, id, action);
+  });
+}
 
+export function getDefaultBrowseURL() {
   // TODO: Show and use storage, outbox, annotationService as opposed to first available.
 
-  if(Config.User.Storage?.length) {
-    baseUrl = forceTrailingSlash(Config.User.Storage[0]);
+  if (Config.User.Storage?.length) {
+    return Promise.resolve(forceTrailingSlash(Config.User.Storage[0]));
   }
-  else if(Config.User.Outbox?.length) {
-    baseUrl = forceTrailingSlash(Config.User.Outbox[0]);
+  if (Config.User.Outbox?.length) {
+    return Promise.resolve(forceTrailingSlash(Config.User.Outbox[0]));
   }
-  else if(Config.Resource[Config.DocumentURL]?.annotationService?.length) {
-    baseUrl = forceTrailingSlash(Config.Resource[Config.DocumentURL].annotationService[0]);
+  if (Config.Resource[Config.DocumentURL]?.annotationService?.length) {
+    return Promise.resolve(forceTrailingSlash(Config.Resource[Config.DocumentURL].annotationService[0]));
   }
-  else if (Config.User?.GitForge?.host && Config.User?.GitForge?.login) {
-    baseUrl = `https://${Config.User.GitForge.host}/${Config.User.GitForge.login}/`;
+  if (Config.User?.GitForge?.host && Config.User?.GitForge?.login) {
+    return Promise.resolve(`https://${Config.User.GitForge.host}/${Config.User.GitForge.login}/`);
   }
 
+  const documentOptions = {
+    ...Config.DOMProcessing,
+    normalize: true
+  };
 
-  if(baseUrl){
-    initBrowse(baseUrl, input, browseButton, createButton, id, action);
-  }
-  else {
-    getLinkRelation(ns.oa.annotationService.value, null, getDocument(null, documentOptions))
-      .then((storageUrl) => {
-        initBrowse(storageUrl[0], input, browseButton, createButton, id, action);
-      })
-      .catch(() => {
-        baseUrl = getBaseURL(Config.DocumentURL);
-        initBrowse(baseUrl, input, browseButton, createButton, id, action);
-
-        // if (Config['Session']?.isActive) {
-        //   //Browsing removes whatever was for create container and restarts browse on new location
-        //   browseButton.addEventListener('click', () => {
-        //     createContainer.replaceChildren();
-        //     triggerBrowse(input.value, id, action);
-        //   }, false);
-
-        //   //Clicking on create container button shows the input
-        //   createButton.addEventListener('click', (e) => {
-        //     showCreateContainer(input.value, id, action, e);
-        //   }, false);
-        // }
-      })
-  }
+  return getLinkRelation(ns.oa.annotationService.value, null, getDocument(null, documentOptions))
+    .then(storageUrl => storageUrl[0])
+    .catch(() => getBaseURL(Config.DocumentURL));
 }
 
 export function attachBrowseStoragePopup(id, action, options = {}) {
@@ -938,8 +917,8 @@ function nextLevelButton(button, url, id, action) {
   }, false);
 }
 
-function showStorageDescription(s, id, storageUrl, checkAgain) {
-  var samp = document.getElementById(id + '-samp');
+export function showStorageDescription(s, id, storageUrl, anchor) {
+  var samp = anchor || document.getElementById(id + '-samp');
   var sD = document.getElementById(id + '-storage-description');
 
   if (samp && !sD) {

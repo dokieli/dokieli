@@ -1753,7 +1753,8 @@ margin-top:0;
 #save-as-document .save-as-tabs > div.selected {
 display:block;
 }
-.do fieldset:has(> .resource-browser) {
+.do fieldset:has(> .resource-browser),
+.do fieldset:has(> .storage-browser) {
 border:none;
 padding:0;
 margin:0 0 1em 0;
@@ -1817,6 +1818,107 @@ right:-0.5em;
 width:auto;
 margin:0;
 padding:0;
+}
+.do .storage-browser {
+display:grid;
+grid-template-columns:auto 1fr auto;
+align-items:center;
+gap:0.5em 0.75em;
+}
+.do .storage-browser > :not(label, input, select) {
+grid-column:1 / -1;
+margin:0 !important;
+}
+.do .storage-browser > button,
+.do .storage-browser [id$="-listing"] li > button {
+margin:0 !important;
+box-shadow:none;
+}
+.do .storage-browser > nav {
+grid-column:1 / 3;
+}
+.do .storage-browser > button {
+grid-column:3;
+justify-self:end;
+}
+.do .storage-browser > [id$="-listing"],
+.do .storage-browser > details {
+margin-bottom:0.75em !important;
+}
+.do .storage-browser > nav .suggestions {
+top:100%;
+left:0;
+width:max-content;
+min-width:100%;
+margin:0;
+padding:0;
+border-top:1px solid var(--do-color-border);
+}
+.do .storage-browser > nav .suggestions:has(li) {
+display:flex;
+flex-direction:column;
+}
+.do .storage-browser > nav .suggestions:not(:has(li)) {
+display:none !important;
+}
+.do .storage-browser > nav .suggestions li {
+font-weight:normal;
+text-align:start !important;
+}
+#save-as-document ul.save-as-cards {
+display:grid;
+grid-template-columns:repeat(auto-fit, minmax(16em, 1fr));
+}
+#save-as-document .save-as-cards label {
+box-sizing:border-box;
+height:100%;
+}
+.do .storage-browser > label {
+margin:0;
+min-width:0 !important;
+}
+.do .storage-browser > input[type="text"] {
+box-sizing:border-box;
+width:100%;
+min-width:0;
+}
+.do .storage-browser > nav ol {
+align-items:center;
+}
+.do .storage-browser > nav :is(button, [aria-current]) {
+display:inline-flex;
+align-items:center;
+gap:0.5em;
+min-height:2.5em;
+margin:0 !important;
+padding:0 0.75em;
+border:1px solid transparent;
+border-radius:0.25em;
+background:none;
+box-shadow:none;
+color:var(--do-color-fg);
+font:inherit;
+}
+.do .storage-browser > nav button {
+cursor:pointer;
+}
+.do .storage-browser > nav button[aria-haspopup] {
+border-color:var(--do-color-border);
+}
+.do .storage-browser > nav button:hover,
+.do .storage-browser > nav [aria-current] {
+background-color:var(--do-color-bg-subtle);
+}
+.do .storage-browser > nav [aria-current] {
+font-weight:600;
+}
+.do .storage-browser > nav :is(button, [aria-current]) svg {
+width:1em;
+height:1em;
+}
+.do .storage-browser [id$="-listing"] {
+max-height:16em;
+overflow-y:auto;
 }
 #save-as-document .container-empty em {
 margin-left:1em;
@@ -1953,11 +2055,13 @@ min-width:12em;
 color:var(--do-color-fg-muted);
 font-family:monospace;
 }
+#save-as-document .storage-browser > details,
 #save-as-document details.save-as-advanced {
 margin:1em 0;
 border-top:1px solid var(--do-color-border);
 padding-top:0.75em;
 }
+#save-as-document .storage-browser > details > summary,
 #save-as-document details.save-as-advanced > summary {
 font-weight:bold;
 color:var(--do-color-fg);
@@ -9785,6 +9889,7 @@ body.do-workspace #workspace-document-actions {
   gap: 0.5rem;
 }
 
+.do .storage-browser > button,
 body.do-workspace :is(#workspace-document-actions, #storage-actions) button,
 body.do-workspace #workspace-user-info button,
 body.do-workspace :is(#storages-view form, #storage-uploads, #storage-details) button,
@@ -9806,6 +9911,7 @@ body.do-workspace #storage-layout :is(label, select) {
   cursor: pointer;
 }
 
+.do .storage-browser > button:not([disabled]):hover,
 body.do-workspace :is(#workspace-document-actions, #storage-actions) button:hover,
 body.do-workspace #workspace-user-info button:hover,
 body.do-workspace :is(#storages-view form, #storage-uploads, #storage-details) button:not(.delete, [type="submit"]):hover,
@@ -11261,7 +11367,7 @@ body.do-workspace #search-results li ul button::before {
 }
 
 body.do-workspace #contacts-list ul.contacts,
-body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing ul {
+:is(body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing, .do .storage-browser [id$="-listing"]) ul {
   margin: 0;
   padding: 0;
   border: 1px solid var(--do-color-border);
@@ -11602,6 +11708,7 @@ body.do-workspace #storage-actions button {
   white-space: nowrap;
 }
 
+.do .storage-browser [hidden],
 body.do-workspace #storages-view [hidden] {
   display: none !important;
 }
@@ -11615,7 +11722,7 @@ body.do-workspace #storage-location {
   margin: 1.25rem 0 0.75rem;
 }
 
-body.do-workspace #storage-location ol {
+:is(body.do-workspace #storage-location, .do .storage-browser > nav) ol {
   display: flex;
   flex-wrap: wrap;
   margin: 0;
@@ -11623,7 +11730,7 @@ body.do-workspace #storage-location ol {
   list-style: none;
 }
 
-body.do-workspace #storage-location li + li::before {
+:is(body.do-workspace #storage-location, .do .storage-browser > nav) ol > li + li::before {
   content: "›";
   padding: 0 0.5rem;
   color: var(--do-color-fg-muted);
@@ -11670,6 +11777,7 @@ body.do-workspace #storage-layout input:last-of-type + label {
   border-radius: 0 0.25rem 0.25rem 0;
 }
 
+.do .storage-browser > [id$="-create-container"],
 body.do-workspace #storage-create-folder,
 body.do-workspace #storage-uploads > li {
   display: flex;
@@ -11679,12 +11787,12 @@ body.do-workspace #storage-uploads > li {
   margin: 0 0 0.75rem;
 }
 
-body.do-workspace #storage-create-folder label {
+:is(body.do-workspace #storage-create-folder, .do .storage-browser > [id$="-create-container"]) label {
   width: auto;
   font-weight: 600;
 }
 
-body.do-workspace #storage-create-folder input {
+:is(body.do-workspace #storage-create-folder, .do .storage-browser > [id$="-create-container"]) input {
   flex: 0 1 18rem;
   box-sizing: border-box;
   min-height: 2.5rem;
@@ -11697,7 +11805,7 @@ body.do-workspace #storage-create-folder input {
   font-size: 1rem;
 }
 
-body.do-workspace #storage-create-folder p {
+:is(body.do-workspace #storage-create-folder, .do .storage-browser > [id$="-create-container"]) p {
   flex-basis: 100%;
   margin: 0;
 }
@@ -11744,7 +11852,7 @@ body.do-workspace #storages-view:not(:has(#storage-details:not([hidden]))) #stor
   grid-column: 1 / -1;
 }
 
-body.do-workspace #storage-listing ul {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
   gap: 0.75rem;
@@ -11753,7 +11861,7 @@ body.do-workspace #storage-listing ul {
   list-style: none;
 }
 
-body.do-workspace #storage-listing li > :is(a, button) {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > :is(a, button) {
   display: flex;
   flex-wrap: wrap;
   align-content: start;
@@ -11773,21 +11881,21 @@ body.do-workspace #storage-listing li > :is(a, button) {
   cursor: pointer;
 }
 
-body.do-workspace #storage-listing li > :is(a, button):hover,
-body.do-workspace #storage-listing li > button[aria-pressed="true"],
-body.do-workspace #storage-listing li > input:checked + :is(a, button) {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > :is(a, button):hover,
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > button[aria-pressed="true"],
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > input:checked + :is(a, button) {
   background-color: var(--do-color-accent-bg);
 }
 
-body.do-workspace #storage-listing li > input:checked + :is(a, button) {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > input:checked + :is(a, button) {
   border-color: var(--do-color-accent-strong);
 }
 
-body.do-workspace #storage-listing li {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li {
   position: relative;
 }
 
-body.do-workspace #storage-listing li > input[type="checkbox"] {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > input[type="checkbox"] {
   display: none;
   position: absolute;
   top: 0.75rem;
@@ -11804,21 +11912,21 @@ body.do-workspace #storages-view:has(#storage-actions .select[aria-pressed="true
   display: block;
 }
 
-body.do-workspace #storage-listing li > :is(a, button):hover,
-body.do-workspace #storage-listing li > :is(a, button):hover :is(data, time) {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > :is(a, button):hover,
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > :is(a, button):hover :is(data, time) {
   color: var(--do-color-accent-strong);
 }
 
-body.do-workspace #storage-listing li > button[aria-pressed="true"] {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > button[aria-pressed="true"] {
   border-color: var(--do-color-accent-strong);
 }
 
-body.do-workspace #storage-listing li > :is(a, button):is(:focus, :active) {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > :is(a, button):is(:focus, :active) {
   outline: 2px solid var(--do-color-accent-strong);
   outline-offset: -2px;
 }
 
-body.do-workspace #storage-listing [data-kind] {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) [data-kind] {
   display: grid;
   place-items: center;
   height: 6.5rem;
@@ -11828,59 +11936,59 @@ body.do-workspace #storage-listing [data-kind] {
   color: var(--do-color-fg-secondary);
 }
 
-body.do-workspace #storage-listing [data-kind] i {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) [data-kind] i {
   width: 2.25rem;
   height: 2.25rem;
 }
 
-body.do-workspace #storage-listing [data-kind] img {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) [data-kind] img {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-body.do-workspace #storages-view [data-kind="folder"] {
+:is(body.do-workspace #storages-view, .do .storage-browser) [data-kind="folder"] {
   background-color: var(--do-color-accent-bg);
   color: var(--do-color-accent-strong);
 }
 
-body.do-workspace #storage-listing li > * > :not([data-kind]) {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > * > :not([data-kind]) {
   padding: 0 0.75rem;
   overflow-wrap: anywhere;
 }
 
-body.do-workspace #storage-listing li > * > :is([data-kind], [data-kind] + span) {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > * > :is([data-kind], [data-kind] + span) {
   flex: 0 0 100%;
   box-sizing: border-box;
 }
 
-body.do-workspace #storage-listing :is(data, time) {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) :is(data, time) {
   color: var(--do-color-fg-muted);
 }
 
-body.do-workspace #storage-listing li > * > data:not([data-kind]):has(+ time) {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > * > data:not([data-kind]):has(+ time) {
   padding-inline-end: 0;
 }
 
-body.do-workspace #storage-listing li > * > data + time:not([data-kind]) {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) li > * > data + time:not([data-kind]) {
   padding-inline-start: 0;
 }
 
-body.do-workspace #storage-listing data + time::before {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) data + time::before {
   content: "\00a0·\00a0";
 }
 
-body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing ul {
+:is(body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing, .do .storage-browser [id$="-listing"]) ul {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
   overflow: hidden;
 }
 
-body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing li + li {
+:is(body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing, .do .storage-browser [id$="-listing"]) li + li {
   border-top: 1px solid var(--do-color-border);
 }
 
-body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing li > input[type="checkbox"] {
+:is(body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing, .do .storage-browser [id$="-listing"]) li > input[type="checkbox"] {
   top: 50%;
   inset-inline-start: 1.25rem;
   transform: translateY(-50%);
@@ -11890,7 +11998,7 @@ body.do-workspace #storages-view:has(#storage-layout-list:checked):has(#storage-
   padding-inline-start: 3.25rem;
 }
 
-body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing li > :is(a, button) {
+:is(body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing, .do .storage-browser [id$="-listing"]) li > :is(a, button) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
@@ -11901,38 +12009,38 @@ body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-list
   border-radius: 0;
 }
 
-body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing [data-kind] {
+:is(body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing, .do .storage-browser [id$="-listing"]) [data-kind] {
   width: 2rem;
   height: 2rem;
   margin: 0;
   border-radius: 0.25rem;
 }
 
-body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing [data-kind] i {
+:is(body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing, .do .storage-browser [id$="-listing"]) [data-kind] i {
   width: 1rem;
   height: 1rem;
 }
 
-body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing li > * > :not([data-kind]) {
+:is(body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing, .do .storage-browser [id$="-listing"]) li > * > :not([data-kind]) {
   padding: 0;
 }
 
-body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing li > * > :is([data-kind], [data-kind] + span) {
+:is(body.do-workspace #storages-view:has(#storage-layout-list:checked) #storage-listing, .do .storage-browser [id$="-listing"]) li > * > :is([data-kind], [data-kind] + span) {
   margin-inline-end: 0.75rem;
 }
 
-body.do-workspace #storage-listing p {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) p {
   margin: 0.75rem 0 0;
 }
 
-body.do-workspace #storage-listing p.error,
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) p.error,
 body.do-workspace #storage-details > p[role="alert"] {
   background-color: transparent;
   color: var(--do-color-error);
   font-weight: 600;
 }
 
-body.do-workspace #storage-listing p svg {
+:is(body.do-workspace #storage-listing, .do .storage-browser [id$="-listing"]) p svg {
   width: 1rem;
   height: 1rem;
   fill: currentColor;

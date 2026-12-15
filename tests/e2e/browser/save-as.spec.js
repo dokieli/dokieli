@@ -42,6 +42,7 @@ test("saveAs saves copy of document in selected storage location", async ({ page
   await expect(saveAsModal).toBeVisible();
   await page.waitForTimeout(1000);
 
+  page.on("dialog", (dialog) => dialog.accept());
   const saveButton = saveAsModal.locator('button:has-text("Save")');
   await saveButton.click();
 
