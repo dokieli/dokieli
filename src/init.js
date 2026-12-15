@@ -37,7 +37,7 @@ import { initCV } from './ui/templates/cv.js';
 import { initSpecification } from './ui/templates/specification.js';
 import { initQuestionnaire } from './ui/templates/questionnaire.js';
 import './ui/anchors.js';
-import { openResource, initDocumentMenu, spawnDokieli, showDocumentMenu, initSlideshowInteraction, initDocumentDoEvents, showNewDocument, createNewDocument, createNewSlideshow, createNewCV, createNewSpecification, createNewQuestionnaire, createDocumentCopy } from './dialog.js';
+import { openResource, initDocumentMenu, spawnDokieli, showDocumentMenu, initSlideshowInteraction, initDocumentDoEvents, showNewDocument, createNewDocument, createNewSlideshow, createNewCV, createNewSpecification, createNewQuestionnaire, createDocumentCopy, openNewDocumentFromHTML } from './dialog.js';
 import { Icon } from './ui/icons.js';
 import { eventButtonClose, eventButtonSignIn, eventButtonSignOut, eventButtonActivitiesToggle, eventButtonInfo, emitDocEvent } from './events.js';
 import { hasNonWhitespaceText, getDocumentContentNode, selectArticleNode } from "./utils/html.js";
@@ -186,16 +186,26 @@ export function initShowNotificationSources() {
   });
 }
 
+let restoredNewDocument = false;
+
 // After a sign-in redirect, re-enter the editor as it was
 async function restoreEditorAfterSignIn() {
   const OIDC = await getDeviceStorageItem('DO.Config.OIDC');
   if (!OIDC?.editor || OIDC.authStartLocation !== window.location.href) return;
 
-  if (OIDC.editor.mode === 'author' && Config.Editor?.mode !== 'author') {
-    await Promise.race([rediscoverCollabService(Config.DocumentURL), new Promise(resolve => setTimeout(resolve, 1500))]);
-    Config.Editor.toggleEditor('author');
+  if (OIDC.editor.isNew && OIDC.editor.content) {
+    if (Date.now() - (OIDC.editor.startedAt || 0) < SIGN_IN_RESTORE_WINDOW) {
+      openNewDocumentFromHTML(OIDC.editor.content, { keepBodyClass: true });
+      restoredNewDocument = true;
+    }
   }
-  Config.Editor['new'] = !!OIDC.editor.isNew;
+  else {
+    if (OIDC.editor.mode === 'author' && Config.Editor?.mode !== 'author') {
+      await Promise.race([rediscoverCollabService(Config.DocumentURL), new Promise(resolve => setTimeout(resolve, 1500))]);
+      Config.Editor.toggleEditor('author');
+    }
+    Config.Editor['new'] = !!OIDC.editor.isNew;
+  }
 
   delete Config.OIDC.authStartLocation;
   delete Config.OIDC.editor;
@@ -502,6 +512,8 @@ export async function initDocumentMode(mode) {
 
   //XXX: This else if works but current document needs to be processed for Config.Resource. See also config.js init and whether non text/html is ever the case (e.g., dokieli in SVG?)
   // else if (Config.Resource[Config.DocumentURL].contentType == 'text/html') {
+    if (restoredNewDocument) return;
+
     var node = selectArticleNode(document);
     var hasContent = hasNonWhitespaceText(node);
 

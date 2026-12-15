@@ -48,7 +48,7 @@ import { formatHTMLString } from './utils/normalization.js';
 import { showVisualisationGraph } from './viz.js';
 import { exportAsDocument, maybeAskPreferredLanguage, updateUILanguage } from './actions.js';
 import { parseMarkdown, htmlToMarkdown, fragmentFromString, removeSelectorFromNode, selectArticleNode, getNodeWithoutClasses } from "./utils/html.js";
-import { showUserSigninSignout, extensionFetch } from './auth.js';
+import { showUserSigninSignout, showUserIdentityInput, extensionFetch } from './auth.js';
 import { addUserKnows } from './profile.js';
 import { renderMenuTabs, initMenuTabsEvents, renderDocumentDo, renderDocumentTools, renderDocumentViews, renderDocumentTheme, renderLanguageSelector, renderAutoSave, renderAboutDokieli, renderWebServicesConsent, renderAllSettings } from './ui/menu.js';
 import { initSlideshow } from './init.js';
@@ -713,8 +713,14 @@ export function handleDocumentDoClick(e) {
   }
 
   if (e.target.closest('.resource-save')){
-    exitSingleBeforeSerialize();
-    resourceSave(e);
+    const isNew = Config.DocumentAction === 'new' || !!Config.Editor['new'];
+    if (!Config.User.IRI && !isNew && !accessModePossiblyAllowed(null, 'write')) {
+      showUserIdentityInput();
+    }
+    else {
+      exitSingleBeforeSerialize();
+      resourceSave(e);
+    }
   }
 
   if (e.target.closest('.resource-save-as')) {
@@ -3193,9 +3199,13 @@ export function saveResource(options = {}) {
 }
 
 export async function saveAsDocument(e) {
-  if (e) {
-    e.target.closest('button').disabled = true;
-  }
+  if (document.getElementById('save-as-document')) return;
+
+  const saveButtons = ['#document-menu .resource-save', '#document-menu .resource-save-as'];
+  saveButtons.forEach(selector => {
+    const button = document.querySelector(selector);
+    if (button) button.disabled = true;
+  });
 
   const documentOptions = {
     ...Config.DOMProcessing,
@@ -3214,10 +3224,14 @@ export async function saveAsDocument(e) {
     </aside>
   `));
 
+  if (!Config.User.IRI) {
+    showUserIdentityInput();
+  }
+
   var saveAsDocument = document.getElementById('save-as-document');
   saveAsDocument.addEventListener('click', (e) => {
     if (e.target.closest('button.close') || e.target.closest('button.cancel')) {
-      document.querySelector('#document-menu .resource-save-as').disabled = false;
+      updateButtons(saveButtons);
     }
   });
   saveAsDocument.addEventListener('click', (e) => {
@@ -3579,7 +3593,7 @@ export async function saveAsDocument(e) {
         }
       }
       saveAsDocument.parentNode?.removeChild(saveAsDocument);
-      document.querySelector('#document-menu .resource-save-as').disabled = false;
+      updateButtons(saveButtons);
       return;
     }
 
@@ -3911,6 +3925,10 @@ export async function createDocumentCopy(sourceURL) {
     return;
   }
 
+  openNewDocumentFromHTML(html, { derivedFrom: sourceURL });
+}
+
+export function openNewDocumentFromHTML(html, { derivedFrom, keepBodyClass } = {}) {
   const source = document.implementation.createHTMLDocument('template');
   source.documentElement.setHTMLUnsafe(html);
 
@@ -3918,7 +3936,12 @@ export async function createDocumentCopy(sourceURL) {
   document.body.replaceChildren(fragmentFromString(domSanitize(source.body.getHTML())));
   if (documentMenu) document.body.prepend(documentMenu);
   document.title = source.title;
-  setDocumentRelation(document, [{ 'rel': 'prov:wasDerivedFrom', 'href': sourceURL }], { 'id': 'document-derived-from', 'title': 'Derived From' });
+  if (keepBodyClass && source.body.className) {
+    document.body.className = source.body.className;
+  }
+  if (derivedFrom) {
+    setDocumentRelation(document, [{ 'rel': 'prov:wasDerivedFrom', 'href': derivedFrom }], { 'id': 'document-derived-from', 'title': 'Derived From' });
+  }
 
   Config.DocumentAction = 'new';
   Config.Editor.toggleEditor('author', { template: 'new-copy' });

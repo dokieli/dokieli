@@ -18,7 +18,7 @@ limitations under the License.
 import rdf from 'rdf-ext';
 import Config from './config.js'
 import { fragmentFromString, removeChildren } from "./utils/html.js";
-import { getAgentHTML, showActionMessage, getResourceSupplementalInfo, handleDeleteNote, addMessageToLog } from './doc.js';
+import { getAgentHTML, showActionMessage, getResourceSupplementalInfo, handleDeleteNote, addMessageToLog, getDocument } from './doc.js';
 import { Icon } from './ui/icons.js';
 import { setPreferredPolicyInfo, getAgentTypeIndex, getAgentSupplementalInfo, getAgentSeeAlsoPrimaryTopicOf, getAgentPreferencesInfo, getAgentPrivateTypeIndex, getAgentPreferredLanguages, getSubjectInfo } from './graph.js';
 import { removeDeviceStorageAsSignOut, updateDeviceStorageProfile, updateBrowserStorageOIDC, setDeviceStorageItem } from './storage.js';
@@ -780,9 +780,13 @@ export async function signOutGitForge(host) {
 // Snapshot edits and the full location so the return trip lands on the same document
 async function rememberAuthStart() {
   Config.OIDC['authStartLocation'] = window.location.href;
-  Config.OIDC['editor'] = { mode: Config.Editor?.mode, isNew: !!Config.Editor?.['new'], startedAt: Date.now() };
+  const isNew = !!Config.Editor?.['new'] || Config.DocumentAction === 'new';
+  Config.OIDC['editor'] = { mode: Config.Editor?.mode, isNew, startedAt: Date.now() };
+  if (isNew && Config.Editor?.mode === 'author') {
+    Config.OIDC['editor'].content = getDocument(null, { ...Config.DOMProcessing, format: true, sanitize: true, normalize: true });
+  }
   await updateBrowserStorageOIDC();
-  if (Config.Editor?.mode === 'author' && isHttpOrHttpsProtocol(Config.DocumentURL)) {
+  if (!isNew && Config.Editor?.mode === 'author' && isHttpOrHttpsProtocol(Config.DocumentURL)) {
     await autoSave(Config.DocumentURL, { method: 'IndexedDB' }).catch(() => {});
   }
 }

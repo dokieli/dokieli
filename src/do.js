@@ -15,64 +15,64 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-import { showActionMessage, addMessageToLog } from './doc.js'
 import { getDeviceStorageItem } from './storage.js'
 import { restoreSession, setUserInfo, afterSetUserInfo } from './auth.js'
 import Config from './config.js';
 import { i18n, i18nextInit } from './i18n.js'
 import { initTheme } from './theme.js';
 
+function isSignInCallback() {
+  const params = new URLSearchParams(window.location.search);
+  return params.has('code') && params.has('iss') && params.has('state');
+}
+
 const DO = window.DO ?? {
   C: Config,
 
   U: {
     handleIncomingRedirect: async function() {
-      // const params = new URLSearchParams(window.location.search);
+      const OIDC = await getDeviceStorageItem('DO.Config.OIDC');
+      if (!OIDC?.authStartLocation) return false;
 
-      getDeviceStorageItem('DO.Config.OIDC').then(OIDC => {
-        // console.log(OIDC)
-        if (OIDC?.authStartLocation && OIDC.authStartLocation !== window.location.href) {
-          var urlsHtml = `<a href="${OIDC.authStartLocation}" rel="noopener" target="_blank">${OIDC.authStartLocation}</a>`
-          var message = `Hang on tight, redirecting you to where you want to be ${urlsHtml}`;
-          var actionMessage = `Redirecting to ${urlsHtml}`;
+      try {
+        await Config['Session']?.handleRedirectFromLogin?.();
+      } catch (e) {
+        console.error('dokieli: sign-in could not be completed', e);
+      }
 
-          const messageObject = {
-            'content': actionMessage,
-            'type': 'info',
-            'timer': 10000
-          }
+      // Kept until init restores the editor state on the next load
+      const here = new URL(window.location.href);
+      const there = new URL(OIDC.authStartLocation);
+      window.location.replace(OIDC.authStartLocation);
 
-          addMessageToLog({...messageObject, content: message}, Config.MessageLog);
-          const messageId = showActionMessage(document.body, messageObject);
+      // The session library has already dropped the callback query, so a target that differs only in the hash would not reload, and the opened document lives in the hash
+      if (here.origin + here.pathname + here.search === there.origin + there.pathname + there.search) {
+        window.location.reload();
+      }
 
-          // Kept until init restores the editor state on the next load
-          const here = new URL(window.location.href);
-          const there = new URL(OIDC.authStartLocation);
-          window.location.replace(OIDC.authStartLocation);
-
-          // The session library has already dropped the callback query, so a target that differs only in the hash would not reload, and the opened document lives in the hash
-          if (here.origin + here.pathname + here.search === there.origin + there.pathname + there.search) {
-            window.location.reload();
-          }
-        }
-        else {
-          DO.U.initAuth();
-        }
-      });
+      return true;
     },
 
     // start is the entry's own init, e.g., the document menu or the workspace
-    load: function(start) {
+    load: async function(start) {
       start = start || DO.U.start;
+
+      if (isSignInCallback()) {
+        let leaving = false;
+        try {
+          leaving = await DO.U.handleIncomingRedirect();
+        } catch (e) {
+          console.error(e);
+        }
+        if (leaving) return;
+        document.documentElement.style.removeProperty('visibility');
+      }
+
       initTheme();
 
       i18nextInit().then(() => DO.U.initUserLanguage()).then(() => {
-        const params = new URLSearchParams(window.location.search);
-
         // Started before init() so document modes that fetch resources can await a live session
-        Config.AuthReady = (params.has('code') && params.has('iss') && params.has('state'))
-          ? DO.U.initAuth().then(() => DO.U.handleIncomingRedirect())
-          : DO.U.initAuth();
+        Config.AuthReady = DO.U.initAuth();
 
         if (typeof start === 'function') start();
       });
@@ -121,6 +121,10 @@ const DO = window.DO ?? {
 // Starts dokieli once the page has loaded
 export function startDokieli(start) {
   DO.U.start = start;
+
+  if (isSignInCallback()) {
+    document.documentElement.style.visibility = 'hidden';
+  }
 
   if (document.readyState === "loading") {
     document.addEventListener('DOMContentLoaded', () => { DO.U.load(start); });

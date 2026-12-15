@@ -527,12 +527,14 @@ const buttonState = {
     return accessModeAllowed(null, 'control');
   },
 
-  '#document-menu .resource-save': ({ info, online, localhost, blob }) => {
+  '#document-menu .resource-save': ({ info, online, localhost, blob, documentAction }) => {
     if (blob) return false;
 
     if (!online && !localhost) return false;
 
-    if (!accessModePossiblyAllowed(null, 'write')) {
+    const isNew = documentAction === 'new' || !!Config.Editor['new'];
+
+    if (Config.User.IRI && !isNew && !accessModePossiblyAllowed(null, 'write')) {
       return false;
     }
 
