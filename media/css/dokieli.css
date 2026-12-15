@@ -4036,6 +4036,7 @@ position:relative;
 #document-activities article .language,
 #document-activities article .rights,
 #document-activities article .license,
+#document-activities article .format,
 #document-activities article dl:has(> dd > a[rel="dcterms:license"], > dd > a[rel="dcterms:rights"]),
 #document-activities article .canonical,
 body.do-site.do-workspace ul.activities article h2,
