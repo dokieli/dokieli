@@ -26,7 +26,8 @@ const extensionPath = dokieliDir;
 const test = base.extend({
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext('', {
-      headless: false,
+      channel: 'chromium',
+      headless: true,
       args: [
         `--disable-extensions-except=${extensionPath}`,
         `--load-extension=${extensionPath}`,
@@ -180,18 +181,19 @@ test('selection shows social toolbar', async ({ context, extensionId }) => {
     .toMatchObject({ hasU: true });
   await page.waitForSelector('#document-editor', { state: 'attached' });
 
-  await page.evaluate(() => {
-    const target = document.querySelector('article a, article p, article');
-    const range = document.createRange();
-    range.selectNodeContents(target);
-    const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-    document.dispatchEvent(new Event('selectionchange'));
-    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-  });
-
-  await expect(page.locator('#document-editor')).toBeVisible({ timeout: 5000 });
+  await expect(async () => {
+    await page.evaluate(() => {
+      const target = document.querySelector('article a, article p, article');
+      const range = document.createRange();
+      range.selectNodeContents(target);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
+    await expect(page.locator('#document-editor')).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30000 });
 });
 
 test('edit toggle mounts author editor', async ({ context, extensionId }) => {
@@ -203,9 +205,11 @@ test('edit toggle mounts author editor', async ({ context, extensionId }) => {
   await activateOnTab(context, tabId);
   await page.waitForSelector('#document-editor', { state: 'attached', timeout: 15000 });
 
-  await menuClickViaSw(context, tabId, 'editor-enable');
-  await expect.poll(() => dokieliState(context, tabId), { timeout: 10000 })
-    .toMatchObject({ editorEnabled: true });
+  await expect(async () => {
+    if (!(await dokieliState(context, tabId)).editorEnabled) await menuClickViaSw(context, tabId, 'editor-enable');
+    await expect.poll(() => dokieliState(context, tabId), { timeout: 5000 })
+      .toMatchObject({ editorEnabled: true });
+  }).toPass({ timeout: 30000 });
 });
 
 

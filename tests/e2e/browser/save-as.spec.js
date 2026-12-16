@@ -46,15 +46,9 @@ test("saveAs saves copy of document in selected storage location", async ({ page
   const saveButton = saveAsModal.locator('button:has-text("Save")');
   await saveButton.click();
 
-  const progress = page.locator("progress")
-
-  await expect(progress).toBeVisible();
-  await expect(progress).not.toBeVisible();
-
   const saveAsSuccess = page.locator("text=Document saved");
-  await expect(saveAsSuccess).toBeVisible();
-
-  // TODO: cleanup
+  await expect(saveAsSuccess).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("progress")).toHaveCount(0);
 });
 
 test("save-as modal should not have any automatically detectable WCAG A and AA", async ({

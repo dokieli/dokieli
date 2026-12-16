@@ -43,7 +43,7 @@ test("should be able to approve and comment on an annotation", async ({ page }) 
   await select(page, "#summary");
   await page.locator("#editor-button-comment").click();
   await postFromForm(page, "comment", parentText);
-  await expect(page.locator("sup.ref-annotation")).toBeVisible();
+  await expect(page.locator("sup.ref-annotation").first()).toBeVisible();
 
   await page.locator("#document-menu > button").click();
   await page.locator("button.resource-activities").click();
@@ -72,7 +72,11 @@ test("should be able to approve and comment on an annotation", async ({ page }) 
   await expect(responses).toContainText("A reply to the annotation");
   await expect(responses.locator('> li[data-response="approve"] article')).toHaveAttribute("typeof", /activitystreams#Like/);
 
-  await expect(page.locator("sup.ref-annotation")).toHaveCount(1);
+  const cites = await responses.locator("> li > blockquote").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("cite")));
+  expect(cites).toHaveLength(2);
+  for (const cite of cites) {
+    await expect(page.locator(`sup.ref-annotation a[resource="${cite}"]`)).toHaveCount(0);
+  }
 
   await responses.locator('> li[data-response="comment"] button.delete').click();
   await expect(responses.locator("> li")).toHaveCount(1);
