@@ -1574,7 +1574,8 @@ async function withReadRetry(fn, attempts = 3) {
     try {
       return await fn();
     } catch (error) {
-      if (i >= attempts - 1) { throw error; }
+      var status = error?.response?.status ?? error?.status;
+      if (i >= attempts - 1 || (status >= 400 && status < 500 && status !== 408 && status !== 429)) { throw error; }
       var retryAfter = Number(error?.response?.headers?.get?.('Retry-After'));
       var wait = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : delay;
       await sleep(wait);
@@ -2499,6 +2500,8 @@ async function showAnnotationUncached(noteIRI, g, options) {
           "iri": hasTarget
         }
       };
+      var responseTypes = [ns.as.Like.value, ns.as.Dislike.value].filter(type => resourceTypes.includes(type));
+      if (responseTypes.length) responseData["types"] = responseTypes;
       if (bodyValue) responseData["bodyValue"] = bodyValue;
       if (bodyObjects) responseData["body"] = bodyObjects;
       if (annotatedByIRI) responseData.creator["iri"] = annotatedByIRI;
