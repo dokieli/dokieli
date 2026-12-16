@@ -7,7 +7,7 @@ process.env.TZ = "UTC";
 envConfig();
 
 const config = {
-  workers: process.env.CI ? 2 : '75%',
+  workers: process.env.CI ? 2 : 4,
   testDir: "./tests/e2e/browser",
   // A real OIDC round trip against the IDP takes ~40s under recording, and the
   // worker's login is charged to the first test that triggers it.

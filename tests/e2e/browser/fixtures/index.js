@@ -24,6 +24,105 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const dokieliDir = path.resolve(__dirname, "../../../..");
 const extensionPath = dokieliDir;
 
+const keptResources = /(^|\/)(index\.ttl|settings\/.*|profile\/.*|annotations(-public)?\/|inbox\/)$|\.(acl|meta)$/;
+
+function trackCreated(context) {
+  const created = new Set();
+  if (!process.env.WEBID) return created;
+  const root = new URL("/", process.env.WEBID).href;
+  context.on("response", (response) => {
+    if (response.status() !== 201) return;
+    const request = response.request();
+    const method = request.method();
+    const location = method === "POST" ? response.headers().location : method === "PUT" ? request.url() : null;
+    if (!location) return;
+    const url = new URL(location, request.url()).href;
+    if (url.startsWith(root) && !keptResources.test(url.slice(root.length))) created.add(url);
+  });
+  return created;
+}
+
+async function deleteCreated({ urls, webId }) {
+  if (typeof DO === "undefined" || !DO.C?.Session?.isActive) return null;
+  const authFetch = DO.C.Session.authFetch;
+  const failed = [];
+  for (const url of urls) {
+    let status = 0;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try { status = (await authFetch(url, { method: "DELETE" })).status; }
+      catch { status = 0; }
+      if (status && status !== 429) break;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+    if (!status || (status >= 300 && status !== 404)) failed.push(`${status} ${url}`);
+  }
+
+  const read = async (url) => (await (await authFetch(url, { headers: { accept: "application/n-triples" }, cache: "no-store" })).text()).split("\n").filter(Boolean);
+  const objectOf = (lines, predicate) => lines.find((line) => line.includes(predicate))?.split(" ")[2].slice(1, -1);
+  const profile = await read(webId.split("#")[0]);
+  const preferences = objectOf(profile, "space#preferencesFile>");
+  const typeIndexes = [
+    objectOf(profile, "solid/terms#publicTypeIndex>"),
+    preferences && objectOf(await read(preferences), "solid/terms#privateTypeIndex>"),
+  ].filter(Boolean);
+  const indexes = new Set();
+  for (const typeIndex of typeIndexes) {
+    const lines = await read(typeIndex);
+    const registrations = new Set(lines.filter((line) => line.includes("solid/terms#forClass> <http://www.w3.org/ns/oa#Annotation>")).map((line) => line.split(" ")[0]));
+    lines.filter((line) => registrations.has(line.split(" ")[0]) && line.includes("solid/terms#instance>")).forEach((line) => indexes.add(line.split(" ")[2].slice(1, -1)));
+  }
+  for (const index of indexes) {
+    const deletes = (await read(index)).filter((line) => urls.includes(line.split(" ")[0].slice(1, -1)));
+    if (!deletes.length) continue;
+    const response = await authFetch(index, {
+      method: "PATCH",
+      headers: { "content-type": "text/n3" },
+      body: `@prefix solid: <http://www.w3.org/ns/solid/terms#>.\n_:remove a solid:InsertDeletePatch;\n  solid:deletes { ${deletes.join("\n")} }.\n`,
+    });
+    if (response.status >= 300) failed.push(`${response.status} ${index}`);
+  }
+  return failed;
+}
+
+async function deleteCreatedInPage(context, page, argument) {
+  let target = page && !page.isClosed() ? page : await context.newPage();
+  let failed = await target.evaluate(deleteCreated, argument).catch(() => null);
+  if (failed) return failed;
+  target = await context.newPage();
+  await target.goto("http://localhost:3000/");
+  const restored = await target.waitForFunction(() => !!window.DO?.C?.Session?.isActive, null, { timeout: 15000 }).then(() => true, () => false);
+  if (!restored) await new Auth(target).login();
+  return target.evaluate(deleteCreated, argument);
+}
+
+async function deleteCreatedInExtension(context, argument) {
+  const [worker] = context.serviceWorkers();
+  return worker.evaluate(`(async () => {
+    const func = ${deleteCreated.toString()};
+    for (const tab of await chrome.tabs.query({ url: ["http://*/*", "https://*/*"] })) {
+      try {
+        const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func, args: [${JSON.stringify(argument)}] });
+        if (result) return result;
+      }
+      catch {}
+    }
+    return null;
+  })()`);
+}
+
+async function removeCreated(context, page, created, { extension = false } = {}) {
+  if (!created.size) return;
+  const argument = { urls: [...created].sort((a, b) => b.length - a.length), webId: process.env.WEBID };
+  try {
+    const failed = extension ? await deleteCreatedInExtension(context, argument) : await deleteCreatedInPage(context, page, argument);
+    if (!failed) console.warn(`[cleanup] no signed-in page to delete from: ${argument.urls.join(", ")}`);
+    else if (failed.length) console.warn(`[cleanup] not deleted: ${failed.join(", ")}`);
+  }
+  catch (error) {
+    console.warn(`[cleanup] ${argument.urls.length} resources left behind: ${error.message}`);
+  }
+}
+
 export class ExtensionAuth {
   constructor(context, extensionId, page) {
     this.context = context;
@@ -52,15 +151,14 @@ export class ExtensionAuth {
       await new Promise((r) => setTimeout(r, 100));
     }
 
-    const popup = await this.context.newPage();
-    await popup.goto(`chrome-extension://${this.extensionId}/popup.html`);
-    await popup.locator("button.signin-user").waitFor({ state: "visible" });
-    await this.page.bringToFront();
-    await this.page.waitForTimeout(500);
-
-    const popupClosed = popup.waitForEvent("close", { timeout: 30000 });
-    await popup.locator("button.signin-user").click();
-    await popupClosed;
+    await sw.evaluate(async (id) => {
+      await chrome.scripting.insertCSS({ target: { tabId: id }, files: ["media/css/dokieli.css"] });
+      const status = await chrome.tabs.sendMessage(id, { action: "dokieli.status" });
+      if (!status?.injected) {
+        await chrome.scripting.executeScript({ target: { tabId: id }, files: ["scripts/dokieli.bundle.js"] });
+      }
+      await chrome.tabs.sendMessage(id, { action: "dokieli.showSignin" });
+    }, tabId);
 
     const dialog = this.page.locator("#user-identity-input");
     await dialog.waitFor({ state: "visible", timeout: 30000 });
@@ -117,13 +215,16 @@ export class ExtensionAuth {
 export const extensionTest = base.test.extend({
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext("", {
-      headless: false,
+      channel: "chromium",
+      headless: true,
       args: [
         `--disable-extensions-except=${extensionPath}`,
         `--load-extension=${extensionPath}`,
       ],
     });
+    const created = trackCreated(context);
     await use(context);
+    await removeCreated(context, null, created, { extension: true });
     await context.close();
   },
   extensionId: async ({ context }, use) => {
@@ -224,7 +325,9 @@ export const test = base.test.extend({
     // fresh context per test
     const context = await browser.newContext();
     const page = await context.newPage();
+    const created = trackCreated(context);
     await use(page);
+    await removeCreated(context, page, created);
     await context.close();
   },
 
