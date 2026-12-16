@@ -11603,7 +11603,7 @@ body.do-site.do-workspace li.skeleton-item span {
 }
 
 @keyframes do-skeleton {
-  body.do-workspace 50% { opacity: 0.45; }
+  50% { opacity: 0.5; }
 }
 
 @media (prefers-reduced-motion: reduce) {
