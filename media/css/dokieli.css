@@ -12270,3 +12270,66 @@ body.do-workspace ul.activities a.open-annotation svg {
   fill: currentColor;
 }
 
+@media (prefers-contrast: more) {
+  :root,
+  :root:not([data-theme]),
+  :root[data-theme="dark"] {
+    --do-color-border: var(--do-color-fg-secondary);
+  }
+
+  .do .storage-browser > nav button:hover,
+  .do .storage-browser > nav [aria-current] {
+    border-color: var(--do-color-fg);
+  }
+
+  #document-activities .resizer,
+  #document-ohyeah .resizer,
+  body.do-workspace #workspace-nav .resizer {
+    background-color: var(--do-color-border);
+  }
+
+  #document-activities .resizer:hover,
+  #document-activities .resizer.active,
+  #document-ohyeah .resizer:hover,
+  #document-ohyeah .resizer.active,
+  body.do-workspace #workspace-nav .resizer:hover,
+  body.do-workspace #workspace-nav .resizer.active {
+    background-color: var(--do-color-fg);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .editor-toolbar {
+    background: var(--do-color-inverse-bg);
+  }
+
+  #document-activities .resizer:hover,
+  #document-activities .resizer.active,
+  #document-ohyeah .resizer:hover,
+  #document-ohyeah .resizer.active,
+  body.do-workspace #workspace-nav .resizer:hover,
+  body.do-workspace #workspace-nav .resizer.active {
+    background-color: var(--do-color-bg-muted);
+  }
+}
+
+@media (forced-colors: active) {
+  .do .storage-browser > nav button:hover,
+  .do .storage-browser > nav [aria-current] {
+    border-color: Highlight;
+  }
+
+  .tabs nav ul li.selected a {
+    border-bottom-color: Highlight;
+  }
+
+  #document-activities .resizer:hover,
+  #document-activities .resizer.active,
+  #document-ohyeah .resizer:hover,
+  #document-ohyeah .resizer.active,
+  body.do-workspace #workspace-nav .resizer:hover,
+  body.do-workspace #workspace-nav .resizer.active {
+    background-color: Highlight;
+  }
+}
+
