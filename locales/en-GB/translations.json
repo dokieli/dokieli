@@ -1031,6 +1031,7 @@
   "measure.speed.textContent": "Speed",
   "measure.water-temperature.textContent": "Water temperature",
   "menu.about-dokieli.dd.span.innerHTML": "<a href=\"https://dokie.li/\" rel=\"noopener\" target=\"_blank\">dokieli</a> is an <a href=\"https://git.dokie.li/\" rel=\"noopener\" target=\"_blank\">open source</a> project. There is <a href=\"https://dokie.li/docs\" rel=\"noopener\" target=\"_blank\">documentation</a> and <a href=\"https://matrix.to/#/%23dokieli:matrix.org\" rel=\"noopener\" target=\"_blank\">chat</a>. Made with fun.",
+  "menu.about-dokieli.dd.commit.innerHTML": "Built from <a href=\"https://git.dokie.li/dokieli/commit/{{commit}}\" rel=\"noopener\" target=\"_blank\">{{commit}}</a>.",
   "menu.about-dokieli.dt.textContent": "About",
   "menu.archive.button.textContent": "Archive",
   "menu.archive.button.title": "Capture with Internet Archive",

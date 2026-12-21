@@ -2,8 +2,14 @@ const webpack = require("webpack");
 const path = require("path");
 const TerserPlugin = require("terser-webpack-plugin");
 const dotenv = require('dotenv');
+const { execSync } = require("child_process");
 
 dotenv.config();
+
+let commitHash = "";
+try {
+  commitHash = execSync("git rev-parse --short HEAD").toString().trim();
+} catch {}
 
 module.exports = (env) => {
   const minimize = !!(env && env.minimize);
@@ -74,6 +80,7 @@ module.exports = (env) => {
         "process.env.OHYEAH_SERVICE_URL": JSON.stringify(process.env.OHYEAH_SERVICE_URL),
         // Always a string, so unset values are still replaced in the browser code
         "process.env.WORKSPACE_URL": JSON.stringify(process.env.WORKSPACE_URL || ''),
+        "process.env.COMMIT_HASH": JSON.stringify(commitHash),
       })
     ],
   };

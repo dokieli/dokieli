@@ -1013,6 +1013,7 @@
   "measure.speed.textContent": "Velocidad",
   "measure.water-temperature.textContent": "Temperatura del agua",
   "menu.about-dokieli.dd.span.innerHTML": "<a href=\"https://dokie.li/\" rel=\"noopener\" target=\"_blank\">dokieli</a> es un proyecto <span data-icon=\"fab.fa-osi\"></span> <a href=\"https://git.dokie.li/\" rel=\"noopener\" target=\"_blank\">de código abierto</a>. Hay <span data-icon=\"fas.fa-flask\"></span> <a href=\"https://dokie.li/docs\" rel=\"noopener\" target=\"_blank\">documentación</a> y un <span data-icon=\"fas.fa-comments\"></span> <a href=\"https://matrix.to/#/%23dokieli:matrix.org\" rel=\"noopener\" target=\"_blank\">chat</a>. Hecho con diversión.",
+  "menu.about-dokieli.dd.commit.innerHTML": "Compilado desde <a href=\"https://git.dokie.li/dokieli/commit/{{commit}}\" rel=\"noopener\" target=\"_blank\">{{commit}}</a>.",
   "menu.about-dokieli.dt.textContent": "Acerca de",
   "menu.archive.button.textContent": "Archivar",
   "menu.archive.button.title": "Capturar con Internet Archive",
