@@ -3374,7 +3374,7 @@ background-color: rgba(0, 0, 0, 0.1);
    Third-party full-bleed elements that don't use this variable can't reflow (vw is
    always the real viewport) and will extend under the panel. */
 html:has(#document-activities.on) {
---do-bleed-width: calc(100vw - clamp(15rem, var(--dokieli-activities-width, var(--dokieli-side-panel-width, 29rem)), 90vw));
+--do-bleed-width: calc(100cqw - clamp(15rem, var(--dokieli-activities-width, var(--dokieli-side-panel-width, 29rem)), 90vw));
 }
 body:has(#document-activities) {
 transition: margin-right 0.2s ease;
@@ -3520,7 +3520,7 @@ padding-right: 0.5em;
 }
 @media (min-width: 769px) {
 html:has(#document-ohyeah.on) {
---do-bleed-width: calc(100vw - clamp(15rem, var(--dokieli-ohyeah-width, var(--dokieli-side-panel-width, 29rem)), 90vw));
+--do-bleed-width: calc(100cqw - clamp(15rem, var(--dokieli-ohyeah-width, var(--dokieli-side-panel-width, 29rem)), 90vw));
 }
 body:has(#document-ohyeah) {
 transition: margin-right 0.2s ease;
@@ -5161,6 +5161,7 @@ width: 100%;
 height: auto;
 }
 #document-menu section a.do-workspace {
+box-sizing: border-box;
 text-decoration: none;
 border-bottom: 0;
 }
