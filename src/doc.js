@@ -4138,7 +4138,10 @@ export function showFragment(selector) {
           fragment.style.left = (offsetLeft - fragmentClientWidth) + 'px';
         }
 
-        fragment.style.height = e.target.clientHeight + 'px';
+        const firstBox = e.target.getClientRects()[0];
+        const fragmentHeight = firstBox ? Math.min(e.target.clientHeight, firstBox.height) : e.target.clientHeight;
+
+        fragment.style.height = fragmentHeight + 'px';
         fragment.style.width = (fragmentClientWidth - 10) + 'px';
       }
     });
