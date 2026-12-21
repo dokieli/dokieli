@@ -5149,6 +5149,22 @@ margin:0;
 body.do-workspace #workspace-nav #about-dokieli dt {
 display:none;
 }
+#document-menu #about-dokieli dt.commit,
+body.do-workspace #workspace-nav #about-dokieli dt.commit {
+display:inline;
+font-weight:normal;
+}
+#document-menu #about-dokieli dt.commit::before,
+body.do-workspace #workspace-nav #about-dokieli dt.commit::before {
+content:"";
+display:block;
+margin-top:1em;
+}
+#document-menu #about-dokieli dd.commit,
+body.do-workspace #workspace-nav #about-dokieli dd.commit {
+display:inline;
+margin:0;
+}
 
 #document-menu #about-dokieli img,
 #document-menu #about-dokieli i.fa,

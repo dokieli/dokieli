@@ -34,6 +34,8 @@ import { initNotifications } from './notifications.js';
 import { initAccountMenu, showAccountMenu } from './account.js';
 import { connectStorage, showStorageLinks } from './storages.js';
 import { initializePanelResize } from '../src/ui/resizer.js';
+import { renderAboutDokieli } from '../src/ui/aboutDokieli.js';
+import { sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
 
 // Dialogs shared with the document menu, e.g., new and open, load on first use
 const DialogButtons = '.resource-new, .resource-new-slide, .resource-open';
@@ -74,6 +76,12 @@ export async function initWorkspace(url) {
     e.stopImmediatePropagation();
     loadDialogs().then(() => button.click());
   }, true);
+
+  const aboutDokieli = document.querySelector('#about-dokieli');
+  if (aboutDokieli) {
+    sanitizeInsertAdjacentHTML(aboutDokieli, 'afterend', renderAboutDokieli());
+    aboutDokieli.remove();
+  }
 
   translateNodes();
   i18next.on('languageChanged', setTitle);

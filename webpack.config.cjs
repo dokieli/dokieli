@@ -7,8 +7,10 @@ const { execSync } = require("child_process");
 dotenv.config();
 
 let commitHash = "";
+let commitHashFull = "";
 try {
   commitHash = execSync("git rev-parse --short HEAD").toString().trim();
+  commitHashFull = execSync("git rev-parse HEAD").toString().trim();
 } catch {}
 
 module.exports = (env) => {
@@ -81,6 +83,7 @@ module.exports = (env) => {
         // Always a string, so unset values are still replaced in the browser code
         "process.env.WORKSPACE_URL": JSON.stringify(process.env.WORKSPACE_URL || ''),
         "process.env.COMMIT_HASH": JSON.stringify(commitHash),
+        "process.env.COMMIT_HASH_FULL": JSON.stringify(commitHashFull),
       })
     ],
   };
