@@ -536,9 +536,16 @@ export async function initDocumentMode(mode) {
       templates[paramTemplate]();
     }
     else if (!hasContent && !Config.EditorEnabled) {
-      showNewDocument();
-      Config.Editor.toggleEditor('author', { template: 'new' });
-      Config.DocumentAction = 'new';
+      // A stand-in (401/403) or an ok fetch means the resource exists; only a dead URL starts a new document
+      const resourceExists = Config.DocumentStandIn === true || Config.Resource[Config.DocumentURL]?.response?.ok === true;
+      if (resourceExists) {
+        Config.Editor.toggleEditor('author');
+      }
+      else {
+        showNewDocument();
+        Config.Editor.toggleEditor('author', { template: 'new' });
+        Config.DocumentAction = 'new';
+      }
     }
   // }
 }
