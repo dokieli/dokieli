@@ -190,6 +190,19 @@ function withoutFormat(name) {
   return name.replace(Formats.html, '').replace(Formats.md, '');
 }
 
+// Only a forge serves by extension; Solid/HTTP targets (an authenticated pod routes via http) honour the sent Content-Type
+export function targetServesByExtension(url) {
+  try {
+    return Config.Storage?.for?.(url)?.name === 'gitforge';
+  } catch { return false; }
+}
+
+export function composeFileName(typedName, format, { forceExtension = false } = {}) {
+  const base = (typedName || '').trim().replace(/\s+/g, '-');
+  if (!base) return '';
+  return forceExtension ? `${withoutFormat(base)}.${format}` : base;
+}
+
 function formatOf(name) {
   return Object.keys(Formats).find(format => Formats[format].test(name));
 }
@@ -221,10 +234,8 @@ export function setupStorageBrowser(parent, id) {
 
   formatSelect.value = defaultFormat;
 
-  const fileName = () => {
-    const base = withoutFormat(nameInput.value.trim()).replace(/\s+/g, '-');
-    return base ? `${base}.${formatSelect.value}` : '';
-  };
+  const forcesExtension = () => targetServesByExtension(state.url);
+  const fileName = () => composeFileName(nameInput.value, formatSelect.value, { forceExtension: forcesExtension() });
 
   const exists = () => state.items.some(item => !item.container && item.name === fileName());
 
@@ -420,7 +431,7 @@ export function setupStorageBrowser(parent, id) {
     if (!file) return;
     const name = nameOf(file.value);
     const format = formatOf(name);
-    nameInput.value = name.replace(/\.[^.]+$/, '');
+    nameInput.value = forcesExtension() ? name.replace(/\.[^.]+$/, '') : name;
     if (format && !formatSelect.disabled) formatSelect.value = format;
     showTarget();
   });

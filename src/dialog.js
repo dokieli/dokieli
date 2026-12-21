@@ -3699,10 +3699,12 @@ export async function saveAsDocument(e) {
     sanitizeInsertAdjacentHTML(e.target, 'afterend', '<progress min="0" max="100" value="0"></progress>')
     progress = saveAsDocument.querySelector('progress')
 
+    const saveFormat = document.getElementById(id + '-format')?.value;
+    const saveAsMarkdown = saveFormat === 'md' || isMarkdownTarget(storageIRI);
     let saveData = html;
     let saveContentType = 'text/html';
-    if (isMarkdownTarget(storageIRI)) {
-      const payload = getSavePayload(storageIRI, documentOptions);
+    if (saveAsMarkdown) {
+      const payload = getSavePayload(storageIRI, documentOptions, { asMarkdown: true });
       saveData = payload.data;
       saveContentType = payload.contentType;
     }

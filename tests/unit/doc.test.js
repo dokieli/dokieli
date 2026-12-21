@@ -37,6 +37,8 @@ import {
   createRDFaMarkObject,
   getReferenceLabel,
   useOnlineAssets,
+  getSavePayload,
+  isMarkdownTarget,
 } from "../../src/doc";
 import Config from "../../src/config";
 import { registerBlobAsset, registerAuthResolvedBlob } from "../../src/editor/utils/imageAssets.js";
@@ -1055,5 +1057,37 @@ describe("useOnlineAssets", () => {
     const doc = head();
     useOnlineAssets(doc, "http://localhost:3001/doc.html");
     expect(urls(doc)[0]).toBe("http://localhost:3000/scripts/dokieli.js");
+  });
+});
+
+describe("getSavePayload", () => {
+  const setArticle = () => {
+    document.documentElement.innerHTML = `
+      <head></head>
+      <body><main><article><h1>Title</h1><p>Hello world</p></article></main></body>
+    `;
+  };
+
+  it("serialises as HTML for an extensionless target", () => {
+    setArticle();
+    const payload = getSavePayload("https://pod.example/test", {});
+    expect(payload.contentType).toBe("text/html");
+    expect(typeof payload.data).toBe("string");
+    expect(payload.data).toContain("Hello world");
+  });
+
+  it("serialises as Markdown when asMarkdown is set, independent of the extension", () => {
+    setArticle();
+    const payload = getSavePayload("https://pod.example/test", {}, { asMarkdown: true });
+    expect(payload.contentType).toBe("text/markdown");
+    expect(payload.data).toContain("Hello world");
+    expect(payload.data).not.toContain("<p>");
+  });
+
+  it("still serialises as Markdown for a .md target without the flag", () => {
+    setArticle();
+    expect(isMarkdownTarget("https://pod.example/test.md")).toBe(true);
+    const payload = getSavePayload("https://pod.example/test.md", {});
+    expect(payload.contentType).toBe("text/markdown");
   });
 });

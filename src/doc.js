@@ -2426,12 +2426,12 @@ export function isMarkdownTarget(url) {
   }
 }
 
-export function getSavePayload(url, documentOptions) {
+export function getSavePayload(url, documentOptions, options = {}) {
   const mdNode = document.querySelector('[data-markdown-mode]');
   if (mdNode) {
     return { data: mdNode.textContent, contentType: 'text/markdown' };
   }
-  if (isMarkdownTarget(url)) {
+  if (options.asMarkdown || isMarkdownTarget(url)) {
     const article = selectArticleNode(document);
     return { data: htmlToMarkdown(article), contentType: 'text/markdown' };
   }
