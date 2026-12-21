@@ -3749,15 +3749,23 @@ export function showAsTabs(selector) {
   var nodes = document.querySelectorAll(selector);
 
   nodes.forEach(node => {
+    var nav = node.querySelector('nav');
+    var navItems = node.querySelectorAll('nav li');
+    var figures = node.querySelectorAll('figure');
+
+    if (!nav || navItems.length == 0 || figures.length == 0) {
+      return;
+    }
+
     var li = node.querySelectorAll('nav li.selected');
     var figure = node.querySelectorAll('figure.selected');
 
     if (li.length == 0 && figure.length == 0) {
-      node.querySelector('nav li').classList.add('selected');
-      node.querySelector('figure').classList.add('selected');
+      navItems[0].classList.add('selected');
+      figures[0].classList.add('selected');
     }
 
-    node.querySelector('nav').addEventListener('click', (e) => {
+    nav.addEventListener('click', (e) => {
       var a = e.target;
       if (a.closest('a')) {
         e.preventDefault();
