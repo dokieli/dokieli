@@ -2691,7 +2691,7 @@ export async function openResource(iri, options) {
 
       var html = await spawnDokieli(document, o.data, o.options['contentType'], o.options['subjectURI'], spawnOptions);
 
-      if (!keepLocation) {
+      if (!keepLocation && stripFragmentFromString(iri) !== stripFragmentFromString(currentLocation())) {
         window.history.replaceState({}, '', '#open=' + iri);
       }
     }
