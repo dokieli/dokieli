@@ -22,16 +22,16 @@ import { signOutGitForge } from '../src/auth.js';
 import { accountOf, detectAccountRoots, forgetAccountRoot, getRoots, storageLabel } from '../src/storageRoots.js';
 import { Icon } from '../src/ui/icons.js';
 import { isForge } from '../src/ui/storageBrowser.js';
-import { getViewParams, getViewURL } from './index.js';
+import { getResourceURL, getViewParams, getViewURL, goTo } from './index.js';
 
 export { accountOf, getRoots, isForge, storageLabel };
 
 export function storageURL(url) {
-  return getViewURL('storages', new URLSearchParams({ open: url }));
+  return getResourceURL(url) || getViewURL('storages', new URLSearchParams({ open: url }));
 }
 
-export function openedURL(hash) {
-  return getViewParams(hash).get('open');
+export function openedURL(url) {
+  return getViewParams(url).get('open');
 }
 
 export function storageIcon(root) {
@@ -73,8 +73,7 @@ export async function connectStorage() {
   showConnectStorage({
     onConnected: async (url) => {
       await showStorageLinks();
-      history.pushState({}, '', storageURL(url));
-      window.dispatchEvent(new PopStateEvent('popstate'));
+      if (goTo(storageURL(url))) window.dispatchEvent(new PopStateEvent('popstate'));
     },
   });
 }

@@ -1467,6 +1467,8 @@
   "storage.details.delete-failed.auth.p.textContent": "You are not signed in. Sign in to delete these items:",
   "storage.details.delete-failed.conflict.p.textContent": "These are not empty, so they could not be deleted:",
   "storage.details.delete-failed.other.p.textContent": "These could not be deleted. Please try again:",
+  "resource.not-read.textContent": "Could not read this resource:",
+  "resource.empty.textContent": "This resource says nothing.",
   "panel.document-info.close.button.aria-label": "Close Document Info",
   "panel.document-info.close.button.title": "Close",
   "panel.document-info.h2.textContent": "Document Info",

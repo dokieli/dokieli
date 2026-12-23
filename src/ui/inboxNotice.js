@@ -147,7 +147,7 @@ export async function addSaveAsInboxNotice(dialog, documentURL, setInboxInput) {
 export async function warnIfNoInbox() {
   const documentURL = stripFragmentFromString(Config.DocumentURL || '');
   if (!documentURL || warned.has(documentURL) || checking.has(documentURL)) return;
-  if (Config.DocumentAction === 'new' || !isHttpOrHttpsProtocol(documentURL)) return;
+  if (Config.WorkspacePage || Config.DocumentAction === 'new' || !isHttpOrHttpsProtocol(documentURL)) return;
   if (!looksAfterDocument(documentURL)) return;
 
   checking.add(documentURL);
