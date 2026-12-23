@@ -34,9 +34,9 @@ import {
   exportPrivateKeyBase64,
   exportPublicKeyBase64
 } from './crypto.js';
-import { getEncryptedKeystore, setEncryptedKeystore, updateDeviceStorageProfile } from './storage.js';
+import { getEncryptedKeystore, removeEncryptedKeystore, setEncryptedKeystore, updateDeviceStorageProfile } from './storage.js';
 import { getResource, getResourceHead, putResource, postResource, patchResourceWithAcceptPatch } from './fetcher.js';
-import { getResourceGraph, getLinkRelationFromHead } from './graph.js';
+import { getAgentKeys, getResourceGraph, getLinkRelationFromHead } from './graph.js';
 import { agentsWithMode, buildACLContext, planContainerACL, planGrant } from '@dokieli/web-access-control';
 import { applyACLPlan, cachedACLContext, getACLContext, ensureSettingsDocument } from './wac.js';
 import { forceTrailingSlash, stripFragmentFromString } from './uri.js';
@@ -578,6 +578,67 @@ export async function importKeyDocuments(input) {
 
 export async function listKeys() {
   return (await loadAllKeyDocuments()).map(doc => ({ kid: doc.publicKeyJwk.kid, purpose: purposeOf(doc) }));
+}
+
+function keyRelations() {
+  const { sec, cert, wot } = Config.ns;
+  return [sec.keyAgreementMethod, sec.assertionMethod, sec.verificationMethod, sec.authenticationMethod, cert.key, wot.hasKey];
+}
+
+export async function listKeyDetails() {
+  const webid = Config.User?.IRI;
+  const profileDoc = webid ? stripFragmentFromString(webid) : null;
+  const published = (Config.User?.Graph && getAgentKeys(Config.User.Graph)) || [];
+  const keys = (await loadAllKeyDocuments()).map(doc => {
+    const kid = doc.publicKeyJwk.kid;
+    const iri = profileDoc ? `${profileDoc}#key-${kid}` : undefined;
+    return { kid, iri, purpose: purposeOf(doc), stored: true, published: published.some(key => key.iri === iri) };
+  });
+  published.filter(key => !keys.some(k => k.iri && k.iri === key.iri)).forEach(key => {
+    keys.push({ kid: key.fingerprint, iri: key.iri, kind: key.kind, stored: false, published: true });
+  });
+  return keys;
+}
+
+async function unpublishKey(iri) {
+  const webid = Config.User.IRI;
+  const profileDoc = stripFragmentFromString(webid);
+  const { graph } = await getResourceGraph(profileDoc, { 'Accept': 'text/turtle', 'Cache-Control': 'no-cache' }, { noCache: true });
+  const subject = rdf.namedNode(webid);
+  const key = rdf.namedNode(iri);
+  const triples = keyRelations()
+    .filter(relation => graph.dataset.match(subject, relation, key).size)
+    .map(relation => `<${webid}> <${relation.value}> <${iri}> .`);
+  if (iri.startsWith(profileDoc + '#')) {
+    const term = t => t.termType === 'NamedNode' ? `<${t.value}>`
+      : t.termType === 'Literal' ? `"${escapeRDFLiteral(t.value)}"${t.language ? `@${t.language}` : t.datatype && t.datatype.value !== Config.ns.xsd.string.value ? `^^<${t.datatype.value}>` : ''}`
+      : null;
+    [...graph.dataset.match(key, null, null)]
+      .filter(q => term(q.object))
+      .forEach(q => triples.push(`<${iri}> <${q.predicate.value}> ${term(q.object)} .`));
+  }
+  if (!triples.length) return;
+
+  await patchResourceWithAcceptPatch(profileDoc, [{ delete: triples.join('\n') }]);
+  const fresh = await getResourceGraph(profileDoc, { 'Accept': 'text/turtle', 'Cache-Control': 'no-cache' }, { noCache: true });
+  if (fresh.graph) Config.User.Graph = fresh.graph.node(subject);
+}
+
+export async function removeKey({ kid, iri, stored }) {
+  if (iri && Config.Session?.isActive && Config.User?.IRI) await unpublishKey(iri);
+  if (!stored || !kid) return;
+
+  const container = findKeyContainer() || keyContainerURL();
+  if (container && Config.Session?.isActive) {
+    await Config.Storage.delete(container + encodeURIComponent(kid) + '.json').catch(e => {
+      if (e?.status !== 404) throw e;
+    });
+  }
+  for (const purpose of PURPOSES) {
+    const local = await getEncryptedKeystore(purpose);
+    if (local?.publicKeyJwk?.kid === kid) await removeEncryptedKeystore(purpose);
+    if (sessions[purpose].kid === kid || sessions[purpose].privateKeys.has(kid)) sessions[purpose] = newSession();
+  }
 }
 
 // A kid identifies the key on its own; purpose only narrows the search without one

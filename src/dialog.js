@@ -34,7 +34,7 @@ import { domSanitize, sanitizeInsertAdjacentHTML, sanitizeIRI, sanitizeObject, h
 import { generateAttributeId, getDateTimeISO, getDefaultDocumentBasename } from './util.js';
 import { setAcceptRDFTypes } from './fetcher.js';
 import { generateDataURI, isHttpOrHttpsProtocol, isFileProtocol, stripFragmentFromString, getFragmentFromString, getURLLastPath, currentLocation, getDocumentStorageURL, getUrlParams } from './uri.js';
-import { getAgentInbox, getAgentName, getGraphAuthors, getGraphContributors, getGraphEditors, getGraphImage, getGraphLabelOrIRI, getGraphPerformers, getLinkRelationFromHead, getResourceGraph, getUserContacts, getUserLabelOrIRI, serializeData, getSubjectInfo, getRDFSerializer, getGraphCreators } from './graph.js';
+import { getAgentInbox, getAgentName, getGraphAuthors, getGraphContributors, getGraphEditors, getGraphImage, getGraphLabelOrIRI, getGraphPerformers, getLinkRelationFromHead, getResourceGraph, getUserContacts, getUserLabelOrIRI, serializeData, getSubjectInfo, getRDFSerializer, getGraphCreators, getGraphFromData } from './graph.js';
 import { agentsWithMode, hasControl, planGrant, planOwnerControl, planRevoke, Public } from '@dokieli/web-access-control';
 import { applyACLPlan, cachedACLContext, expandAccessMode, getACLContext, setPublicRead } from './wac.js';
 import { notifyInbox, sendNotifications, showContactsActivities, showOtherNotificationSources, initializeActivities, openSidePanel, registerEncryptionUnlockHandler, processPendingEncryptedNotes, clearPendingEncryptedQueues } from './activity.js';
@@ -64,7 +64,7 @@ import { csvStringToJson, jsonToHtmlTableString } from './csv.js';
 import { isPageMenuEvent } from './events.js';
 import { restoreYjsContent, addYjsVersion, getYjsVersions, getYjsVersionsFromIDB, getCurrentVersionKey, onYjsVersionsChanged } from "./editor/editor.js";
 import { rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, hasUploadTarget, resolveAuthenticatedImages, offerToSave } from "./editor/utils/imageAssets.js";
-import { createKeystore, unlockKeystore, isUnlocked, getSessionKid, getSessionPublicKey, hasKeystore, publishPublicKeyToProfile, getAgentEncryptionKey, exportKeyDocument, exportKeyDocuments, exportKeyPair, importKeyDocuments, importPrivateKeyPEM, verifyPassphrase, hasAnyKeys, listKeys, KEY_AGREEMENT, ASSERTION } from './keystore.js';
+import { createKeystore, unlockKeystore, isUnlocked, getSessionKid, getSessionPublicKey, hasKeystore, publishPublicKeyToProfile, getAgentEncryptionKey, exportKeyDocument, exportKeyDocuments, exportKeyPair, importKeyDocuments, importPrivateKeyPEM, verifyPassphrase, hasAnyKeys, listKeys, listKeyDetails, removeKey, KEY_AGREEMENT, ASSERTION } from './keystore.js';
 
 const versionItemCache = new Map();
 let editHistoryAside = null;
@@ -473,6 +473,7 @@ function showKeysSettings(node) {
       ${getButtonHTML({ key: "menu.signing.setup-button", button: "lock-open", buttonClass: "setup-signing-keys" })}
       <span class="response-message"></span>
     </div>
+    <ul id="document-keys-list"></ul>
     <div id="document-keys-actions">
       ${getButtonHTML({ key: "menu.keys.download-button", button: "download", buttonClass: "download-keys" })}
       ${getButtonHTML({ key: "menu.keys.import-button", button: "upload", buttonClass: "import-keys" })}
@@ -483,6 +484,25 @@ function showKeysSettings(node) {
   sanitizeInsertAdjacentHTML(node, 'beforeend', html);
 
   const keysSection = node.querySelector('#document-keys');
+
+  showKeysList();
+  document.addEventListener('dokieli:auth-ready', showKeysList);
+  keysSection.querySelector('#document-keys-list').addEventListener('click', async e => {
+    const button = e.target.closest('button.remove-key');
+    if (!button) return;
+    const key = { kid: button.dataset.kid, iri: button.dataset.iri, stored: button.dataset.stored === 'true' };
+    if (!window.confirm(i18n.t(key.stored ? 'menu.keys.remove-confirm.textContent' : 'menu.keys.remove-public-confirm.textContent'))) return;
+
+    button.disabled = true;
+    try {
+      await removeKey(key);
+    }
+    catch (err) {
+      console.error('dokieli: could not remove the key', err);
+      showActionMessage(document.body, { content: i18n.t('menu.keys.remove-failed.textContent'), type: 'error', timer: null });
+    }
+    await showKeysList();
+  });
 
   keysSection.querySelector('button.download-keys').addEventListener('click', () => showKeyExport());
   keysSection.querySelector('button.import-keys').addEventListener('click', () => showKeyImport());
@@ -551,6 +571,26 @@ function showKeysSettings(node) {
 
     showSigningSetup();
   });
+}
+
+async function showKeysList() {
+  const list = document.getElementById('document-keys-list');
+  if (!list) return;
+
+  const keys = await listKeyDetails().catch(e => { console.warn('dokieli: could not list keys', e); return []; });
+  const t = key => htmlEncode(i18n.t(`${key}.textContent`));
+  const attribute = value => htmlEncode(value ?? '', { mode: 'attribute' });
+  const kinds = { [KEY_AGREEMENT]: 'encryption', [ASSERTION]: 'signing', agreement: 'encryption', verification: 'signing', pgp: 'pgp', rsa: 'rsa' };
+  const canRemove = key => key.iri || key.stored;
+
+  list.setHTMLUnsafe(domSanitize(keys.map(key => {
+    const kind = kinds[key.purpose || key.kind];
+    const label = `<span data-i18n="menu.keys.kind.${kind}">${t(`menu.keys.kind.${kind}`)}</span>`;
+    const name = key.kid ? ` <code>${htmlEncode(key.kid)}</code>` : '';
+    const status = [key.published ? 'published' : 'unpublished', key.stored ? 'stored' : 'public-only'].map(state => `<span data-i18n="menu.keys.state.${state}">${t(`menu.keys.state.${state}`)}</span>`).join(' ');
+    const remove = canRemove(key) ? `<button class="remove-key" data-i18n="menu.keys.remove.button" data-iri="${attribute(key.iri)}" data-kid="${attribute(key.kid)}" data-stored="${key.stored}" type="button">${t('menu.keys.remove.button')}</button>` : '';
+    return `<li>${key.published && key.iri ? `<a href="${attribute(key.iri)}">${label}</a>` : label}${name} ${status}${remove}</li>`;
+  }).join('')));
 }
 
 function showDocumentTools(node) {
@@ -6345,6 +6385,19 @@ export function handleFileLaunch() {
   });
 }
 
+async function getProfileDocumentPerson(data, contentType, iri) {
+  try {
+    const ns = Config.ns;
+    const g = await getGraphFromData(data, { subjectURI: iri, contentType });
+    const profile = g.node(rdf.namedNode(stripFragmentFromString(iri)));
+    if (!profile.out(ns.rdf.type).values.includes(ns.foaf.PersonalProfileDocument.value)) return;
+    return sanitizeIRI(profile.out(ns.foaf.primaryTopic).values[0]) || undefined;
+  }
+  catch (e) {
+    return;
+  }
+}
+
 export async function spawnDokieli(documentNode, data, contentTypes, iris, options = {}){
   iris = Array.isArray(iris) ? iris : [iris];
   contentTypes = Array.isArray(contentTypes) ? contentTypes : [contentTypes];
@@ -6376,6 +6429,14 @@ export async function spawnDokieli(documentNode, data, contentTypes, iris, optio
     type: contentTypes[0].split(';')[0].toLowerCase().trim(),
     content: data
   }];
+
+  if (isHttpIRI && files.length === 1 && !options.output && Config.MediaTypes.RDF.includes(files[0].type) && !Config.MediaTypes.Markup.includes(files[0].type)) {
+    const person = await getProfileDocumentPerson(files[0].content, files[0].type, iris[0]);
+    if (person) {
+      window.location.assign(new URL('#profile=' + encodeURIComponent(person), Config.Workspace.URL).href);
+      return new Promise(() => {});
+    }
+  }
 
   var tmpl = document.implementation.createHTMLDocument('template');
   const isCsv = !!files.find((f) => f.type == "text/csv");
@@ -6862,6 +6923,7 @@ export async function showSigningSetup(onSuccess) {
       }
 
       await createKeystore(pass, ASSERTION);
+      showKeysList();
       Config.User.Keys.Signing.Enabled = true;
       Config.User.Keys.Signing.KeyId = getSessionKid(ASSERTION);
 
@@ -6971,6 +7033,7 @@ export function showEncryptionSetup(onSuccess) {
 
     try {
       await createKeystore(pass);
+      showKeysList();
       Config.User.Keys.Encryption.Enabled = true;
       Config.User.Keys.Encryption.KeyId = getSessionKid();
       generatingMsg.remove();
@@ -7218,6 +7281,7 @@ export function showKeyImport() {
       const result = isPEM
         ? await importPrivateKeyPEM(fileText, passphraseInput.value)
         : await importKeyDocuments(JSON.parse(fileText));
+      showKeysList();
       setKeyStatus(info, i18n.t(!result.added ? 'menu.encryption.import-known.textContent'
         : result.local ? 'menu.encryption.import-local.textContent'
         : 'menu.encryption.import-success.textContent'));

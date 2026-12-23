@@ -679,10 +679,10 @@ function resolveAnnotationAvatar(creator, mode) {
 export function addMessageToLog(message, log, options = {}) {
   const m = Object.assign({}, message);
   m['dateTime'] = getDateTimeISO();
+  if (options.notification) m['notification'] = true;
   log.unshift(m);
 
-  // Only the main log persists across sessions
-  if (log === Config.MessageLog) {
+  if (log === Config.MessageLog && m.notification) {
     saveMessageLog();
     document.dispatchEvent(new CustomEvent('dokieli:message'));
   }

@@ -15,7 +15,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// The bell in the header: dokieli's messages, e.g., saved, sent, failed, from this browser's documents and the workspace
+// The bell in the header: notifications that need follow-up, e.g., access requests and their answers
 import Config from '../src/config.js';
 import { i18n } from '../src/i18n.js';
 import { loadMessageLog, clearMessageLog, getDeviceStorageItem, setDeviceStorageItem } from '../src/storage.js';
@@ -89,13 +89,17 @@ async function reloadLog() {
   await loadMessageLog();
 }
 
+function notifications() {
+  return Config.MessageLog.filter(m => m.notification);
+}
+
 function render() {
   const panel = document.querySelector('#workspace-notifications > div');
   const list = panel.querySelector('ul');
   const empty = panel.querySelector('p');
   removeChildren(list);
 
-  const messages = Config.MessageLog.slice(0, ShownLimit);
+  const messages = notifications().slice(0, ShownLimit);
   empty.hidden = messages.length > 0;
   panel.querySelector('button.clear').disabled = !messages.length;
 
@@ -110,14 +114,14 @@ function render() {
 }
 
 function updateCount() {
-  const count = Config.MessageLog.filter(m => (m.dateTime || '') > seen).length;
+  const count = notifications().filter(m => (m.dateTime || '') > seen).length;
   const badge = document.querySelector('#workspace-notifications > button > span');
   badge.hidden = !count;
   badge.textContent = count > 99 ? '99+' : String(count);
 }
 
 function markSeen() {
-  seen = Config.MessageLog[0]?.dateTime || seen;
+  seen = notifications()[0]?.dateTime || seen;
   setDeviceStorageItem(SeenKey, seen).catch(() => {});
   updateCount();
 }

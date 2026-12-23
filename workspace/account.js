@@ -21,6 +21,7 @@ import { i18n } from '../src/i18n.js';
 import { Icon } from '../src/ui/icons.js';
 import { getResourceImageHTML } from '../src/doc.js';
 import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
+import { showResolvedImage } from '../src/editor/utils/imageAssets.js';
 
 const MenuId = 'account-menu';
 
@@ -44,6 +45,9 @@ export function showAccountMenu(node) {
         <li>${Config.Button.Menu.SignOut}</li>
       </ul>
     </div>`);
+
+  const img = node.querySelector('button.account img');
+  if (img) showResolvedImage(img);
 }
 
 // Once for the page: the menu opens from its button and closes on choosing something, clicking elsewhere or Escape

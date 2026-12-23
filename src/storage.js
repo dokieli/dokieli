@@ -282,7 +282,7 @@ export async function removeDeviceStorageAsSignOut() {
   // The workspace's last results
   removeDeviceStorageItem('DO.Workspace');
 
-  // The message log is an activity trace; sign-out clears it like document items
+  // Notifications are an activity trace; sign-out clears them like document items
   await clearMessageLog();
 }
 
@@ -305,7 +305,7 @@ export function loadMessageLog() {
     } catch {}
     if (!Array.isArray(stored)) return;
     stored.slice(0, MESSAGE_LOG_LIMIT).forEach(m => {
-      if (m && typeof m.content === 'string') {
+      if (m && m.notification && typeof m.content === 'string') {
         Config.MessageLog.push({ ...m, content: domSanitize(m.content) });
       }
     });
@@ -315,7 +315,7 @@ export function loadMessageLog() {
 
 export async function saveMessageLog() {
   await messageLogLoaded;
-  const log = JSON.parse(JSON.stringify(Config.MessageLog.slice(0, MESSAGE_LOG_LIMIT)));
+  const log = JSON.parse(JSON.stringify(Config.MessageLog.filter(m => m.notification).slice(0, MESSAGE_LOG_LIMIT)));
   return setDeviceStorageItem(MESSAGE_LOG_KEY, log).catch(() => {});
 }
 

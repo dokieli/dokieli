@@ -181,7 +181,7 @@ async function showRequest(request, documentURL) {
   const key = parts[0][0];
   const text = parts.map(([partKey, files]) => `<p>${i18n.t(`${partKey}.textContent`, { name: who, folder: folderLink, interpolation: { escapeValue: false } })}</p>${files}`).join('');
 
-  addMessageToLog({ content: i18n.t(`${key}.textContent`, { name, folder: assetFolderURL(documentURL) }), type: 'info' }, Config.MessageLog);
+  addMessageToLog({ content: i18n.t(`${key}.textContent`, { name, folder: assetFolderURL(documentURL) }), type: 'info' }, Config.MessageLog, { notification: true });
   const id = showActionMessage(document.body, {
     content: `${text}
       <p class="access-request">

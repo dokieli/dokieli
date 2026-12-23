@@ -88,7 +88,7 @@ export async function initWorkspace(url) {
   showWorkspaceUserInfo();
   document.addEventListener('dokieli:auth-ready', showWorkspaceUserInfo);
   showStorageLinks();
-  initializePanelResize(document.getElementById('workspace-nav'), { widthProperty: '--workspace-nav-width', resizingClass: 'workspace-nav-resizing', side: 'left', minWidth: 220, maxWidth: 384 });
+  initializePanelResize(document.getElementById('workspace-nav'), { widthProperty: '--workspace-nav-width', resizingClass: 'workspace-nav-resizing', side: 'left', minWidth: 344, maxWidth: 480 });
   document.addEventListener('dokieli:auth-ready', showStorageLinks);
   document.addEventListener('click', (e) => {
     if (e.target.closest('#workspace-nav button.connect-storage')) connectStorage();

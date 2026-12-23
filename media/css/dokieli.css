@@ -5283,6 +5283,34 @@ font-size:initial;
 font-weight:bold;
 color:var(--do-color-fg);
 }
+#document-keys-list {
+margin:1.25em 0 0;
+padding:0 1em;
+list-style:none;
+}
+#document-keys-list:empty {
+display:none;
+}
+#document-keys-list > li {
+display:flex;
+flex-wrap:wrap;
+align-items:center;
+gap:0.25em 0.75em;
+padding:0.5em 0;
+border-top:1px solid var(--do-color-border);
+}
+#document-keys-list > li > code {
+overflow:hidden;
+max-width:16em;
+text-overflow:ellipsis;
+white-space:nowrap;
+}
+#document-keys-list > li > span[data-i18n^="menu.keys.state"] {
+color:var(--do-color-fg-secondary);
+}
+#document-keys-list > li > button {
+margin-left:auto;
+}
 #document-keys > div + div,
 #document-keys #document-keys-actions {
 margin-top:1.25em;
@@ -7599,7 +7627,7 @@ font-size:2.25em;
 .yjs-avatar {
   width: max-content;
   height: 24px;
-  border-radius: 50%;
+  border-radius: 0.5em;
 }
 
 .yjs-label.yjs-label-active {
@@ -10010,7 +10038,7 @@ body.do-workspace #workspace-user-info a {
 body.do-workspace #workspace-user-info img {
   width: 2rem;
   height: 2rem;
-  border-radius: 50%;
+  border-radius: 0.5em;
 }
 
 body.do-workspace #workspace-user-info .edit-user-name {
@@ -10073,8 +10101,7 @@ body.do-workspace #account-menu p.webid a {
   color: var(--do-color-fg-secondary);
   font-weight: normal;
   text-decoration: underline;
-  text-overflow: ellipsis;
-  white-space: wrap;
+  overflow-wrap: anywhere;
 }
 
 body.do-workspace #account-menu p.webid button {
@@ -10304,23 +10331,336 @@ body.do-workspace #workspace-notifications button.clear[disabled] {
   opacity: 0.5;
 }
 
-body.do-workspace #profile-details {
+body.do-workspace :is(#profile-view, #resource-view) > div > section > p {
+  margin: 0 0 1rem;
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+}
+
+body.do-workspace #profile-person {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+}
+
+body.do-workspace #profile-person > img {
+  grid-row: span 2;
+  align-self: start;
+  border-radius: 0.5em;
+  object-fit: cover;
+}
+
+body.do-workspace #profile-person > h2 {
+  grid-column: 2;
+  margin: 0;
+  font-size: 1.375rem;
+}
+
+body.do-workspace #profile-person > h2 > span + span {
+  color: var(--do-color-fg-muted);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+body.do-workspace #profile-person > button {
+  grid-column: 3;
+}
+
+body.do-workspace #profile-person > form {
+  display: grid;
+  grid-column: 2 / -1;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  gap: 0.375rem 0.5rem;
+  margin-right: 1.25rem;
+}
+
+body.do-workspace #profile-person:has(> img) > form {
+  margin-right: calc(96px + 1.25rem);
+}
+
+body.do-workspace #profile-person > form[hidden] {
+  display: none;
+}
+
+body.do-workspace #profile-person > form > :is(label, textarea) {
   grid-column: 1 / -1;
+  width: auto;
+  margin: 0;
+}
+
+body.do-workspace #profile-person > form > button {
+  width: auto;
+}
+
+body.do-workspace #profile-person > form > label {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+body.do-workspace #profile-person > form > textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+body.do-workspace #profile-person > p {
+  grid-column: 2 / -1;
+  margin: 0;
+}
+
+body.do-workspace #profile-person > p {
+  color: var(--do-color-fg);
+  line-height: 1.5;
+}
+
+body.do-workspace #profile-person > p:not([property]) {
+  grid-row: 2;
+  grid-column: 2;
+  align-self: start;
+  color: var(--do-color-fg-secondary);
+}
+
+body.do-workspace #profile-person:has(> p:not([property])) > h2 {
+  align-self: end;
+}
+
+body.do-workspace #profile-person > dl {
+  grid-column: 1 / -1;
+}
+
+body.do-workspace #profile-person :is(dt, dd)[hidden] {
+  display: none;
+}
+
+body.do-workspace #profile-view #profile-person dd > ul#profile-mutuals {
+  gap: 0.25rem 1rem;
+}
+
+body.do-workspace #profile-view #profile-person dd > ul#profile-mutuals > li {
+  gap: 0.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+body.do-workspace #profile-view #profile-person dd > ul#profile-mutuals > li > img {
+  border-radius: 0.5em;
+  object-fit: cover;
+}
+
+body.do-workspace #profile-view #profile-person dd > ul#profile-mutuals > li > a {
+  color: revert;
+  text-decoration: underline;
+}
+
+body.do-workspace #profile-person dd > ul {
+  float: none;
+  width: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+body.do-workspace #profile-photo {
   display: flex;
   flex-wrap: wrap;
-  gap: 1.5rem;
-  margin-top: 1.25rem;
-  padding: 1.5rem;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+body.do-workspace #profile-photo img {
+  border-radius: 0.5em;
+  object-fit: cover;
+}
+
+body.do-workspace #profile-photo p.error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.25rem;
+  background-color: var(--do-color-error-bg);
+  color: var(--do-color-error);
+  font-size: 1rem;
+}
+
+body.do-workspace #profile-photo input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+body.do-workspace #profile-photo label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.875rem;
   border: 1px solid var(--do-color-border);
-  border-radius: 0.5rem;
-  background-color: var(--do-color-bg);
+  border-radius: 0.25rem;
+  font-weight: 500;
+  cursor: pointer;
 }
 
-body.do-workspace #profile-details > img {
+body.do-workspace #profile-photo label:hover {
+  background-color: var(--do-color-bg-subtle);
+}
+
+body.do-workspace #profile-photo:focus-within label {
+  outline: 2px solid var(--do-color-accent-strong);
+  outline-offset: 2px;
+}
+
+body.do-workspace #profile-photo:has(input:disabled) label {
+  opacity: 0.5;
+  cursor: default;
+}
+
+body.do-workspace #profile-details form:not(#profile-photo) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 0.375rem 0.5rem;
+  max-width: 32rem;
+}
+
+body.do-workspace #profile-details form[data-list] {
+  margin-top: 1.25rem;
+}
+
+body.do-workspace #profile-details form > :is(label, ul, p),
+body.do-workspace #profile-form > :is(input, textarea) {
+  grid-column: 1 / -1;
+  width: auto;
+  margin: 0;
+}
+
+body.do-workspace #profile-details label {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+body.do-workspace #profile-details form[data-list] input {
+  width: 100%;
+}
+
+body.do-workspace #profile-details .suggestions {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body.do-workspace #profile-details .suggestions li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.do-workspace :is(#profile-view, #resource-view) :is(dl, ul) {
+  font-size: 1rem;
+}
+
+body.do-workspace #profile-form > :is(input, textarea) {
+  margin-bottom: 0.625rem;
+}
+
+body.do-workspace #profile-form textarea {
+  padding: 0.5rem 0.75rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+body.do-workspace #profile-details form > p {
+  color: var(--do-color-fg-secondary);
+  font-size: 1rem;
+}
+
+body.do-workspace :is(#profile-details form > ul, #profile-person dd > ul[id]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  float: none;
+  padding: 0;
+  list-style: none;
+}
+
+body.do-workspace #profile-details form > ul:empty {
+  display: none;
+}
+
+body.do-workspace :is(#profile-details form > ul, #profile-person dd > ul[id]) > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  margin: 0;
+  padding: 0 0.25rem 0 0.75rem;
+  border-radius: 999px;
+  background-color: var(--do-color-accent-bg);
+}
+
+body.do-workspace :is(#profile-details form > ul, #profile-person dd > ul[id]) > li > a {
+  border: 0;
+  color: var(--do-color-fg);
+}
+
+body.do-workspace #profile-view #profile-person dd > ul[id] > li {
+  padding: 0 0.75rem;
+}
+
+body.do-workspace #profile-details form > ul > li > button.remove {
+  min-height: 1.5rem;
+  padding: 0 0.375rem;
+  border: 0;
   border-radius: 50%;
+  background-color: transparent;
 }
 
-body.do-workspace :is(#profile-details, #storage-details) dl {
+body.do-workspace #profile-accounts > ul {
+  float: none;
+  width: auto;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+body.do-workspace #profile-accounts > ul > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--do-color-border);
+  color: var(--do-color-fg-secondary);
+}
+
+body.do-workspace #profile-accounts > ul > li > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+body.do-workspace #profile-accounts > ul > li > a {
+  flex: 1;
+  border: 0;
+  color: var(--do-color-fg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+body.do-workspace :is(#profile-address, #profile-person, #storage-details, #resource-view) dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 0.5rem 1.25rem;
@@ -10328,54 +10668,26 @@ body.do-workspace :is(#profile-details, #storage-details) dl {
   margin: 0;
 }
 
-body.do-workspace :is(#profile-details, #storage-details) dt {
+body.do-workspace :is(#profile-address, #profile-person, #storage-details, #resource-view) dt {
   margin: 0;
   color: var(--do-color-fg-secondary);
   font-weight: 600;
 }
 
-body.do-workspace :is(#profile-details, #storage-details) dd {
+body.do-workspace :is(#profile-address, #profile-person, #storage-details, #resource-view) dd {
   grid-column: 2;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-body.do-workspace #profile-details .user-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-body.do-workspace #profile-details .user-name form {
-  display: flex;
-  gap: 0.375rem;
-}
-
-body.do-workspace #profile-details .user-name button {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid var(--do-color-border);
-  border-radius: 0.25rem;
-  background-color: var(--do-color-bg);
-  color: var(--do-color-fg);
-  cursor: pointer;
-}
-
-body.do-workspace #profile-details .user-name button svg {
-  width: 0.875rem;
-  height: 0.875rem;
-}
-
-body.do-site.do-workspace #profile-view > div > p {
+body.do-site.do-workspace :is(#profile-view, #resource-view) > div > p {
   grid-column: 1 / -1;
   color: var(--do-color-fg-secondary);
 }
 
 body.do-site.do-workspace > main {
   display: grid;
-  grid-template-columns: var(--workspace-nav-width, 16rem) minmax(0, 1fr);
+  grid-template-columns: var(--workspace-nav-width, 21.5rem) minmax(0, 1fr);
   min-height: calc(100vh - 4.5rem);
 }
 
@@ -10715,7 +11027,7 @@ body.do-site.do-workspace ul.activities dl.author-name img {
   width: 2.5rem;
   height: 2.5rem;
   margin-right: 0.75rem;
-  border-radius: 50%;
+  border-radius: 0.5em;
   vertical-align: middle;
 }
 
@@ -10769,7 +11081,7 @@ body.do-workspace :is(#for-you, #activities-list) ul.activities > li > img {
   grid-row: 1 / span 4;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 50%;
+  border-radius: 0.5em;
 }
 
 body.do-workspace :is(#for-you, #activities-list) ul.activities > li > :not(img) {
@@ -11084,6 +11396,7 @@ body.do-workspace #search-query {
 }
 
 body.do-workspace :is(#search-query, form.view-search) input[type="search"],
+body.do-workspace #profile-details :is(input, textarea),
 body.do-workspace #search-filters :is(input:is([type="date"], [type="text"]), select) {
   box-sizing: border-box;
   min-height: 2.5rem;
@@ -11444,7 +11757,7 @@ body.do-workspace #contacts-list ul.contacts img {
   grid-row: 1 / span 2;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 50%;
+  border-radius: 0.5em;
   object-fit: cover;
 }
 
@@ -11466,7 +11779,7 @@ body.do-workspace #contacts-list ul.contacts span {
 }
 
 
-body.do-workspace #settings-view > div > section {
+body.do-workspace :is(#settings-view, #profile-view, #resource-view) > div > section {
   max-width: 44rem;
   box-sizing: border-box;
   padding: 1.25rem;
@@ -11508,7 +11821,7 @@ body.do-workspace #settings-view #document-theme ul {
   padding: 0;
 }
 
-body.do-workspace #settings-view > div > section > h2 {
+body.do-workspace :is(#settings-view, #profile-view, #resource-view) > div > section > h2 {
   padding: 0;
   background: none;
 }
@@ -11584,7 +11897,7 @@ body.do-workspace #settings-view #document-keys .response-message:not(:empty) {
   padding: 0.25rem 0 0;
 }
 
-body.do-workspace #settings-view section button {
+body.do-workspace :is(#settings-view, #profile-view) section button {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -11600,9 +11913,14 @@ body.do-workspace #settings-view section button {
   cursor: pointer;
 }
 
-body.do-workspace #settings-view section button svg {
+body.do-workspace :is(#settings-view, #profile-view) section button svg {
   width: 1rem;
   height: 1rem;
+}
+
+body.do-workspace #settings-view #document-keys-list {
+  padding: 0;
+  font-size: 1rem;
 }
 
 body.do-workspace #settings-view #document-keys-actions {
@@ -11658,7 +11976,7 @@ body.do-workspace :is(#for-you, #activities-list) ul.activities > li.skeleton-it
   grid-row: 1 / span 2;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 50%;
+  border-radius: 0.5em;
 }
 
 body.do-workspace :is(#for-you, #activities-list) ul.activities > li.skeleton-item span:nth-child(2) {
