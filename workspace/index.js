@@ -158,15 +158,7 @@ export async function initWorkspace(url) {
     setMenuButtonDisabled('.resource-open', !!document.getElementById('open-document'));
   });
 
-  if (isResourcePage()) {
-    await readResource();
-    document.addEventListener('dokieli:auth-ready', async () => {
-      if (!isResourcePage() || getView(window.location.href) !== 'resource') return;
-      await readResource();
-      await showView(getView(window.location.href));
-      document.dispatchEvent(new CustomEvent('dokieli:location'));
-    });
-  }
+  if (isResourcePage()) await readResource();
   await showView(getView(window.location.href) || 'dashboard');
   // Loading with a fragment, e.g., #settings, would otherwise start scrolled to the view's article, which the browser does once the page has loaded
   window.scrollTo(0, 0);
@@ -212,10 +204,6 @@ const Views = {
   settings: async () => {
     const { showSettings } = await loadDialogs();
     showSettings(document.querySelector('#settings-view > div'));
-  },
-  resource: async () => {
-    const { initResource } = await lazyImport(() => import(/* webpackChunkName: "resource" */ './resource.js'));
-    initResource();
   }
 };
 const shownViews = new Set();
@@ -267,8 +255,16 @@ async function loadWorkspacePage() {
 async function readResource() {
   const u = new URL(window.location.href);
   if (u.pathname.endsWith('/')) return;
-  const { getResourceParams } = await lazyImport(() => import(/* webpackChunkName: "resource" */ './resource.js'));
-  resourceParams.set(u.origin + u.pathname, await getResourceParams(u.href));
+  const { getProfileSubject } = await lazyImport(() => import(/* webpackChunkName: "resource" */ './resource.js'));
+  const profile = await getProfileSubject(u.href);
+  if (!profile) {
+    const script = document.querySelector('script[src*="scripts/workspace.js"]');
+    const url = new URL('../', script?.src || getWorkspaceURL());
+    url.hash = new URLSearchParams({ open: u.origin + u.pathname }).toString();
+    window.location.replace(url.href);
+    return new Promise(() => {});
+  }
+  resourceParams.set(u.origin + u.pathname, new URLSearchParams({ profile }));
 }
 
 function getAddressParams(url) {
@@ -327,7 +323,7 @@ function getLinkView(a) {
 
 let currentView;
 
-export function setTitle() {
+function setTitle() {
   const name = Config.User.Name;
   // Views without a link in the sidebar, e.g., search, are named by their heading
   const labelled = document.querySelector('#workspace-nav > ul > li > a[aria-current="page"]') || document.querySelector(`#${currentView}-view > h1`);

@@ -1451,8 +1451,6 @@
   "storage.details.delete-failed.auth.p.textContent": "No has iniciado sesión. Inicia sesión para eliminar los siguientes elementos:",
   "storage.details.delete-failed.conflict.p.textContent": "No están vacíos, por lo que no se pudieron eliminar:",
   "storage.details.delete-failed.other.p.textContent": "No se pudieron eliminar. Inténtalo de nuevo:",
-  "resource.not-read.textContent": "No se pudo leer este recurso:",
-  "resource.empty.textContent": "Este recurso no dice nada.",
   "panel.document-info.close.button.aria-label": "Cerrar información del documento",
   "panel.document-info.close.button.title": "Cerrar",
   "panel.document-info.h2.textContent": "Información del documento",
