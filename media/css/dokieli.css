@@ -10331,7 +10331,7 @@ body.do-workspace #workspace-notifications button.clear[disabled] {
   opacity: 0.5;
 }
 
-body.do-workspace :is(#profile-view, #resource-view) > div > section > p {
+body.do-workspace #profile-view > div > section > p {
   margin: 0 0 1rem;
   color: var(--do-color-fg-secondary);
   font-size: 1rem;
@@ -10568,7 +10568,7 @@ body.do-workspace #profile-details .suggestions li {
   white-space: nowrap;
 }
 
-body.do-workspace :is(#profile-view, #resource-view) :is(dl, ul) {
+body.do-workspace #profile-view :is(dl, ul) {
   font-size: 1rem;
 }
 
@@ -10660,7 +10660,7 @@ body.do-workspace #profile-accounts > ul > li > a {
   overflow-wrap: anywhere;
 }
 
-body.do-workspace :is(#profile-address, #profile-person, #storage-details, #resource-view) dl {
+body.do-workspace :is(#profile-address, #profile-person, #storage-details) dl {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 0.5rem 1.25rem;
@@ -10668,19 +10668,19 @@ body.do-workspace :is(#profile-address, #profile-person, #storage-details, #reso
   margin: 0;
 }
 
-body.do-workspace :is(#profile-address, #profile-person, #storage-details, #resource-view) dt {
+body.do-workspace :is(#profile-address, #profile-person, #storage-details) dt {
   margin: 0;
   color: var(--do-color-fg-secondary);
   font-weight: 600;
 }
 
-body.do-workspace :is(#profile-address, #profile-person, #storage-details, #resource-view) dd {
+body.do-workspace :is(#profile-address, #profile-person, #storage-details) dd {
   grid-column: 2;
   margin: 0;
   overflow-wrap: anywhere;
 }
 
-body.do-site.do-workspace :is(#profile-view, #resource-view) > div > p {
+body.do-site.do-workspace #profile-view > div > p {
   grid-column: 1 / -1;
   color: var(--do-color-fg-secondary);
 }
@@ -11779,7 +11779,7 @@ body.do-workspace #contacts-list ul.contacts span {
 }
 
 
-body.do-workspace :is(#settings-view, #profile-view, #resource-view) > div > section {
+body.do-workspace :is(#settings-view, #profile-view) > div > section {
   max-width: 44rem;
   box-sizing: border-box;
   padding: 1.25rem;
@@ -11821,7 +11821,7 @@ body.do-workspace #settings-view #document-theme ul {
   padding: 0;
 }
 
-body.do-workspace :is(#settings-view, #profile-view, #resource-view) > div > section > h2 {
+body.do-workspace :is(#settings-view, #profile-view) > div > section > h2 {
   padding: 0;
   background: none;
 }
