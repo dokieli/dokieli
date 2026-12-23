@@ -105,6 +105,15 @@ describe('crypto.js', () => {
       const jwe = await wrapPrivateKeyJWK(privateKeyJWK, PASSPHRASE);
       await expect(unwrapPrivateKeyJWK(jwe, 'wrong passphrase')).rejects.toThrow();
     });
+
+    test('wraps at the configured PBKDF2 iteration count', async () => {
+      const jwe = await wrapPrivateKeyJWK(privateKeyJWK, PASSPHRASE);
+      const header = JSON.parse(
+        new TextDecoder().decode(Uint8Array.from(atob(jwe.protected.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))
+      );
+      expect(header.alg).toBe('PBES2-HS512+A256KW');
+      expect(header.p2c).toBe(600000);
+    });
   });
 
   describe('content encryption', () => {
