@@ -23,6 +23,7 @@ import { Icon } from '../src/ui/icons.js';
 import { dateOf, deleteResource, formatDate, formatSize, itemHTML, kindOf, listContainer, nameOf, rootOf, sortItems } from '../src/ui/storageBrowser.js';
 import { generateAttributeId } from '../src/util.js';
 import { htmlEncode, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
+import { goTo, isResourcePage } from './index.js';
 import { accountOf, disconnectStorage, getRoots, isForge, openedURL, storageLabel, storageURL } from './storages.js';
 
 const LayoutKey = 'dokieli:storage-layout';
@@ -107,7 +108,7 @@ export function initStorage() {
 
 function showStorage({ force = false } = {}) {
   const view = document.getElementById('storages-view');
-  const signedIn = !!Config.User.IRI;
+  const signedIn = !!Config.User.IRI || isResourcePage();
   view.querySelector(':scope > div > p[data-i18n="storage.signed-out"]').hidden = signedIn;
   view.querySelectorAll('#storage-location, form.view-search, #storage-layout, #storage-listing').forEach(node => { node.hidden = !signedIn; });
   if (!signedIn) {
@@ -118,7 +119,7 @@ function showStorage({ force = false } = {}) {
 }
 
 function locationFromAddress() {
-  const url = openedURL(window.location.hash);
+  const url = openedURL();
   return /^https?:\/\//.test(url || '') ? url : getRoots()[0] || '';
 }
 
@@ -131,7 +132,7 @@ function accessOf(wacAllow) {
 function markStorage() {
   const root = state.url ? rootOf(state.url) : '';
   document.querySelectorAll('#workspace-nav a[href$="#storages"] + ul a[href]').forEach((a) => {
-    const url = openedURL(new URL(a.href).hash);
+    const url = openedURL(a.href);
     if (url && url === root) a.setAttribute('aria-current', 'location');
     else a.removeAttribute('aria-current');
   });
@@ -608,8 +609,7 @@ async function onDetailsAction(e) {
     button.disabled = true;
     try {
       await disconnectStorage(url);
-      history.pushState({}, '', storageURL(getRoots()[0] || ''));
-      document.dispatchEvent(new CustomEvent('dokieli:location'));
+      if (goTo(storageURL(getRoots()[0] || ''))) document.dispatchEvent(new CustomEvent('dokieli:location'));
     }
     catch (error) {
       console.log('Could not disconnect ' + url, error);
