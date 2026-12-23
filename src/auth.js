@@ -33,6 +33,8 @@ import { i18n } from './i18n.js';
 import { showGeneralMessages, setPreferredLanguagesInfo } from './actions.js';
 import { sanitizeInsertAdjacentHTML, sanitizeIRI } from './utils/sanitization.js';
 import { lazyImport } from './utils/lazy.js';
+import { applySavedTheme } from './theme.js';
+import { getUserTheme } from './profile.js';
 
 const ns = Config.ns;
 
@@ -1010,6 +1012,7 @@ export function afterSetUserInfo() {
       .then(g => {
         setPreferredPolicyInfo(g);
         if (getAgentPreferredLanguages(g)) setPreferredLanguagesInfo(g);
+        applySavedTheme(getUserTheme(g));
         return setPrivateTypeIndexFromPreferences(g);
       })
       .catch(error => {

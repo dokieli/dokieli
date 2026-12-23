@@ -34,7 +34,7 @@ export function openedURL(hash) {
   return getViewParams(hash).get('open');
 }
 
-function storageIcon(root) {
+export function storageIcon(root) {
   if (!isForge(root)) return Icon['.fas.fa-archive'];
   const provider = Config.Storage.backend('gitforge').getHost(new URL(root).host)?.provider;
   return provider === 'github' ? Icon['.fab.fa-github'] : Icon['.fas.fa-code-branch'];

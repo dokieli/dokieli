@@ -23,6 +23,7 @@ import { updateDeviceStorageProfile } from '../src/storage.js';
 import { isHttpOrHttpsProtocol } from '../src/uri.js';
 import { removeChildren } from '../src/utils/html.js';
 import { htmlEncode, sanitizeIRI, sanitizeInsertAdjacentHTML } from '../src/utils/sanitization.js';
+import { getViewURL } from './index.js';
 
 let loadToken = 0;
 
@@ -56,6 +57,7 @@ export function initContacts() {
   };
   showContacts(list);
   document.addEventListener('dokieli:auth-ready', onAuthReady);
+  document.addEventListener('dokieli:contacts', () => syncContacts(list));
   Promise.resolve(Config.AuthReady).finally(() => { if (!authReady) onAuthReady(); });
 }
 
@@ -110,7 +112,7 @@ function getContactHTML(subject) {
   const name = subject.Name || iri;
   const image = subject.Image || Config.IconBase64['.fas.fa-user-secret'];
   const remove = i18n.t('contacts.remove.button.title', { name, interpolation: { escapeValue: false } });
-  return `<li data-contact="${htmlEncode(iri)}" id="contact-${encodeURIComponent(iri)}"><img alt="" height="40" src="${htmlEncode(image)}" width="40" /><a dir="auto" href="${htmlEncode(iri)}" rel="noopener" target="_blank">${htmlEncode(name)}</a>${subject.Name ? ` <span dir="ltr">${htmlEncode(iri)}</span>` : ''}<button class="remove-contact" data-i18n="contacts.remove.button" title="${htmlEncode(remove)}" type="button">${htmlEncode(i18n.t('contacts.remove.button.textContent'))}</button></li>`;
+  return `<li data-contact="${htmlEncode(iri)}" id="contact-${encodeURIComponent(iri)}"><img alt="" height="40" src="${htmlEncode(image)}" width="40" /><a dir="auto" href="${htmlEncode(getViewURL('profile', new URLSearchParams({ profile: iri })), { mode: 'attribute' })}">${htmlEncode(name)}</a>${subject.Name ? ` <span dir="ltr">${htmlEncode(iri)}</span>` : ''}<button class="remove-contact" data-i18n="contacts.remove.button" title="${htmlEncode(remove)}" type="button">${htmlEncode(i18n.t('contacts.remove.button.textContent'))}</button></li>`;
 }
 
 function upsertContact(list, subject) {
@@ -143,6 +145,22 @@ function filterContacts(list) {
   if (shown) status.hidden = true;
   else if (query) setStatus(status, 'contacts.no-matches');
   else if (status.getAttribute('data-i18n') !== 'contacts.loading') setStatus(status, 'contacts.empty');
+}
+
+async function syncContacts(list) {
+  const knows = (Config.User.Knows || []).filter(iri => iri !== Config.User.IRI);
+  [...list.children].forEach(li => { if (!knows.includes(li.dataset.contact)) li.remove(); });
+
+  await Promise.allSettled(knows.filter(iri => ![...list.children].some(li => li.dataset.contact === iri)).map(async iri => {
+    upsertContact(list, { IRI: iri });
+    const subject = await getSubjectInfo(iri).catch(() => undefined);
+    if (!subject?.IRI || !(Config.User.Knows || []).includes(iri)) return;
+    Config.User.Contacts = Config.User.Contacts || {};
+    Config.User.Contacts[iri] = subject;
+    upsertContact(list, { ...subject, IRI: iri });
+  }));
+  sortContacts(list);
+  filterContacts(list);
 }
 
 async function addContact(list) {

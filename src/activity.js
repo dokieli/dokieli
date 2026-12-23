@@ -640,7 +640,7 @@ function ensureLinkedSettingsDocument(url, data, isPublic) {
 }
 
 // The preferences file is linked from the profile; returns where it is and whether it was created now
-async function ensurePreferencesFile() {
+export async function ensurePreferencesFile() {
   const linked = Config.User.PreferencesFile?.[0];
   const root = Config.User.Storage?.[0];
   const url = linked || (root && forceTrailingSlash(root) + 'settings/prefs.ttl');

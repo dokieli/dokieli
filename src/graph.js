@@ -221,7 +221,10 @@ export function getSubjectInfo(subjectIRI, options = {}) {
         PublicTypeIndex: getAgentPublicTypeIndex(g),
         PrivateTypeIndex: getAgentPrivateTypeIndex(g),
         Liked: getAgentLiked(g),
+        Description: getAgentDescription(g),
+        Pronouns: getAgentPronouns(g),
         Occupations: getAgentOccupations(g),
+        Interests: getAgentInterests(g),
         Skills: getGraphSkills(g),
         Publications: getAgentPublications(g),
         Made: getAgentMade(g),
@@ -1510,6 +1513,34 @@ export function getAgentName(s) {
   return name === undefined ? undefined : domSanitize(name);
 }
 
+export function getAgentNames(s) {
+  const seen = new Set();
+  return [ns.foaf.name, ns.schema.name, ns.vcard.fn, ns.as.name, ns.rdfs.label]
+    .flatMap(property => s.out(property).terms)
+    .filter(term => {
+      const key = `${term.value}@${term.language || ''}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map(term => ({ value: domSanitize(term.value), language: term.language || '' }));
+}
+
+export function getAgentNicknames(s) {
+  return uniqueArray([...s.out(ns.foaf.nick).values, ...s.out(ns.vcard.nickname).values]).map(value => domSanitize(value));
+}
+
+export function getAgentHonorificPrefixes(s) {
+  return uniqueArray([...s.out(ns.foaf.title).values, ...s.out(ns.schema.honorificPrefix).values, ...s.out(ns.vcard['honorific-prefix']).values]).map(value => domSanitize(value));
+}
+
+export function getAgentEmails(s) {
+  const emails = [...s.out(ns.foaf.mbox).values, ...s.out(ns.schema.email).values, ...s.out(ns.vcard.hasEmail).values, ...s.out(ns.vcard.hasEmail).out(ns.vcard.value).values]
+    .map(value => value.replace(/^mailto:/i, '').trim())
+    .filter(value => /^[^\s@<>"']+@[^\s@<>"']+$/.test(value));
+  return uniqueArray(emails);
+}
+
 export function getAgentURL(s) {
   const candidates = [
     ...s.out(ns.foaf.homepage).values,
@@ -1657,6 +1688,54 @@ export function getAgentLiked(s) {
 export function getAgentOccupations(s) {
   const d = sanitizeIRIs(s.out(ns.schema.hasOccupation).values);
   return d.length ? d : undefined;
+}
+
+export function getAgentPronouns(s) {
+  const d = [ns.solid.subjectPronoun, ns.solid.objectivePronoun, ns.solid.possessivePronoun].map(property => s.out(property).values[0]);
+  while (d.length && !d[d.length - 1]) d.pop();
+  return d.length ? d.map(value => domSanitize(value || '')) : undefined;
+}
+
+export function getAgentInterests(s) {
+  const d = sanitizeIRIs(s.out(ns.foaf.interest).values);
+  return d.length ? d : undefined;
+}
+
+export function getAgentCV(s) {
+  const d = sanitizeIRIs(s.out(ns.roh.hasCV).values);
+  return d.length ? d : undefined;
+}
+
+export function getAgentKeys(s) {
+  const keys = [];
+  const add = (key, kind) => {
+    const iri = key.term.termType === 'NamedNode' ? sanitizeIRIs([key.value])[0] : undefined;
+    const address = sanitizeIRIs(key.out(ns.wot.pubkeyAddress).values)[0];
+    const modulus = key.out(ns.cert.modulus).values[0];
+    const multibase = key.out(ns.sec.publicKeyMultibase).values[0];
+    let jwk;
+    try { jwk = JSON.parse(key.out(ns.sec.publicKeyJwk).values[0]); } catch {}
+    const fingerprint = key.out(ns.wot.fingerprint).values[0] || (modulus ? `…${modulus.slice(-16)}` : undefined) || jwk?.kid || multibase;
+    keys.push({ iri, kind, address, fingerprint: fingerprint ? domSanitize(fingerprint) : undefined });
+  };
+  s.out(ns.wot.hasKey).map(key => add(key, 'pgp'));
+  s.out(ns.cert.key).map(key => add(key, 'rsa'));
+  [[ns.sec.keyAgreementMethod, 'agreement'], [ns.sec.verificationMethod, 'verification'], [ns.sec.authenticationMethod, 'verification'], [ns.sec.assertionMethod, 'verification']].forEach(([property, kind]) => s.out(property).map(key => {
+    if (!keys.some(k => k.iri && k.iri === key.value)) add(key, kind);
+  }));
+  s.in(ns.sec.controller).map(key => {
+    if (!keys.some(k => k.iri && k.iri === key.value)) add(key, 'verification');
+  });
+  if (s.out(ns.sec.publicKeyJwk).values.length) {
+    add(s, 'agreement');
+    keys[keys.length - 1].iri = undefined;
+  }
+  return keys.length ? keys : undefined;
+}
+
+export function getAgentDescription(s) {
+  const d = s.out(ns.schema.description).values[0] || s.out(ns.as.summary).values[0] || s.out(ns.vcard.note).values[0];
+  return d ? domSanitize(d).replace(/\s+/g, ' ').trim() : undefined;
 }
 
 export function getGraphAudience(s) {

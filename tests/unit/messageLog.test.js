@@ -29,9 +29,9 @@ beforeEach(async () => {
 
 describe('message log', () => {
   it('is kept in IndexedDB and restored on load', async () => {
-    Config.MessageLog.push({ content: 'Saved', type: 'success', dateTime: '2026-10-09T10:00:00Z' });
+    Config.MessageLog.push({ content: 'Saved', type: 'success', notification: true, dateTime: '2026-10-09T10:00:00Z' });
     await saveMessageLog();
-    expect(await getDeviceStorageItem(KEY)).toEqual([{ content: 'Saved', type: 'success', dateTime: '2026-10-09T10:00:00Z' }]);
+    expect(await getDeviceStorageItem(KEY)).toEqual([{ content: 'Saved', type: 'success', notification: true, dateTime: '2026-10-09T10:00:00Z' }]);
     expect(window.localStorage.getItem('dokieli.messageLog')).toBeNull();
 
     Config.MessageLog.length = 0;
@@ -39,24 +39,35 @@ describe('message log', () => {
     expect(Config.MessageLog.map(m => m.content)).toEqual(['Saved']);
   });
 
+  it('keeps only notifications', async () => {
+    Config.MessageLog.push({ content: 'Asks to edit', type: 'info', notification: true }, { content: 'Saved', type: 'success' });
+    await saveMessageLog();
+    expect((await getDeviceStorageItem(KEY)).map(m => m.content)).toEqual(['Asks to edit']);
+
+    await setDeviceStorageItem(KEY, [{ content: 'Saved', type: 'success' }]);
+    Config.MessageLog.length = 0;
+    await loadMessageLog();
+    expect(Config.MessageLog).toHaveLength(0);
+  });
+
   it('sanitizes restored messages', async () => {
-    await setDeviceStorageItem(KEY, [{ content: '<img src="x" onerror="alert(1)">Hi', type: 'info' }]);
+    await setDeviceStorageItem(KEY, [{ content: '<img src="x" onerror="alert(1)">Hi', type: 'info', notification: true }]);
     await loadMessageLog();
     expect(Config.MessageLog[0].content).not.toContain('onerror');
   });
 
   it('moves a log kept in localStorage into IndexedDB', async () => {
-    window.localStorage.setItem('dokieli.messageLog', JSON.stringify([{ content: 'Old', type: 'info' }]));
+    window.localStorage.setItem('dokieli.messageLog', JSON.stringify([{ content: 'Old', type: 'info', notification: true }]));
     await loadMessageLog();
     expect(Config.MessageLog.map(m => m.content)).toEqual(['Old']);
     expect(window.localStorage.getItem('dokieli.messageLog')).toBeNull();
-    expect(await getDeviceStorageItem(KEY)).toEqual([{ content: 'Old', type: 'info' }]);
+    expect(await getDeviceStorageItem(KEY)).toEqual([{ content: 'Old', type: 'info', notification: true }]);
   });
 
   it('keeps messages added while loading before the restored ones', async () => {
-    await setDeviceStorageItem(KEY, [{ content: 'Earlier', type: 'info' }]);
+    await setDeviceStorageItem(KEY, [{ content: 'Earlier', type: 'info', notification: true }]);
     const loading = loadMessageLog();
-    Config.MessageLog.unshift({ content: 'Now', type: 'info' });
+    Config.MessageLog.unshift({ content: 'Now', type: 'info', notification: true });
     await saveMessageLog();
     await loading;
     expect(Config.MessageLog.map(m => m.content)).toEqual(['Now', 'Earlier']);
@@ -64,7 +75,7 @@ describe('message log', () => {
   });
 
   it('is cleared on sign-out', async () => {
-    Config.MessageLog.push({ content: 'Saved', type: 'success' });
+    Config.MessageLog.push({ content: 'Saved', type: 'success', notification: true });
     await saveMessageLog();
     await removeDeviceStorageAsSignOut();
     expect(Config.MessageLog).toHaveLength(0);
@@ -72,7 +83,7 @@ describe('message log', () => {
   });
 
   it('is cleared from memory and IndexedDB', async () => {
-    Config.MessageLog.push({ content: 'Saved', type: 'success' });
+    Config.MessageLog.push({ content: 'Saved', type: 'success', notification: true });
     await saveMessageLog();
     await clearMessageLog();
     expect(Config.MessageLog).toHaveLength(0);

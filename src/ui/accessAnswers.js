@@ -131,7 +131,7 @@ async function showAnswer(item) {
 
   const key = answer.accepted ? 'access-request.reply.allowed' : 'access-request.reply.declined';
   const type = answer.accepted ? 'success' : 'info';
-  addMessageToLog({ content: i18n.t(`${key}.textContent`, { document: answer.target }), type }, Config.MessageLog);
+  addMessageToLog({ content: i18n.t(`${key}.textContent`, { document: answer.target }), type }, Config.MessageLog, { notification: true });
   const text = i18n.t(`${key}.textContent`, { document: `<a href="${target}" rel="noopener" target="_blank">${target}</a>`, interpolation: { escapeValue: false } });
   showActionMessage(document.body, { content: `<span>${text}</span>`, type, timer: null });
 }

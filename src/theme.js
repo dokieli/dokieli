@@ -78,6 +78,21 @@ export async function setTheme(theme) {
 
 let themeControlsBound = false;
 
+function saveToProfile(theme) {
+  if (!Config.User?.IRI) { return; }
+
+  import('./profile.js')
+    .then(({ saveUserTheme }) => saveUserTheme(theme))
+    .catch(e => console.log('dokieli: theme not saved to the profile', e));
+}
+
+export async function applySavedTheme(theme) {
+  if (!THEMES.includes(theme)) { return; }
+
+  await setTheme(theme);
+  document.querySelectorAll('input[name="do-display-theme"]').forEach(input => { input.checked = input.value === theme; });
+}
+
 export function bindThemeControls() {
   if (themeControlsBound) { return; }
   themeControlsBound = true;
@@ -87,6 +102,7 @@ export function bindThemeControls() {
     if (!input) { return; }
 
     setTheme(input.value);
+    saveToProfile(input.value);
   });
 
   // A theme chosen in the extension's menu reaches every page it is active on
