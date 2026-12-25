@@ -586,10 +586,10 @@ async function showKeysList() {
   list.setHTMLUnsafe(domSanitize(keys.map(key => {
     const kind = kinds[key.purpose || key.kind];
     const label = `<span data-i18n="menu.keys.kind.${kind}">${t(`menu.keys.kind.${kind}`)}</span>`;
-    const name = key.kid ? ` <code>${htmlEncode(key.kid)}</code>` : '';
+    const name = key.kid ? `<dd><code>${htmlEncode(key.kid)}</code></dd>` : '';
     const status = [key.published ? 'published' : 'unpublished', key.stored ? 'stored' : 'public-only'].map(state => `<span data-i18n="menu.keys.state.${state}">${t(`menu.keys.state.${state}`)}</span>`).join(' ');
     const remove = canRemove(key) ? `<button class="remove-key" data-i18n="menu.keys.remove.button" data-iri="${attribute(key.iri)}" data-kid="${attribute(key.kid)}" data-stored="${key.stored}" type="button">${t('menu.keys.remove.button')}</button>` : '';
-    return `<li>${key.published && key.iri ? `<a href="${attribute(key.iri)}">${label}</a>` : label}${name} ${status}${remove}</li>`;
+    return `<li><dl><dt>${key.published && key.iri ? `<a href="${attribute(key.iri)}">${label}</a>` : label}</dt>${name}<dd class="key-status">${status}${remove}</dd></dl></li>`;
   }).join('')));
 }
 

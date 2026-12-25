@@ -4774,6 +4774,18 @@ width:100%;
 border-collapse:collapse;
 }
 
+#document-keys-list .key-status {
+display:flex;
+flex-wrap:wrap;
+align-items:center;
+gap:0.35rem 0.75rem;
+margin-block-start:0.35rem;
+}
+
+#document-keys-list .key-status .remove-key {
+margin-inline-start:auto;
+}
+
 #document-menu > button {
 position:absolute;
 top:0.615em;
@@ -11921,6 +11933,9 @@ body.do-workspace :is(#settings-view, #profile-view) section button svg {
 body.do-workspace #settings-view #document-keys-list {
   padding: 0;
   font-size: 1rem;
+}
+body.do-workspace #settings-view #document-keys-list dl {
+  width:100%;
 }
 
 body.do-workspace #settings-view #document-keys-actions {
