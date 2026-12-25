@@ -243,5 +243,38 @@ describe('crypto.js', () => {
       const bad = 'z' + base58btcEncode(new Uint8Array([0x80, 0x24, 4, 1, 2, 3]));
       expect(multikeyToJWK(bad)).toBeNull();
     });
+
+    // did:key P-256 vectors generated independently with Node/OpenSSL; catch base58 or decompression regressions
+    describe('known-answer vectors', () => {
+      const KNOWN = {
+        multikey: 'zDnaes4wMRzCYwnfXRxH7ZQkuC5hxA1otkZp3zeASnEqgXAGY',
+        x: 'i8hvhHhN_Fa8cL7mU78UhoZ7Pny-PI1RlnmXwcYxvqk',
+        y: 'bJuHbLNyBdzTg-IaWbJiNoLchh_inVmcliFxx4O6qK8'
+      };
+
+      test('decompresses a compressed point to the published coordinates', () => {
+        expect(multikeyToJWK(KNOWN.multikey)).toMatchObject({ kty: 'EC', crv: 'P-256', x: KNOWN.x, y: KNOWN.y });
+      });
+
+      test('both y parities decode to the same x with complementary y', () => {
+        const even = multikeyToJWK('zDnaeZqcywCSx9jvkrsVhLEabzruRuXAa1MjxWbD7vKQv1D2G');
+        const odd = multikeyToJWK(KNOWN.multikey);
+        expect(even).toMatchObject({ x: KNOWN.x, y: 'k2R4kkyN-iQsfB3lpk2dyX0jeeEdYqZjad6OOHxFV1A' });
+        expect(odd).toMatchObject({ x: KNOWN.x, y: KNOWN.y });
+        expect(even.y).not.toBe(odd.y);
+      });
+
+      test('returns null when x is not a valid field element (x >= p)', () => {
+        expect(multikeyToJWK('zDnaehfHR8Q5U7ckmLQfuZ3eGEypooJ46zzjRQ1AR9asDvdnv')).toBeNull();
+      });
+
+      test('returns null when x has no corresponding point on the curve', () => {
+        expect(multikeyToJWK('zDnaeQRy3dcKsKa1zmKtVKsTy3m2HYoQnFnfKuxD6HfSTQgYh')).toBeNull();
+      });
+
+      test('returns null for a canonical Ed25519 did:key (z6Mk, wrong codec)', () => {
+        expect(multikeyToJWK('z6MkeXBLjYiSvqnhFb6D7sHm8yKm4jV45wwBFRaatf1cfZ76')).toBeNull();
+      });
+    });
   });
 });
