@@ -34,10 +34,10 @@ export async function generateEncryptionKeypair() {
   return { publicKey, privateKey, kid };
 }
 
-// RSA-2048/SHA-256 is what the nanopub network verifies
+// nanopub verifies RSASSA-PKCS1-v1_5 with SHA-256 and does not constrain the key size
 export async function generateSigningKeypair() {
   const { publicKey, privateKey } = await crypto.subtle.generateKey(
-    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 3072, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
     true,
     ['sign', 'verify']
   );
