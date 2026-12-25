@@ -333,8 +333,8 @@ describe('keystore.js', () => {
 
       await createKeystore(PASSPHRASE);
 
-      expect(mocks.postResource).toHaveBeenCalledWith(
-        STORAGE, 'key', '', 'text/turtle', '<http://www.w3.org/ns/ldp#BasicContainer>; rel="type"'
+      expect(mocks.putResource).toHaveBeenCalledWith(
+        KEY_CONTAINER, '', 'text/turtle', '<http://www.w3.org/ns/ldp#BasicContainer>; rel="type"'
       );
       expect(Config.User.Keys.Encryption.StorageSyncFailed).toBe(false);
     });

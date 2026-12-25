@@ -35,7 +35,7 @@ import {
   exportPublicKeyBase64
 } from './crypto.js';
 import { getEncryptedKeystore, removeEncryptedKeystore, setEncryptedKeystore, updateDeviceStorageProfile } from './storage.js';
-import { getResource, getResourceHead, putResource, postResource, patchResourceWithAcceptPatch } from './fetcher.js';
+import { getResource, getResourceHead, putResource, patchResourceWithAcceptPatch } from './fetcher.js';
 import { getAgentKeys, getResourceGraph, getLinkRelationFromHead } from './graph.js';
 import { agentsWithMode, buildACLContext, planContainerACL, planGrant } from '@dokieli/web-access-control';
 import { applyACLPlan, cachedACLContext, getACLContext, ensureSettingsDocument } from './wac.js';
@@ -188,21 +188,20 @@ async function ensureKeyContainer() {
     await getResourceHead(container);
   } catch (e) {
     if (e.status !== 404) throw e;
-    const root = forceTrailingSlash(Config.User.Storage[0]);
-    const slug = container.replace(root, '').replace(/\/$/, '');
-    await postResource(root, slug, '', 'text/turtle', '<http://www.w3.org/ns/ldp#BasicContainer>; rel="type"');
+    // Slug on POST is advisory, so only a PUT to the exact URL guarantees the key/ path
+    await putResource(container, '', 'text/turtle', '<http://www.w3.org/ns/ldp#BasicContainer>; rel="type"');
   }
   return container;
 }
 
-// Owner-only. The Read+Write default lets the owner create key resources; each resource then gets its own Read+Control ACL that makes it immutable
+// Owner-only. Owner needs Write on the container so key resources can be removed (deletion updates containment); each resource still gets its own Read+Control ACL that keeps it immutable until an explicit removal
 async function setKeystoreContainerACL(containerURL) {
   const [aclURL] = await getLinkRelationFromHead('acl', containerURL);
   const plan = planContainerACL({
     aclURL: new URL(aclURL, containerURL).href,
     containerURL,
     owner: Config.User.IRI,
-    ownerModes: ['Read', 'Append', 'Control'],
+    ownerModes: ['Read', 'Write', 'Control'],
     defaultModes: ['Read', 'Write'],
     conditions: 'anyClient'
   });
@@ -222,6 +221,13 @@ async function setKeyResourceACL(resourceURL) {
     dataset: []
   });
   const plan = planGrant(ctx, { 'type': 'agent', 'iri': Config.User.IRI }, ['Read', 'Control']);
+  return applyACLPlan(plan);
+}
+
+// Grants the owner Read+Write+Control on a resource or container they Control, by PATCHing its ACL. Lifts the key immutability (and container Append-only) so a key can be deleted.
+async function grantOwnerWrite(url) {
+  const ctx = await getACLContext(url);
+  const plan = planGrant(ctx, { 'type': 'agent', 'iri': Config.User.IRI }, ['Read', 'Write', 'Control']);
   return applyACLPlan(plan);
 }
 
@@ -630,7 +636,13 @@ export async function removeKey({ kid, iri, stored }) {
 
   const container = findKeyContainer() || keyContainerURL();
   if (container && Config.Session?.isActive) {
-    await Config.Storage.delete(container + encodeURIComponent(kid) + '.json').catch(e => {
+    const resourceURL = container + encodeURIComponent(kid) + '.json';
+    if (Config.User?.IRI) {
+      // Deletion needs Write on both the container (containment update) and the resource; grant via the owner's Control
+      await grantOwnerWrite(container).catch(e => console.warn('dokieli: could not add Write to the key container ACL before delete', e));
+      await grantOwnerWrite(resourceURL).catch(e => console.warn('dokieli: could not add Write to the key ACL before delete', e));
+    }
+    await Config.Storage.delete(resourceURL).catch(e => {
       if (e?.status !== 404) throw e;
     });
   }
