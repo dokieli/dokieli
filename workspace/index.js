@@ -90,6 +90,7 @@ export async function initWorkspace(url) {
   i18next.on('languageChanged', setTitle);
   showWorkspaceUserInfo();
   document.addEventListener('dokieli:auth-ready', showWorkspaceUserInfo);
+  document.addEventListener('dokieli:profile', showWorkspaceUserInfo);
   showStorageLinks();
   initializePanelResize(document.getElementById('workspace-nav'), { widthProperty: '--workspace-nav-width', resizingClass: 'workspace-nav-resizing', side: 'left', minWidth: 344, maxWidth: 480 });
   document.addEventListener('dokieli:auth-ready', showStorageLinks);

@@ -343,6 +343,7 @@ async function onPhotoChange(input) {
   input.disabled = true;
   await saveProfileWithMessage(() => saveUserPhoto(file));
   showPhoto();
+  document.dispatchEvent(new CustomEvent('dokieli:profile'));
 }
 
 async function onFieldChange(e) {
@@ -355,12 +356,12 @@ async function onFieldChange(e) {
   if (!control) return;
 
   const value = control.value.trim();
-  if (control.name === 'name') {
+  if (control.id === 'profile-name') {
     if (!value || value === Config.User.Name) {
       control.value = Config.User.Name || '';
       return;
     }
-    await saveUserNameWithMessage(value);
+    if (await saveUserNameWithMessage(value)) document.dispatchEvent(new CustomEvent('dokieli:profile'));
     return;
   }
   if (!control.checkValidity()) {
@@ -485,6 +486,7 @@ async function onClick(e) {
     removePhoto.disabled = true;
     await saveProfileWithMessage(removeUserPhoto);
     showPhoto();
+    document.dispatchEvent(new CustomEvent('dokieli:profile'));
     return;
   }
 
