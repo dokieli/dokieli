@@ -820,7 +820,46 @@ export async function ensureOutboxContainer() {
   return url;
 }
 
-// Signs an as:Create Note with the Data Integrity key and delivers it. The id is the message URL (to be), fixed before signing. The outbox copy is written first; an inbox that refuses the message rolls it back, and its ACL (owner full, recipient read) is set in one PATCH only once delivery succeeds.
+const SECURITY_NAMESPACE = 'https://w3id.org/security#';
+
+// Proof as a Datatype dt/dd row in the same nested-dl shape serializeNotificationToHTML gives the object: an as:object-style link to the proof, then its terms under it
+function serializeProofToHTML(proof) {
+  const attr = v => htmlEncode(v ?? '', { mode: 'attribute' });
+  const text = v => htmlEncode(v ?? '');
+  const purpose = proof.proofPurpose === 'assertionMethod' ? SECURITY_NAMESPACE + 'assertionMethod' : proof.proofPurpose;
+  return `<dt>Proof</dt>` +
+    `<dd><a href="${attr(proof.id)}" property="sec:proof">${text(proof.id)}</a>` +
+    `<dl about="${attr(proof.id)}" typeof="sec:DataIntegrityProof">` +
+    `<dt>Cryptosuite</dt><dd datatype="sec:cryptosuiteString" property="sec:cryptosuite">${text(proof.cryptosuite)}</dd>` +
+    `<dt>Created</dt><dd><time content="${attr(proof.created)}" datatype="xsd:dateTime" datetime="${attr(proof.created)}" property="dcterms:created">${text(proof.created)}</time></dd>` +
+    `<dt>Proof purpose</dt><dd><a href="${attr(purpose)}" property="sec:proofPurpose">assertion method</a></dd>` +
+    `<dt>Verification method</dt><dd><a href="${attr(proof.verificationMethod)}" property="sec:verificationMethod">${text(proof.verificationMethod)}</a></dd>` +
+    `<dt>Proof value</dt><dd datatype="sec:multibase" property="sec:proofValue">${text(proof.proofValue)}</dd>` +
+    `</dl></dd>`;
+}
+
+// Renders a signed as:Create Note with the shared activity serializer, then adds the Data Integrity proof as triples that parse back to the same graph the JSON-LD signed
+export function signedActivityToHTML(signed) {
+  const object = signed.object || {};
+  const proof = signed.proof || {};
+  const notification = {
+    id: signed.id,
+    type: signed.type,
+    actor: signed.actor,
+    object: { id: object.id, type: 'as:Note', content: htmlEncode(object.content ?? '') },
+    to: signed.to
+  };
+  if (signed.published) notification.published = signed.published;
+  if (signed['dcterms:license']?.id) notification.license = signed['dcterms:license'].id;
+
+  const html = serializeNotificationToHTML(notification, {
+    prefixes: `sec: ${SECURITY_NAMESPACE}`,
+    labels: { [activityTypeToken(String(signed.type))]: 'Message' }
+  });
+  return html.replace(/(\n\s*<\/dl>\n\s*<\/article>)/, `\n${serializeProofToHTML(proof)}$1`);
+}
+
+// Signs an as:Create Note with the Data Integrity key and delivers it. The id is the message URL, fixed before signing, and the proof is a fragment of it so it round-trips in either representation. The outbox copy is written first; an inbox that refuses the message rolls it back, and its ACL (owner full, recipient read) is set in one PATCH only once delivery succeeds.
 export async function postSignedMessage({ inbox, to, text }) {
   const material = getDataIntegritySigningKey();
   if (!material) throw new Error('No Data Integrity key is unlocked for signing');
@@ -828,7 +867,7 @@ export async function postSignedMessage({ inbox, to, text }) {
   if (!outbox) throw new Error('No outbox available to store the message');
   const url = forceTrailingSlash(outbox) + generateAttributeId();
   const doc = {
-    '@context': ['https://www.w3.org/ns/activitystreams', { 'dcterms': 'http://purl.org/dc/terms/' }, DATA_INTEGRITY_CONTEXT],
+    '@context': ['https://www.w3.org/ns/activitystreams', { 'dcterms': 'http://purl.org/dc/terms/', 'rdf': 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', 'content': { '@id': 'https://www.w3.org/ns/activitystreams#content', '@type': 'rdf:HTML' } }, DATA_INTEGRITY_CONTEXT],
     'id': url,
     'type': 'Create',
     'actor': Config.User.IRI,
@@ -837,16 +876,21 @@ export async function postSignedMessage({ inbox, to, text }) {
     'published': new Date().toISOString()
   };
   if (Config.NotificationLicense) doc['dcterms:license'] = { 'id': Config.NotificationLicense };
-  const signed = await createProof(doc, { privateKey: material.privateKey, verificationMethod: material.verificationMethod, documentLoader: jsonldDocumentLoader });
-  const body = JSON.stringify(signed);
+  const signed = await createProof(doc, { privateKey: material.privateKey, verificationMethod: material.verificationMethod, id: `${url}#proof`, documentLoader: jsonldDocumentLoader });
+
+  // The proof rides whichever RDF form is served: HTML+RDFa when the inbox takes it, otherwise JSON-LD
+  const acceptPost = await getAcceptPost(inbox, { fetch: storageFetch }).catch(() => null);
+  const asHTML = preferredContentTypeFor(acceptPost) === 'text/html';
+  const body = asHTML ? formatHTMLString(signedActivityToHTML(signed)) : JSON.stringify(signed);
+  const contentType = asHTML ? 'text/html' : 'application/ld+json';
 
   // Our own copy first, inheriting the owner-only container ACL until delivery is confirmed
-  await Config.Storage.put(url, body, 'application/ld+json', null, { headers: { 'If-None-Match': '*' } });
+  await Config.Storage.put(url, body, contentType, null, { headers: { 'If-None-Match': '*' } });
 
   // A contact advertising an inbox does not guarantee we may write to it; try, and roll the copy back if refused
   let result;
   try {
-    result = await postNotification(inbox, body, { fetch: storageFetch, contentType: 'application/ld+json' });
+    result = await postNotification(inbox, body, { fetch: storageFetch, contentType });
   }
   catch (e) {
     await Config.Storage.delete(url).catch(() => {});

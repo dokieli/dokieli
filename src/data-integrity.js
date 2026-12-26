@@ -58,7 +58,7 @@ async function hashData(unsecuredDocument, proofConfig, options) {
 }
 
 export async function createProof(unsecuredDocument, options = {}) {
-  const { privateKey, verificationMethod, proofPurpose = 'assertionMethod', created, domain, challenge } = options;
+  const { privateKey, verificationMethod, proofPurpose = 'assertionMethod', created, domain, challenge, id } = options;
   if (!privateKey || !verificationMethod) {
     throw new Error('createProof requires a privateKey and a verificationMethod');
   }
@@ -66,6 +66,7 @@ export async function createProof(unsecuredDocument, options = {}) {
   const cryptosuite = options.cryptosuite || cryptosuiteForKey(privateKey);
   const proofConfig = {
     '@context': unsecuredDocument['@context'],
+    ...(id ? { id } : {}),
     type: 'DataIntegrityProof',
     cryptosuite,
     created: created || new Date().toISOString(),
