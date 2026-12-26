@@ -64,7 +64,7 @@ import { csvStringToJson, jsonToHtmlTableString } from './csv.js';
 import { isPageMenuEvent } from './events.js';
 import { restoreYjsContent, addYjsVersion, getYjsVersions, getYjsVersionsFromIDB, getCurrentVersionKey, onYjsVersionsChanged } from "./editor/editor.js";
 import { rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, hasUploadTarget, resolveAuthenticatedImages, offerToSave } from "./editor/utils/imageAssets.js";
-import { createKeystore, unlockKeystore, isUnlocked, getSessionKid, getSessionPublicKey, hasKeystore, publishPublicKeyToProfile, getAgentEncryptionKey, exportKeyDocument, exportKeyDocuments, exportKeyPair, importKeyDocuments, importPrivateKeyPEM, verifyPassphrase, hasAnyKeys, listKeys, listKeyDetails, removeKey, KEY_AGREEMENT, ASSERTION } from './keystore.js';
+import { createKeystore, unlockKeystore, isUnlocked, getSessionKid, getSessionPublicKey, hasKeystore, publishPublicKeyToProfile, getAgentEncryptionKey, exportKeyDocument, exportKeyDocuments, exportKeyPair, importKeyDocuments, importPrivateKeyPEM, verifyPassphrase, hasAnyKeys, listKeys, listKeyDetails, removeKey, KEY_AGREEMENT, ASSERTION, DATA_INTEGRITY, publishDataIntegrityKey } from './keystore.js';
 
 const versionItemCache = new Map();
 let editHistoryAside = null;
@@ -580,7 +580,7 @@ async function showKeysList() {
   const keys = await listKeyDetails().catch(e => { console.warn('dokieli: could not list keys', e); return []; });
   const t = key => htmlEncode(i18n.t(`${key}.textContent`));
   const attribute = value => htmlEncode(value ?? '', { mode: 'attribute' });
-  const kinds = { [KEY_AGREEMENT]: 'encryption', [ASSERTION]: 'signing', agreement: 'encryption', verification: 'signing', pgp: 'pgp', rsa: 'rsa' };
+  const kinds = { [KEY_AGREEMENT]: 'encryption', [ASSERTION]: 'nanopub', [DATA_INTEGRITY]: 'dataIntegrity', agreement: 'encryption', verification: 'signing', pgp: 'pgp', rsa: 'rsa' };
   const canRemove = key => key.iri || key.stored;
 
   list.setHTMLUnsafe(domSanitize(keys.map(key => {
@@ -6923,9 +6923,12 @@ export async function showSigningSetup(onSuccess) {
       }
 
       await createKeystore(pass, ASSERTION);
+      await createKeystore(pass, DATA_INTEGRITY);
       showKeysList();
       Config.User.Keys.Signing.Enabled = true;
       Config.User.Keys.Signing.KeyId = getSessionKid(ASSERTION);
+      Config.User.Keys.DataIntegrity.Enabled = true;
+      Config.User.Keys.DataIntegrity.KeyId = getSessionKid(DATA_INTEGRITY);
 
       form.remove();
       aside.querySelector('p[data-i18n^="signing-setup.passphrase-"]')?.remove();
@@ -6938,11 +6941,14 @@ export async function showSigningSetup(onSuccess) {
       else {
         try {
           await publishPublicKeyToProfile(ASSERTION);
+          await publishDataIntegrityKey();
         }
         catch (err) {
           console.warn('dokieli: signing key profile publication failed; signing still works locally', err);
         }
       }
+
+      await showKeysList();
 
       // Only point where the key is known to be new, and may be the user's only copy
       sanitizeInsertAdjacentHTML(info, 'beforeend',
@@ -7070,6 +7076,8 @@ export function showEncryptionSetup(onSuccess) {
           console.warn('dokieli: public key profile publication failed; encryption still works locally', e);
         }
       }
+
+      await showKeysList();
     } catch (err) {
       generatingMsg.remove();
       // No data-i18n: the message carries dynamic error detail

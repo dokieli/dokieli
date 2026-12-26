@@ -133,6 +133,31 @@ export async function setContainerACL(containerURL, owner, isPublic) {
   return applyACLPlan(plan);
 }
 
+// A resource ACL with the owner's full access and, optionally, one agent's read, in a single PATCH. Explicit rules, so the resource does not inherit or clone the container's access.
+export async function setMessageResourceACL(resourceURL, owner, readerIRI) {
+  const [aclURL] = await getLinkRelationFromHead('acl', resourceURL);
+  const aclResource = new URL(aclURL, resourceURL).href;
+  const ownerRule = namedNode(aclResource + '#owner');
+  const inserts = [
+    quad(ownerRule, namedNode(RDF_TYPE), namedNode(ACL + 'Authorization')),
+    quad(ownerRule, namedNode(ACL + 'agent'), namedNode(owner)),
+    quad(ownerRule, namedNode(ACL + 'accessTo'), namedNode(resourceURL)),
+    quad(ownerRule, namedNode(ACL + 'mode'), namedNode(ACL + 'Read')),
+    quad(ownerRule, namedNode(ACL + 'mode'), namedNode(ACL + 'Write')),
+    quad(ownerRule, namedNode(ACL + 'mode'), namedNode(ACL + 'Control'))
+  ];
+  if (readerIRI) {
+    const readerRule = namedNode(aclResource + '#reader');
+    inserts.push(
+      quad(readerRule, namedNode(RDF_TYPE), namedNode(ACL + 'Authorization')),
+      quad(readerRule, namedNode(ACL + 'agent'), namedNode(readerIRI)),
+      quad(readerRule, namedNode(ACL + 'accessTo'), namedNode(resourceURL)),
+      quad(readerRule, namedNode(ACL + 'mode'), namedNode(ACL + 'Read'))
+    );
+  }
+  return applyACLPlan({ target: aclResource, inserts, deletes: [] });
+}
+
 export function cachedACLContext(documentURL) {
   return Config.Resource[documentURL]?.acl?.context;
 }

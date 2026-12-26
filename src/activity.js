@@ -21,7 +21,7 @@ import { applyMarksFromTextQuote, applyMarkFromSelector } from '@dokieli/web-ann
 import { Icon } from './ui/icons.js'
 import { getButtonHTML } from './ui/buttons.js'
 import { getPathURL, isHttpOrHttpsProtocol, stripFragmentFromString, currentLocation, getFragmentFromString, forceTrailingSlash } from './uri.js';
-import { serializeDataToPreferredContentType, getGraphLabel, getGraphLanguage, getGraphLicense, getGraphRights, getGraphTypes, getGraphDate, getGraphImage, getResourceGraph, getResourceOnlyRDF, getAgentTypeIndex, getUserContacts, getAgentName, getSubjectInfo, getItemsList, parseAnnotationFromGraph, jsonldNodesFromData, getAuxiliaryResources } from './graph.js';
+import { serializeDataToPreferredContentType, getGraphLabel, getGraphLanguage, getGraphLicense, getGraphRights, getGraphTypes, getGraphDate, getGraphImage, getResourceGraph, getResourceOnlyRDF, getAgentTypeIndex, getUserContacts, getAgentName, getSubjectInfo, getItemsList, parseAnnotationFromGraph, jsonldNodesFromData, getAuxiliaryResources, jsonldDocumentLoader } from './graph.js';
 import { activityTypeToken, createNotification, discoverInbox, getAcceptPost, getInboxContents, postNotification, serializeNotificationToHTML } from '@dokieli/notifications';
 import { storageFetch } from './storage/backend.js';
 import Config from './config.js';
@@ -33,9 +33,10 @@ import { getTextContentExcludingSups } from './editor/utils/annotation.js';
 import { i18n } from './i18n.js';
 import { showUserIdentityInput } from './auth.js';
 import { updateDeviceStorageProfile } from './storage.js';
-import { setPublicRead, setContainerACL, ensureSettingsDocument } from './wac.js';
+import { setPublicRead, setContainerACL, ensureSettingsDocument, setMessageResourceACL } from './wac.js';
 import { isJWE } from './crypto.js';
-import { isUnlocked, decryptWithSession } from './keystore.js';
+import { createProof, verifyProof } from './data-integrity.js';
+import { isUnlocked, decryptWithSession, getDataIntegritySigningKey, getAgentAssertionKey } from './keystore.js';
 import { lazyImport } from './utils/lazy.js';
 import { parseWacAllow } from '@dokieli/web-access-control';
 import { queryNanopubAnnotations } from './nanopub-query.js';
@@ -443,6 +444,40 @@ function preferredContentTypeFor(acceptPost) {
   return rdfType || 'application/ld+json';
 }
 
+const DATA_INTEGRITY_CONTEXT = 'https://w3id.org/security/data-integrity/v2';
+
+// Adds a Data Integrity proof to a JSON-LD notification when an Ed25519 key is unlocked; returns it unsigned otherwise. Fail-open.
+async function signNotificationJSONLD(jsonld) {
+  const material = getDataIntegritySigningKey();
+  if (!material) return jsonld;
+  try {
+    const context = (Array.isArray(jsonld['@context']) ? [...jsonld['@context']] : [jsonld['@context']]).filter(Boolean);
+    if (!context.includes(DATA_INTEGRITY_CONTEXT)) context.push(DATA_INTEGRITY_CONTEXT);
+    return await createProof({ ...jsonld, '@context': context }, {
+      privateKey: material.privateKey,
+      verificationMethod: material.verificationMethod,
+      documentLoader: jsonldDocumentLoader
+    });
+  } catch (e) {
+    console.warn('dokieli: could not sign notification; sending unsigned', e);
+    return jsonld;
+  }
+}
+
+// Verifies a notification's Data Integrity proof against the sender's published assertion key. For the future inbox badge.
+export async function verifyNotification(jsonld) {
+  const proof = Array.isArray(jsonld?.proof) ? jsonld.proof[0] : jsonld?.proof;
+  if (!proof) return { verified: false, reason: 'no-proof' };
+  const actor = (typeof jsonld.actor === 'object' ? jsonld.actor?.id : jsonld.actor);
+  const material = actor ? await getAgentAssertionKey(actor, proof.verificationMethod) : null;
+  if (!material) return { verified: false, reason: 'no-key' };
+  if (material.controller && actor && material.controller !== actor) {
+    return { verified: false, reason: 'controller-mismatch', signer: actor };
+  }
+  const result = await verifyProof(jsonld, { publicKey: material.key, documentLoader: jsonldDocumentLoader });
+  return { ...result, signer: result.verified ? actor : undefined };
+}
+
 export function notifyInbox(o) {
   var slug, inboxURL;
 
@@ -489,13 +524,16 @@ export function notifyInbox(o) {
     'profile': 'https://www.w3.org/ns/activitystreams'
   };
 
-  // Model-built JSON-LD for content-negotiated inboxes (avoids RDFa-derived langStrings).
-  if (o.note) {
-    options.activityJSONLD = createActivityJSONLD(o);
-  }
+  // Model-built JSON-LD for content-negotiated inboxes (avoids RDFa-derived langStrings); signed when a Data Integrity key is available
+  const prepareJSONLD = (o.note || getDataIntegritySigningKey())
+    ? Promise.resolve()
+        .then(() => signNotificationJSONLD(createActivityJSONLD(o)))
+        .then(jsonld => { options.activityJSONLD = jsonld; })
+        .catch(e => console.warn('dokieli: notification JSON-LD preparation failed; proceeding', e))
+    : Promise.resolve();
 
-  return getAcceptPost(inboxURL, { fetch: storageFetch })
-    .catch(() => null)
+  return prepareJSONLD
+    .then(() => getAcceptPost(inboxURL, { fetch: storageFetch }).catch(() => null))
     .then(acceptPost => {
       options['preferredContentType'] = preferredContentTypeFor(acceptPost);
       return serializeDataToPreferredContentType(data, options);
@@ -759,6 +797,66 @@ export async function linkOutbox() {
   Config.User.Outbox = [chosen];
   updateDeviceStorageProfile(Config.User);
   return chosen;
+}
+
+export async function ensureOutboxContainer() {
+  const existing = Config.User.Outbox?.[0];
+  if (existing) return existing;
+  const root = Config.User.Storage?.[0];
+  if (!root || !Config.User.IRI) return;
+  const url = forceTrailingSlash(root) + 'outbox/';
+  let created = false;
+  try {
+    await Config.Storage.put(url, '', 'text/turtle', null, { headers: { 'If-None-Match': '*' } });
+    created = true;
+  }
+  catch (e) {
+    if (![409, 412].includes(e?.status)) throw e;
+  }
+  if (created) await setContainerACL(url, Config.User.IRI, false);
+  await Config.Storage.patchWithConneg(stripFragmentFromString(Config.User.IRI), { insert: `<${Config.User.IRI}> <${ns.as.outbox.value}> <${url}> .\n` });
+  Config.User.Outbox = [url];
+  updateDeviceStorageProfile(Config.User);
+  return url;
+}
+
+// Signs an as:Create Note with the Data Integrity key and delivers it. The id is the message URL (to be), fixed before signing. The outbox copy is written first; an inbox that refuses the message rolls it back, and its ACL (owner full, recipient read) is set in one PATCH only once delivery succeeds.
+export async function postSignedMessage({ inbox, to, text }) {
+  const material = getDataIntegritySigningKey();
+  if (!material) throw new Error('No Data Integrity key is unlocked for signing');
+  const outbox = await ensureOutboxContainer();
+  if (!outbox) throw new Error('No outbox available to store the message');
+  const url = forceTrailingSlash(outbox) + generateAttributeId();
+  const doc = {
+    '@context': ['https://www.w3.org/ns/activitystreams', { 'dcterms': 'http://purl.org/dc/terms/' }, DATA_INTEGRITY_CONTEXT],
+    'id': url,
+    'type': 'Create',
+    'actor': Config.User.IRI,
+    'object': { 'id': `${url}#note`, 'type': 'Note', 'content': text },
+    'to': to,
+    'published': new Date().toISOString()
+  };
+  if (Config.NotificationLicense) doc['dcterms:license'] = { 'id': Config.NotificationLicense };
+  const signed = await createProof(doc, { privateKey: material.privateKey, verificationMethod: material.verificationMethod, documentLoader: jsonldDocumentLoader });
+  const body = JSON.stringify(signed);
+
+  // Our own copy first, inheriting the owner-only container ACL until delivery is confirmed
+  await Config.Storage.put(url, body, 'application/ld+json', null, { headers: { 'If-None-Match': '*' } });
+
+  // A contact advertising an inbox does not guarantee we may write to it; try, and roll the copy back if refused
+  let result;
+  try {
+    result = await postNotification(inbox, body, { fetch: storageFetch, contentType: 'application/ld+json' });
+  }
+  catch (e) {
+    await Config.Storage.delete(url).catch(() => {});
+    throw e;
+  }
+
+  // Delivered: owner full access and recipient read, in a single ACL write
+  await setMessageResourceACL(url, Config.User.IRI, isHttpOrHttpsProtocol(to) ? to : null)
+    .catch(e => console.warn('dokieli: message delivered but could not set its ACL', e));
+  return result;
 }
 
 function isSafeIRI(iri) {

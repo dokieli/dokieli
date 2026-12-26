@@ -20,6 +20,7 @@ import { getAgentCV, getAgentEmails, getAgentHonorificPrefixes, getAgentKeys, ge
 import { i18n } from '../src/i18n.js';
 import { getViewParams, getViewURL } from './index.js';
 import { addUserAccount, addUserKnows, addUserListValue, getUserValueLabel, isUserPhotoPrivate, makeUserPhotoPublic, removeUserAccount, removeUserKnows, removeUserListValue, removeUserPhoto, saveProfileWithMessage, saveUserNameWithMessage, sendUserMessage, saveUserPhoto, saveUserPronouns, saveUserProperty } from '../src/profile.js';
+import { getDataIntegritySigningKey, unlockKeystore } from '../src/keystore.js';
 import { handleSuggestionKeys } from '../src/contacts.js';
 import { showResolvedImage } from '../src/editor/utils/imageAssets.js';
 import { searchWikidataEntities } from '../src/services.js';
@@ -205,8 +206,14 @@ async function showOtherProfile(node, iri) {
       <form hidden="" id="profile-message">
         <label data-i18n="profile.message.label" for="profile-message-text">${t('profile.message.label')}</label>
         <textarea id="profile-message-text" name="message" required="" rows="4"></textarea>
-        <button data-i18n="profile.message.send.button" type="submit">${t('profile.message.send.button')}</button>
-        <button class="cancel" data-i18n="profile.message.cancel.button" type="button">${t('profile.message.cancel.button')}</button>
+        <div id="profile-message-footer">
+          <span id="profile-message-sign">
+            <input checked="" data-i18n="profile.message.sign.input" id="profile-message-sign-input" title="${attribute(i18n.t('profile.message.sign.input.title'))}" type="checkbox" />
+            <label data-i18n="profile.message.sign.label" for="profile-message-sign-input">${t('profile.message.sign.label')}</label>
+          </span>
+          <button data-i18n="profile.message.send.button" type="submit">${t('profile.message.send.button')}</button>
+          <button class="cancel" data-i18n="profile.message.cancel.button" type="button">${t('profile.message.cancel.button')}</button>
+        </div>
       </form>
       ${names.length ? `<p>${names.join('<br />')}</p>` : ''}
       ${subject.Description ? `<p property="schema:description">${htmlEncode(subject.Description)}</p>` : ''}
@@ -271,15 +278,58 @@ function showMutuals() {
   });
 }
 
+function promptPassphrase() {
+  const id = 'profile-message-unlock';
+  document.getElementById(id)?.remove();
+  sanitizeInsertAdjacentHTML(document.body, 'beforeend', `
+    <aside class="do on" id="${id}">
+      <h2 data-i18n="profile.message.unlock.h2">${i18n.t('profile.message.unlock.h2.textContent')}</h2>
+      <form>
+        <label data-i18n="profile.message.unlock.label" for="${id}-pass">${i18n.t('profile.message.unlock.label.textContent')}</label>
+        <input autocomplete="current-password" id="${id}-pass" type="password" />
+        <button class="submit" data-i18n="profile.message.unlock.submit.button" type="submit">${i18n.t('profile.message.unlock.submit.button.textContent')}</button>
+        <button class="cancel" data-i18n="profile.message.cancel.button" type="button">${i18n.t('profile.message.cancel.button.textContent')}</button>
+      </form>
+    </aside>`);
+  const el = document.getElementById(id);
+  el.querySelector('input').focus();
+  return new Promise(resolve => {
+    el.addEventListener('click', e => {
+      if (e.target.closest('button.cancel')) { el.remove(); resolve(null); }
+    });
+    el.querySelector('form').addEventListener('submit', e => {
+      e.preventDefault();
+      const pass = el.querySelector('input').value;
+      el.remove();
+      resolve(pass);
+    });
+  });
+}
+
 async function sendMessage(form) {
   const text = form.elements.message.value.trim();
   const to = getShownWebID();
   if (!text || !to || !shownInbox) return;
+  const sign = !!form.querySelector('#profile-message-sign-input')?.checked;
 
   const submit = form.querySelector('button[type="submit"]');
   submit.disabled = true;
   try {
-    await sendUserMessage(shownInbox, to, text);
+    if (sign && !getDataIntegritySigningKey()) {
+      const pass = await promptPassphrase();
+      if (pass === null) return;
+      try {
+        await unlockKeystore(pass);
+      } catch {
+        showActionMessage(document.body, { content: i18n.t('message.profile-message.unlock-failed.textContent'), type: 'error', timer: null });
+        return;
+      }
+      if (!getDataIntegritySigningKey()) {
+        showActionMessage(document.body, { content: i18n.t('message.profile-message.no-signing-key.textContent'), type: 'error', timer: null });
+        return;
+      }
+    }
+    await sendUserMessage(shownInbox, to, text, { sign });
     form.reset();
     form.hidden = true;
     showActionMessage(document.body, { content: i18n.t('message.profile-message.success.textContent'), type: 'success', timer: 3000 });

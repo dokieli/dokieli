@@ -288,8 +288,11 @@ export async function removeUserListValue(key, iri) {
   updateDeviceStorageProfile(Config.User);
 }
 
-export async function sendUserMessage(inbox, to, text) {
-  const { notifyInbox } = await import('./activity.js');
+export async function sendUserMessage(inbox, to, text, { sign = false } = {}) {
+  const activity = await import('./activity.js');
+  if (sign) {
+    return activity.postSignedMessage({ inbox, to, text });
+  }
   const id = '#' + generateAttributeId();
   const as = Config.ns.as;
   const statements = `<dl about="${id}">
@@ -298,7 +301,7 @@ export async function sendUserMessage(inbox, to, text) {
 </dl>
 `;
 
-  return notifyInbox({ type: ['as:Create'], inbox, object: id, to, statements });
+  return activity.notifyInbox({ type: ['as:Create'], inbox, object: id, to, statements });
 }
 
 export async function saveProfileWithMessage(save) {

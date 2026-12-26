@@ -10405,6 +10405,29 @@ body.do-workspace #profile-person > form > button {
   width: auto;
 }
 
+body.do-workspace #profile-person > form > #profile-message-footer {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+body.do-workspace #profile-person > form > #profile-message-footer > button {
+  width: auto;
+}
+
+body.do-workspace #profile-person > form #profile-message-sign {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-right: auto;
+}
+
+body.do-workspace #profile-person > form #profile-message-sign > label {
+  font-weight: normal;
+  width: auto;
+}
+
 body.do-workspace #profile-person > form > label {
   font-size: 1rem;
   font-weight: 600;
