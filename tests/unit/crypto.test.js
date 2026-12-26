@@ -18,6 +18,8 @@ limitations under the License.
 import { describe, test, expect, beforeAll } from 'vitest';
 import {
   generateEncryptionKeypair,
+  generateEd25519Keypair,
+  ed25519PublicKeyToMultibase,
   exportPublicKeyJWK,
   exportPrivateKeyJWK,
   importPublicKeyJWK,
@@ -27,6 +29,8 @@ import {
   encryptContent,
   decryptContent,
   multikeyToJWK,
+  multibaseBase58Encode,
+  multibaseBase58Decode,
   getJWEKids,
   isJWE
 } from '../../src/crypto.js';
@@ -235,8 +239,8 @@ describe('crypto.js', () => {
     });
 
     test('returns null for a different multicodec prefix', () => {
-      const ed25519 = new Uint8Array([0xed, 0x01, ...new Uint8Array(32)]);
-      expect(multikeyToJWK('z' + base58btcEncode(ed25519))).toBeNull();
+      const x25519 = new Uint8Array([0xec, 0x01, ...new Uint8Array(32)]);
+      expect(multikeyToJWK('z' + base58btcEncode(x25519))).toBeNull();
     });
 
     test('returns null for a malformed point length', () => {
@@ -272,9 +276,38 @@ describe('crypto.js', () => {
         expect(multikeyToJWK('zDnaeQRy3dcKsKa1zmKtVKsTy3m2HYoQnFnfKuxD6HfSTQgYh')).toBeNull();
       });
 
-      test('returns null for a canonical Ed25519 did:key (z6Mk, wrong codec)', () => {
-        expect(multikeyToJWK('z6MkeXBLjYiSvqnhFb6D7sHm8yKm4jV45wwBFRaatf1cfZ76')).toBeNull();
+      test('decodes a canonical Ed25519 did:key (z6Mk) to an OKP JWK', () => {
+        const jwk = multikeyToJWK('z6MkeXBLjYiSvqnhFb6D7sHm8yKm4jV45wwBFRaatf1cfZ76');
+        expect(jwk).toMatchObject({ kty: 'OKP', crv: 'Ed25519' });
+        expect(typeof jwk.x).toBe('string');
       });
+
+      test('round-trips an Ed25519 public key through Multikey', async () => {
+        const { publicKey } = await generateEd25519Keypair();
+        const jwk = await crypto.subtle.exportKey('jwk', publicKey);
+        const mb = await ed25519PublicKeyToMultibase(publicKey);
+        expect(mb.startsWith('z6Mk')).toBe(true);
+        expect(multikeyToJWK(mb)).toMatchObject({ kty: 'OKP', crv: 'Ed25519', x: jwk.x });
+      });
+    });
+  });
+
+  describe('multibaseBase58', () => {
+    test('round-trips bytes, including leading zeros', () => {
+      const bytes = new Uint8Array([0, 0, 1, 127, 128, 255, 42]);
+      expect([...multibaseBase58Decode(multibaseBase58Encode(bytes))]).toEqual([...bytes]);
+    });
+  });
+
+  describe('generateEd25519Keypair', () => {
+    test('generates a keypair with a kid that signs and verifies', async () => {
+      const { publicKey, privateKey, kid } = await generateEd25519Keypair();
+      expect(typeof kid).toBe('string');
+      const data = new TextEncoder().encode('data integrity');
+      const signature = await crypto.subtle.sign('Ed25519', privateKey, data);
+      expect(await crypto.subtle.verify('Ed25519', publicKey, signature, data)).toBe(true);
+      const tampered = new TextEncoder().encode('data integrity.');
+      expect(await crypto.subtle.verify('Ed25519', publicKey, signature, tampered)).toBe(false);
     });
   });
 });

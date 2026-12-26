@@ -20,6 +20,9 @@ import Config from './config.js';
 import {
   generateEncryptionKeypair,
   generateSigningKeypair,
+  generateEd25519Keypair,
+  ed25519PublicKeyToMultibase,
+  multikeyToJWK,
   exportPublicKeyJWK,
   exportPrivateKeyJWK,
   importPublicKeyJWK,
@@ -44,14 +47,15 @@ import { escapeRDFLiteral, generateUUID } from './util.js';
 
 export const KEY_AGREEMENT = 'keyAgreement';
 export const ASSERTION = 'assertion';
-const PURPOSES = [KEY_AGREEMENT, ASSERTION];
+export const DATA_INTEGRITY = 'dataIntegrity';
+const PURPOSES = [KEY_AGREEMENT, ASSERTION, DATA_INTEGRITY];
 
 // Non-extractable private keys by kid; kid is the current key used for new operations of that purpose
 function newSession() {
   return { privateKeys: new Map(), publicKey: null, publicKeyJWK: null, kid: null, keystoreURL: null, storageChecked: false };
 }
 
-let sessions = { [KEY_AGREEMENT]: newSession(), [ASSERTION]: newSession() };
+let sessions = { [KEY_AGREEMENT]: newSession(), [ASSERTION]: newSession(), [DATA_INTEGRITY]: newSession() };
 
 // Public encryption keys by document URL, then WebID, so recipients do not carry across documents
 let documentRecipients = new Map();
@@ -65,13 +69,17 @@ function recipientsFor(documentURL) {
 const CID_CONTEXT = 'https://www.w3.org/ns/cid/v1';
 
 // Keys predating the signing work carry no use, and everything back then was for key agreement
+// RSA signing keys are the nanopub (ASSERTION) path; Ed25519 (OKP) signing keys are Data Integrity
 function purposeOf(doc) {
-  return doc?.publicKeyJwk?.use === 'sig' ? ASSERTION : KEY_AGREEMENT;
+  const jwk = doc?.publicKeyJwk;
+  if (jwk?.use !== 'sig') return KEY_AGREEMENT;
+  return jwk.kty === 'OKP' ? DATA_INTEGRITY : ASSERTION;
 }
 
 function keyConfig(purpose) {
   const keys = Config.User?.Keys;
-  return (purpose === ASSERTION ? keys?.Signing : keys?.Encryption) || {};
+  const map = { [ASSERTION]: keys?.Signing, [DATA_INTEGRITY]: keys?.DataIntegrity, [KEY_AGREEMENT]: keys?.Encryption };
+  return map[purpose] || keys?.Encryption || {};
 }
 
 // CID 1.0 JsonWebKey document (section 2.2.3); secretKeyJwk holds the passphrase-wrapped private JWK as a flattened JWE, not a plaintext JWK
@@ -298,7 +306,9 @@ async function saveStorageKeystore(doc, { ifNoneMatch = false } = {}) {
 }
 
 export async function createKeystore(passphrase, purpose = KEY_AGREEMENT) {
-  const generate = purpose === ASSERTION ? generateSigningKeypair : generateEncryptionKeypair;
+  const generate = purpose === ASSERTION ? generateSigningKeypair
+    : purpose === DATA_INTEGRITY ? generateEd25519Keypair
+    : generateEncryptionKeypair;
   const { publicKey, privateKey, kid } = await generate();
   const publicKeyJWK = await exportPublicKeyJWK(publicKey, kid);
   const privateKeyJWK = await exportPrivateKeyJWK(privateKey, kid);
@@ -328,7 +338,7 @@ export async function unlockKeystore(passphrase) {
   const docs = await loadAllKeyDocuments();
   if (!docs.length) throw new Error('No keystore found. Set up encryption first.');
 
-  const unlocked = { [KEY_AGREEMENT]: new Map(), [ASSERTION]: new Map() };
+  const unlocked = { [KEY_AGREEMENT]: new Map(), [ASSERTION]: new Map(), [DATA_INTEGRITY]: new Map() };
   const docByKid = new Map();
   for (const doc of docs) {
     try {
@@ -374,6 +384,15 @@ export async function unlockKeystore(passphrase) {
   }
 }
 
+// Refetch the WebID profile into Config.User.Graph so published key state is current, not stale
+async function refreshUserProfileGraph() {
+  const webid = Config.User?.IRI;
+  if (!webid) return;
+  const profileDoc = stripFragmentFromString(webid);
+  const fresh = await getResourceGraph(profileDoc, { 'Accept': 'text/turtle', 'Cache-Control': 'no-cache' }, { noCache: true });
+  if (fresh.graph) Config.User.Graph = fresh.graph.node(rdf.namedNode(webid));
+}
+
 // Key agreement keys let others encrypt to the user; assertion keys let others verify their signatures
 export async function publishPublicKeyToProfile(purpose = KEY_AGREEMENT) {
   const session = sessions[purpose];
@@ -392,7 +411,9 @@ export async function publishPublicKeyToProfile(purpose = KEY_AGREEMENT) {
   <${Config.ns.sec.controller.value}> <${webid}> ;
   <${Config.ns.sec.publicKeyJwk.value}> "${jwk}"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .`;
 
-  return patchResourceWithAcceptPatch(profileDoc, [{ insert }]);
+  const result = await patchResourceWithAcceptPatch(profileDoc, [{ insert }]);
+  await refreshUserProfileGraph();
+  return result;
 }
 
 export async function getAgentEncryptionKey(agentIRI) {
@@ -411,6 +432,55 @@ export async function getAgentEncryptionKey(agentIRI) {
     }
   } catch (e) {
     console.warn('dokieli: could not read encryption key from ' + agentIRI, e);
+  }
+  return null;
+}
+
+export function getDataIntegritySigningKey() {
+  const session = sessions[DATA_INTEGRITY];
+  const privateKey = session.privateKeys.get(session.kid);
+  if (!privateKey || !Config.User?.IRI) return null;
+  return { privateKey, verificationMethod: `${stripFragmentFromString(Config.User.IRI)}#key-${session.kid}` };
+}
+
+// Publishes the Ed25519 assertion key to the WebID as a Multikey verification method others can resolve
+export async function publishDataIntegrityKey() {
+  const session = sessions[DATA_INTEGRITY];
+  if (!Config.Session?.isActive || !Config.User?.IRI || !session.publicKey) return null;
+  const webid = Config.User.IRI;
+  const profileDoc = stripFragmentFromString(webid);
+  const keyIRI = `${profileDoc}#key-${session.kid}`;
+  const published = Config.User.Graph?.out(Config.ns.sec.assertionMethod).values || [];
+  if (published.includes(keyIRI)) return null;
+  const multibase = await ed25519PublicKeyToMultibase(session.publicKey);
+  const insert = `<${webid}> <${Config.ns.sec.assertionMethod.value}> <${keyIRI}> .
+<${keyIRI}> a <https://w3id.org/security#Multikey> ;
+  <${Config.ns.sec.controller.value}> <${webid}> ;
+  <${Config.ns.sec.publicKeyMultibase.value}> "${multibase}" .`;
+  const result = await patchResourceWithAcceptPatch(profileDoc, [{ insert }]);
+  await refreshUserProfileGraph();
+  return result;
+}
+
+// Resolves an agent's Ed25519 assertion key (Multikey or JWK) for verifying their Data Integrity proofs
+export async function getAgentAssertionKey(agentIRI, verificationMethod) {
+  try {
+    const { graph } = await getResourceGraph(stripFragmentFromString(agentIRI));
+    if (!graph?.node) return null;
+    let keyIRIs = graph.node(rdf.namedNode(agentIRI)).out(Config.ns.sec.assertionMethod).values;
+    // With several assertion methods (e.g. RSA nanopub + Ed25519 DI), pick the one the proof names
+    if (verificationMethod && keyIRIs.includes(verificationMethod)) keyIRIs = [verificationMethod];
+    for (const keyIRI of keyIRIs) {
+      const node = graph.node(rdf.namedNode(keyIRI));
+      const jwkValue = node.out(Config.ns.sec.publicKeyJwk).values[0];
+      let jwk = null;
+      if (jwkValue) { try { jwk = JSON.parse(jwkValue); } catch {} }
+      else { jwk = multikeyToJWK(node.out(Config.ns.sec.publicKeyMultibase).values[0]); }
+      if (!jwk) continue;
+      return { iri: keyIRI, jwk, controller: node.out(Config.ns.sec.controller).values[0], key: await importPublicKeyJWK(jwk) };
+    }
+  } catch (e) {
+    console.warn('dokieli: could not read assertion key from ' + agentIRI, e);
   }
   return null;
 }
@@ -626,8 +696,7 @@ async function unpublishKey(iri) {
   if (!triples.length) return;
 
   await patchResourceWithAcceptPatch(profileDoc, [{ delete: triples.join('\n') }]);
-  const fresh = await getResourceGraph(profileDoc, { 'Accept': 'text/turtle', 'Cache-Control': 'no-cache' }, { noCache: true });
-  if (fresh.graph) Config.User.Graph = fresh.graph.node(subject);
+  await refreshUserProfileGraph();
 }
 
 export async function removeKey({ kid, iri, stored }) {

@@ -46,10 +46,18 @@ export async function generateSigningKeypair() {
   return { publicKey, privateKey, kid };
 }
 
+// Ed25519 for Data Integrity (eddsa-rdfc-2022) assertions; separate from the RSA nanopub key
+export async function generateEd25519Keypair() {
+  const { publicKey, privateKey } = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', publicKey);
+  const kid = await calculateJwkThumbprint(jwk);
+  return { publicKey, privateKey, kid };
+}
+
 // use is not a thumbprint member, so kid is unaffected
 export async function exportPublicKeyJWK(publicKey, kid) {
   const jwk = await crypto.subtle.exportKey('jwk', publicKey);
-  const use = jwk.kty === 'RSA' ? 'sig' : 'enc';
+  const use = (jwk.kty === 'RSA' || jwk.kty === 'OKP') ? 'sig' : 'enc';
   return kid ? { ...jwk, use, kid } : { ...jwk, use };
 }
 
@@ -59,19 +67,19 @@ export async function exportPrivateKeyJWK(privateKey, kid) {
 }
 
 function algorithmFor(jwk) {
-  return jwk?.kty === 'RSA'
-    ? { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }
-    : { name: 'ECDH', namedCurve: CURVE };
+  if (jwk?.kty === 'RSA') return { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+  if (jwk?.kty === 'OKP') return { name: 'Ed25519' };
+  return { name: 'ECDH', namedCurve: CURVE };
 }
 
 export async function importPublicKeyJWK(jwk) {
-  const usages = jwk?.kty === 'RSA' ? ['verify'] : [];
+  const usages = (jwk?.kty === 'RSA' || jwk?.kty === 'OKP') ? ['verify'] : [];
   return crypto.subtle.importKey('jwk', jwk, algorithmFor(jwk), true, usages);
 }
 
 // Signing keys are extractable because nanopub-js takes the key as base64
 export async function importPrivateKeyJWK(jwk, extractable = false) {
-  const usages = jwk?.kty === 'RSA' ? ['sign'] : ['deriveBits'];
+  const usages = (jwk?.kty === 'RSA' || jwk?.kty === 'OKP') ? ['sign'] : ['deriveBits'];
   return crypto.subtle.importKey('jwk', jwk, algorithmFor(jwk), extractable, usages);
 }
 
@@ -197,6 +205,37 @@ function base58btcDecode(str) {
   return new Uint8Array(bytes);
 }
 
+function base58btcEncode(bytes) {
+  let value = 0n;
+  for (const b of bytes) value = (value << 8n) | BigInt(b);
+  let out = '';
+  while (value > 0n) {
+    out = BASE58_ALPHABET[Number(value % 58n)] + out;
+    value /= 58n;
+  }
+  for (const b of bytes) {
+    if (b !== 0) break;
+    out = '1' + out;
+  }
+  return out;
+}
+
+// Multikey (multibase base58btc) for an Ed25519 public key: multicodec ed25519-pub (0xed01) + 32 raw bytes
+export async function ed25519PublicKeyToMultibase(publicKey) {
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', publicKey));
+  return 'z' + base58btcEncode(new Uint8Array([0xed, 0x01, ...raw]));
+}
+
+// multibase base58btc, for a Data Integrity proofValue
+export function multibaseBase58Encode(bytes) {
+  return 'z' + base58btcEncode(bytes);
+}
+
+export function multibaseBase58Decode(str) {
+  if (typeof str !== 'string' || !str.startsWith('z')) throw new Error('Unsupported multibase prefix');
+  return base58btcDecode(str.slice(1));
+}
+
 const P256_P = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
 const P256_B = BigInt('0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b');
 
@@ -241,7 +280,7 @@ function decompressP256(compressed) {
   return { x, y: (y & 1n) === yParity ? y : P256_P - y };
 }
 
-// Returns null for encodings or curves other than multicodec p256-pub; dokieli only encrypts to P-256
+// Decodes a multibase base58btc Multikey to a JWK: Ed25519 (0xed01) or p256-pub (0x8024); null otherwise
 export function multikeyToJWK(multibase) {
   if (typeof multibase !== 'string' || !multibase.startsWith('z')) return null;
   let data;
@@ -250,25 +289,36 @@ export function multikeyToJWK(multibase) {
   } catch {
     return null;
   }
-  if (data.length < 2 || data[0] !== 0x80 || data[1] !== 0x24) return null;
-  const key = data.subarray(2);
-  let x, y;
-  if (key.length === 33 && (key[0] === 2 || key[0] === 3)) {
-    const point = decompressP256(key);
-    if (!point) return null;
-    ({ x, y } = point);
-  } else if (key.length === 65 && key[0] === 4) {
-    x = bytesToBigInt(key.subarray(1, 33));
-    y = bytesToBigInt(key.subarray(33));
-  } else {
-    return null;
+  if (data.length < 2) return null;
+
+  if (data[0] === 0xed && data[1] === 0x01) {
+    const key = data.subarray(2);
+    if (key.length !== 32) return null;
+    return { kty: 'OKP', crv: 'Ed25519', x: bytesToBase64url(key) };
   }
-  return {
-    kty: 'EC',
-    crv: CURVE,
-    x: bytesToBase64url(bigIntTo32Bytes(x)),
-    y: bytesToBase64url(bigIntTo32Bytes(y))
-  };
+
+  if (data[0] === 0x80 && data[1] === 0x24) {
+    const key = data.subarray(2);
+    let x, y;
+    if (key.length === 33 && (key[0] === 2 || key[0] === 3)) {
+      const point = decompressP256(key);
+      if (!point) return null;
+      ({ x, y } = point);
+    } else if (key.length === 65 && key[0] === 4) {
+      x = bytesToBigInt(key.subarray(1, 33));
+      y = bytesToBigInt(key.subarray(33));
+    } else {
+      return null;
+    }
+    return {
+      kty: 'EC',
+      crv: CURVE,
+      x: bytesToBase64url(bigIntTo32Bytes(x)),
+      y: bytesToBase64url(bigIntTo32Bytes(y))
+    };
+  }
+
+  return null;
 }
 
 export function getJWEKids(jwe) {

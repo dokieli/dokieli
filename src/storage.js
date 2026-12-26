@@ -367,7 +367,8 @@ export async function getDeviceStorageDocuments() {
 // Encrypted at rest whatever the key is for; keyAgreement keeps its original slot so existing devices still find their key
 const KEYSTORE_KEYS = {
   keyAgreement: 'DO.Config.E2EE.Keystore',
-  assertion: 'DO.Config.Signing.Keystore'
+  assertion: 'DO.Config.Signing.Keystore',
+  dataIntegrity: 'DO.Config.DataIntegrity.Keystore'
 };
 
 export function getEncryptedKeystore(purpose = 'keyAgreement') {

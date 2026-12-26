@@ -81,6 +81,12 @@ export default {
         KeyId: null,
         KeystoreURL: null,
         StorageSyncFailed: false
+      },
+      DataIntegrity: {
+        Enabled: false,
+        KeyId: null,
+        KeystoreURL: null,
+        StorageSyncFailed: false
       }
     },
     UI: {

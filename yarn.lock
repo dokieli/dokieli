@@ -319,6 +319,78 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@digitalbazaar/credentials-context@npm:^3.2.0":
+  version: 3.2.0
+  resolution: "@digitalbazaar/credentials-context@npm:3.2.0"
+  checksum: 10c0/65a3a6964d5d418eb4279b02d661896832105e21e28f447333870c9469513a6038793b50809636caca6c60477a1c411ee4bae9ef9add33aa6a8827c9a55b9148
+  languageName: node
+  linkType: hard
+
+"@digitalbazaar/data-integrity@npm:^2.5.0":
+  version: 2.5.0
+  resolution: "@digitalbazaar/data-integrity@npm:2.5.0"
+  dependencies:
+    base58-universal: "npm:^2.0.0"
+    base64url-universal: "npm:^2.0.0"
+    jsonld-signatures: "npm:^11.3.0"
+  checksum: 10c0/0080cbbd5425ef83e0ca3855fb8bc18f6d382a5f2aebba9a1dc7003dc6e066d2fd1ad95737f6ea36c3c8c2f696330316991aabb46d518420220487b8444086f5
+  languageName: node
+  linkType: hard
+
+"@digitalbazaar/did-io@npm:^2.0.0, @digitalbazaar/did-io@npm:^2.1.0":
+  version: 2.2.0
+  resolution: "@digitalbazaar/did-io@npm:2.2.0"
+  dependencies:
+    "@digitalbazaar/lru-memoize": "npm:^4.0.0"
+  checksum: 10c0/bcca2465bcd680636df6b68e57c80c55b1694fd854331472bb3f0ea025073e1ec1c79aa00eb3d585bef8da4a0cb7a23cb77ccaa17574f678d6a790121ab4fce1
+  languageName: node
+  linkType: hard
+
+"@digitalbazaar/did-method-key@npm:^5.3.0":
+  version: 5.3.0
+  resolution: "@digitalbazaar/did-method-key@npm:5.3.0"
+  dependencies:
+    "@digitalbazaar/did-io": "npm:^2.0.0"
+    "@digitalbazaar/ed25519-multikey": "npm:^1.3.1"
+    "@digitalbazaar/x25519-key-agreement-key-2020": "npm:^3.0.0"
+  checksum: 10c0/cd9b706045bcd3db341341f6cbb422037f353a5ccfeb180e101b4fc3182ed7819d3d595dd722a112f59beb258ccf59524e31780d2559d49b5595ec2a88173be4
+  languageName: node
+  linkType: hard
+
+"@digitalbazaar/ed25519-multikey@npm:^1.0.0, @digitalbazaar/ed25519-multikey@npm:^1.3.1":
+  version: 1.3.1
+  resolution: "@digitalbazaar/ed25519-multikey@npm:1.3.1"
+  dependencies:
+    "@noble/ed25519": "npm:^1.6.0"
+    base58-universal: "npm:^2.0.0"
+    base64url-universal: "npm:^2.0.0"
+  checksum: 10c0/64ba121d5210c40f07794a033c0a1c2d5d37af0ffd253efa67fff64be3ee7ceeb5ed640ecd833bd98fac2d72e87a7848f37d7a802448d0b426f39ac7739fdd17
+  languageName: node
+  linkType: hard
+
+"@digitalbazaar/ed25519-verification-key-2020@npm:^4.2.0":
+  version: 4.2.0
+  resolution: "@digitalbazaar/ed25519-verification-key-2020@npm:4.2.0"
+  dependencies:
+    "@noble/ed25519": "npm:^1.6.0"
+    base58-universal: "npm:^2.0.0"
+    base64url-universal: "npm:^2.0.0"
+    crypto-ld: "npm:^7.0.0"
+  checksum: 10c0/386b4be965e10b0253c5fd620c4e386c2f57587937c9215ed0127c3f42016d32e99844cc5eabbddc41642ade31760539e67e97d69cfdb0df6b3beb58737b9a01
+  languageName: node
+  linkType: hard
+
+"@digitalbazaar/eddsa-rdfc-2022-cryptosuite@npm:^1.3.0":
+  version: 1.3.0
+  resolution: "@digitalbazaar/eddsa-rdfc-2022-cryptosuite@npm:1.3.0"
+  dependencies:
+    "@digitalbazaar/ed25519-multikey": "npm:^1.0.0"
+    jsonld: "npm:^9.0.0"
+    rdf-canonize: "npm:^5.0.0"
+  checksum: 10c0/c97007f41b7182f69549105be9d6a7a947cfc2f331fcf19b3b7b2a994872d045762b3c6ac04c4189b24a45800899c1780056a1f2f5fe6e93c459a6f3f8d7199d
+  languageName: node
+  linkType: hard
+
 "@digitalbazaar/http-client@npm:^4.2.0":
   version: 4.3.0
   resolution: "@digitalbazaar/http-client@npm:4.3.0"
@@ -326,6 +398,58 @@ __metadata:
     ky: "npm:^1.14.2"
     undici: "npm:^6.23.0"
   checksum: 10c0/97bcba6774a80b8f5a311ab1465ac94934ae01c2a985fd7d68af0d033cf1623ec4912a28bd98ffbae52e82f238291ebfff2f5ecd33d4cda9f1e0b660e9040bb5
+  languageName: node
+  linkType: hard
+
+"@digitalbazaar/lru-memoize@npm:^4.0.0":
+  version: 4.0.0
+  resolution: "@digitalbazaar/lru-memoize@npm:4.0.0"
+  dependencies:
+    lru-cache: "npm:^11.1.0"
+  checksum: 10c0/399237a0b3de8ddcd77d04e863235efe5f28db8f592d5495e733f371e855486511bb1c493d23e2a9096c8a2f5f5b2f353aa0abac1975b010f999c41aea961e2c
+  languageName: node
+  linkType: hard
+
+"@digitalbazaar/multikey-context@npm:^2.0.1":
+  version: 2.0.1
+  resolution: "@digitalbazaar/multikey-context@npm:2.0.1"
+  checksum: 10c0/6c99874f3a291b4e6e0a3e7feba8a960ecbbf2af8bfa9f71754425fb354720f39de712d330c51393823c37ad5687615b55806e5e3c6ff28e8fd7a01b24e90ee2
+  languageName: node
+  linkType: hard
+
+"@digitalbazaar/security-context@npm:^1.0.0":
+  version: 1.0.1
+  resolution: "@digitalbazaar/security-context@npm:1.0.1"
+  checksum: 10c0/6d1444002958454be5dd70cc6ba4d0df952f90162756d6320d88501ff44fc7d48dcb2aa3452b77e8941a9da4e4c7d050d3510827db93637ff469b92391c63324
+  languageName: node
+  linkType: hard
+
+"@digitalbazaar/security-document-loader@npm:^3.2.0":
+  version: 3.2.0
+  resolution: "@digitalbazaar/security-document-loader@npm:3.2.0"
+  dependencies:
+    "@digitalbazaar/credentials-context": "npm:^3.2.0"
+    "@digitalbazaar/did-io": "npm:^2.1.0"
+    "@digitalbazaar/did-method-key": "npm:^5.3.0"
+    "@digitalbazaar/ed25519-verification-key-2020": "npm:^4.2.0"
+    did-context: "npm:^3.1.1"
+    ed25519-signature-2020-context: "npm:^1.1.0"
+    jsonld-document-loader: "npm:^2.3.0"
+    veres-one-context: "npm:^12.0.0"
+    x25519-key-agreement-2020-context: "npm:^1.0.0"
+  checksum: 10c0/960b13d810b65a642f377be5c4e741a23654cebb19e1eb9bab50f334d321e9b21a31798d2459d3e4f15d8f310a1c5a8e2712fa47003ca8e19a7776e51f0288a1
+  languageName: node
+  linkType: hard
+
+"@digitalbazaar/x25519-key-agreement-key-2020@npm:^3.0.0":
+  version: 3.0.1
+  resolution: "@digitalbazaar/x25519-key-agreement-key-2020@npm:3.0.1"
+  dependencies:
+    "@noble/ed25519": "npm:^1.6.0"
+    base58-universal: "npm:^2.0.0"
+    crypto-ld: "npm:^7.0.0"
+    tweetnacl: "npm:^1.0.3"
+  checksum: 10c0/a5094ef5bd26913347b3eabe7b72175e372cc6f10886bd9c38037fd2555a10d2d9acaccf4a61dfae70e83bd15e6d4cd34680fe4991d2fc7c2404204d2ee12c0d
   languageName: node
   linkType: hard
 
@@ -634,6 +758,13 @@ __metadata:
     "@traqula/parser-sparql-1-1": "npm:^1.2.1"
     n3: "npm:^2.0.0"
   checksum: 10c0/4a68c167caf3b264dd1fec51778f9b4968e4051d326892f1a5e9c90b07c86dcf14bd23ac1af8f6938c016e5be18d9ec10917f18306c97c3babc903ed1ac0db32
+  languageName: node
+  linkType: hard
+
+"@noble/ed25519@npm:^1.6.0":
+  version: 1.7.5
+  resolution: "@noble/ed25519@npm:1.7.5"
+  checksum: 10c0/9ebcdf47e1cc986f270a82725ed4fdad1922fd63cca77f6bc0ba9575685db9cd73d45e66325fb62cc1d8a398010e953331b904961c1e9f18d170eebae783d5cb
   languageName: node
   linkType: hard
 
@@ -1757,10 +1888,33 @@ __metadata:
   languageName: node
   linkType: hard
 
+"base58-universal@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "base58-universal@npm:2.0.0"
+  checksum: 10c0/f21fd50904e1f2d083832e39269058ffbd95592ad27fc2acc53ad3d9d7eacfa82c4e655181e0fd8a817619f4c925a42baca877276dd73e755d30f52def748ab6
+  languageName: node
+  linkType: hard
+
 "base64-js@npm:^1.3.1":
   version: 1.5.1
   resolution: "base64-js@npm:1.5.1"
   checksum: 10c0/f23823513b63173a001030fae4f2dabe283b99a9d324ade3ad3d148e218134676f1ee8568c877cd79ec1c53158dcf2d2ba527a97c606618928ba99dd930102bf
+  languageName: node
+  linkType: hard
+
+"base64url-universal@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "base64url-universal@npm:2.0.0"
+  dependencies:
+    base64url: "npm:^3.0.1"
+  checksum: 10c0/6143326c1b5011d987d410a7451fcacad33af9282f9e7d06a21e1d4d7ed9d884e6c09a8f0d178f6c9ef3b11f8cda10ece4c84768e43dc9cb4dc47d1b5056de40
+  languageName: node
+  linkType: hard
+
+"base64url@npm:^3.0.1":
+  version: 3.0.1
+  resolution: "base64url@npm:3.0.1"
+  checksum: 10c0/5ca9d6064e9440a2a45749558dddd2549ca439a305793d4f14a900b7256b5f4438ef1b7a494e1addc66ced5d20f5c010716d353ed267e4b769e6c78074991241
   languageName: node
   linkType: hard
 
@@ -2014,6 +2168,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"crypto-ld@npm:^7.0.0":
+  version: 7.0.0
+  resolution: "crypto-ld@npm:7.0.0"
+  checksum: 10c0/67fac3bf5c52d71e02ae436a305f223376746cb43d2aa6550764d2885e15e8802267c8fd6a451c4255b90b58eeab1c036b6ee6e88f21425620a3d5ecc8b36d92
+  languageName: node
+  linkType: hard
+
 "cssstyle@npm:^4.2.1":
   version: 4.6.0
   resolution: "cssstyle@npm:4.6.0"
@@ -2149,6 +2310,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"did-context@npm:^3.1.1":
+  version: 3.1.1
+  resolution: "did-context@npm:3.1.1"
+  checksum: 10c0/98401fbcb5cc6af31d429db13cd2ab3ea763d07f2bbad1155d0dac1c65db5ca33b1c14dbbf84ec0bc54d71b39a133898d8a25dcef0ee308ca93d8ccf4bff6e4e
+  languageName: node
+  linkType: hard
+
 "diff@npm:^8.0.3":
   version: 8.0.4
   resolution: "diff@npm:8.0.4"
@@ -2161,6 +2329,11 @@ __metadata:
   resolution: "dokieli@workspace:."
   dependencies:
     "@axe-core/playwright": "npm:^4.9.1"
+    "@digitalbazaar/data-integrity": "npm:^2.5.0"
+    "@digitalbazaar/ed25519-multikey": "npm:^1.3.1"
+    "@digitalbazaar/eddsa-rdfc-2022-cryptosuite": "npm:^1.3.0"
+    "@digitalbazaar/multikey-context": "npm:^2.0.1"
+    "@digitalbazaar/security-document-loader": "npm:^3.2.0"
     "@dokieli/notifications": "npm:^1.0.1"
     "@dokieli/web-access-control": "npm:^1.0.0"
     "@dokieli/web-annotation": "npm:^1.2.1"
@@ -2189,6 +2362,7 @@ __metadata:
     idb-keyval: "npm:^6.2.2"
     jest-environment-jsdom: "npm:^30.2.0"
     jose: "npm:^5.10.0"
+    jsonld-signatures: "npm:^11.6.0"
     leaflet: "npm:^1.9.4"
     leaflet-gpx: "npm:^2.2.0"
     micromark: "npm:^4.0.0"
@@ -2299,6 +2473,13 @@ __metadata:
   version: 2.0.0
   resolution: "duplex-to@npm:2.0.0"
   checksum: 10c0/dd6ba882d8e9ac9dd5f8c182c42574a24bf7005f6c200c1dc70ea41e09b3f1c9c9e37ad3b8c91d335698d4266e72d91040e8e94f2daf95f73c4e7ae959ca56d2
+  languageName: node
+  linkType: hard
+
+"ed25519-signature-2020-context@npm:^1.1.0":
+  version: 1.1.0
+  resolution: "ed25519-signature-2020-context@npm:1.1.0"
+  checksum: 10c0/7e5fba0ad8c1979412c45439654c0e1ac05372305760ad7c53e6b8d9a8106ed2f109e57ef19a7f0b23ea0efd69fee9c045d38280d18be11ef3dd68a433e55c46
   languageName: node
   linkType: hard
 
@@ -3445,6 +3626,25 @@ __metadata:
   bin:
     jsonld-context-parse: bin/jsonld-context-parse.js
   checksum: 10c0/e838ba2770dc365c1bf65a87a5e9468f8e40c9253ec3dd866e5e56af2ca85987a13f87820dc4ea3d414833dde8882ce819eefb7f236c5f615e0026186cf9c077
+  languageName: node
+  linkType: hard
+
+"jsonld-document-loader@npm:^2.3.0":
+  version: 2.3.0
+  resolution: "jsonld-document-loader@npm:2.3.0"
+  checksum: 10c0/2c21bbb345a8300183e54f0fff6a8a1724565d0f653f9b2f04f3a948dd8c141121061f677089c4c74266a7f6e823529f647614370d43ff37d6946d8878a7716d
+  languageName: node
+  linkType: hard
+
+"jsonld-signatures@npm:^11.3.0, jsonld-signatures@npm:^11.6.0":
+  version: 11.6.0
+  resolution: "jsonld-signatures@npm:11.6.0"
+  dependencies:
+    "@digitalbazaar/security-context": "npm:^1.0.0"
+    jsonld: "npm:^9.0.0"
+    rdf-canonize: "npm:^5.0.0"
+    serialize-error: "npm:^8.1.0"
+  checksum: 10c0/f82a7fb2e8695c324704e6d3f0a758b20c2193b5ceac0cacbd53f99fc9b98ce81b62cf5673b281a041e4c8ab6b5acd9808ab381f0ce837f6cf1b41d805f5fea1
   languageName: node
   linkType: hard
 
@@ -4977,6 +5177,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"serialize-error@npm:^8.1.0":
+  version: 8.1.0
+  resolution: "serialize-error@npm:8.1.0"
+  dependencies:
+    type-fest: "npm:^0.20.2"
+  checksum: 10c0/8cfd89f43ca93e283c5f1d16178a536bdfac9bc6029f4a9df988610cc399bc4f2478d1f10ce40b9dff66b863a5158a19b438fbec929045c96d92174f6bca1e88
+  languageName: node
+  linkType: hard
+
 "set-function-length@npm:^1.2.2":
   version: 1.2.2
   resolution: "set-function-length@npm:1.2.2"
@@ -5338,6 +5547,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"tweetnacl@npm:^1.0.3":
+  version: 1.0.3
+  resolution: "tweetnacl@npm:1.0.3"
+  checksum: 10c0/069d9df51e8ad4a89fbe6f9806c68e06c65be3c7d42f0701cc43dba5f0d6064686b238bbff206c5addef8854e3ce00c643bff59432ea2f2c639feab0ee1a93f9
+  languageName: node
+  linkType: hard
+
 "type-check@npm:^0.4.0, type-check@npm:~0.4.0":
   version: 0.4.0
   resolution: "type-check@npm:0.4.0"
@@ -5351,6 +5567,13 @@ __metadata:
   version: 4.0.8
   resolution: "type-detect@npm:4.0.8"
   checksum: 10c0/8fb9a51d3f365a7de84ab7f73b653534b61b622aa6800aecdb0f1095a4a646d3f5eb295322127b6573db7982afcd40ab492d038cf825a42093a58b1e1353e0bd
+  languageName: node
+  linkType: hard
+
+"type-fest@npm:^0.20.2":
+  version: 0.20.2
+  resolution: "type-fest@npm:0.20.2"
+  checksum: 10c0/dea9df45ea1f0aaa4e2d3bed3f9a0bfe9e5b2592bddb92eb1bf06e50bcf98dbb78189668cd8bc31a0511d3fc25539b4cd5c704497e53e93e2d40ca764b10bfc3
   languageName: node
   linkType: hard
 
@@ -5416,6 +5639,13 @@ __metadata:
   version: 1.0.1
   resolution: "validate-iri@npm:1.0.1"
   checksum: 10c0/844d2ee6775ddc452f4dad60e670be25c22a71cc5f1cf207305079141ec8201719e6de4226f870ca1dd5734cac62239959f757f69f4444980de2701c6d9a0c48
+  languageName: node
+  linkType: hard
+
+"veres-one-context@npm:^12.0.0":
+  version: 12.0.0
+  resolution: "veres-one-context@npm:12.0.0"
+  checksum: 10c0/5244f74bca0351611674cfc2226e749bdd3977ab1d3cfc7ece05c1d7e0ced81b1adf9181bc253f9eff04484bd9b3674b3552000b0784684c0a726fac88a7be8f
   languageName: node
   linkType: hard
 
@@ -5756,6 +5986,13 @@ __metadata:
     utf-8-validate:
       optional: true
   checksum: 10c0/7b28dc2863ea0e2cece68d142a3eee90361021b73f750431e6d8076bb7dede5fdfdb75b3d29534b62f411261147b76b1bc80fb5cc63ab0aabd467280e85b22e0
+  languageName: node
+  linkType: hard
+
+"x25519-key-agreement-2020-context@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "x25519-key-agreement-2020-context@npm:1.0.0"
+  checksum: 10c0/29d7bdb9678c45945d5d3576de5c1a6fc18109109732a6eb88c9c429f14178a8ae830defe988d868293aa8aaeb5cde02ba16edba4e24df8590952436c1995538
   languageName: node
   linkType: hard
 
