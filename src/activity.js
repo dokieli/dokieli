@@ -448,15 +448,25 @@ const DATA_INTEGRITY_CONTEXT = 'https://w3id.org/security/data-integrity/v2';
 
 // Verifies a notification's Data Integrity proof against the sender's published assertion key. For the future inbox badge.
 export async function verifyNotification(jsonld) {
-  const proof = Array.isArray(jsonld?.proof) ? jsonld.proof[0] : jsonld?.proof;
+  const proof = jsonld?.proof;
   if (!proof) return { verified: false, reason: 'no-proof' };
+  // A proof set or chain needs every member checked; rejecting beats overstating
+  if (Array.isArray(proof)) return { verified: false, reason: 'unsupported-proof-set' };
+  if (typeof proof.verificationMethod !== 'string' || !proof.verificationMethod) return { verified: false, reason: 'no-verification-method' };
   const actor = (typeof jsonld.actor === 'object' ? jsonld.actor?.id : jsonld.actor);
   const material = actor ? await getAgentAssertionKey(actor, proof.verificationMethod) : null;
   if (!material) return { verified: false, reason: 'no-key' };
-  if (material.controller && actor && material.controller !== actor) {
+  // A key that names no controller cannot prove it belongs to the actor
+  if (material.controller !== actor) {
     return { verified: false, reason: 'controller-mismatch', signer: actor };
   }
-  const result = await verifyProof(jsonld, { publicKey: material.key, documentLoader: jsonldDocumentLoader });
+  let result;
+  try {
+    result = await verifyProof(jsonld, { publicKey: material.key, documentLoader: jsonldDocumentLoader });
+  }
+  catch {
+    return { verified: false, reason: 'verification-error' };
+  }
   return { ...result, signer: result.verified ? actor : undefined };
 }
 
@@ -791,7 +801,14 @@ export async function ensureOutboxContainer() {
   catch (e) {
     if (![409, 412].includes(e?.status)) throw e;
   }
-  if (created) await setContainerACL(url, Config.User.IRI, false);
+  // Fail closed: without its own ACL the container inherits parent access, so undo the create
+  if (created) {
+    try { await setContainerACL(url, Config.User.IRI, false); }
+    catch (e) {
+      await Config.Storage.delete(url).catch(() => {});
+      throw e;
+    }
+  }
   await Config.Storage.patchWithConneg(stripFragmentFromString(Config.User.IRI), { insert: `<${Config.User.IRI}> <${ns.as.outbox.value}> <${url}> .\n` });
   Config.User.Outbox = [url];
   updateDeviceStorageProfile(Config.User);
@@ -816,7 +833,7 @@ function serializeProofToHTML(proof) {
     `</dl></dd>`;
 }
 
-// Renders a signed as:Create Note with the shared activity serializer, then adds the Data Integrity proof as triples that parse back to the same graph the JSON-LD signed
+// Renders a signed as:Create Note with the shared activity serializer, adding the proof as dt/dd rows. The parsed triples carry what was signed, though the proof lands in the default graph where the DI JSON-LD context uses a named graph.
 export function signedActivityToHTML(signed) {
   const object = signed.object || {};
   const proof = signed.proof || {};

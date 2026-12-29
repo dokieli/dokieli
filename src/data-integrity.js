@@ -87,13 +87,16 @@ export async function createProof(unsecuredDocument, options = {}) {
 
 export async function verifyProof(securedDocument, options = {}) {
   const { publicKey } = options;
-  const proof = Array.isArray(securedDocument.proof) ? securedDocument.proof[0] : securedDocument.proof;
+  const proof = securedDocument.proof;
 
   if (!proof) return { verified: false, reason: 'no-proof' };
+  // A proof set or chain needs every member checked; rejecting beats overstating
+  if (Array.isArray(proof)) return { verified: false, reason: 'unsupported-proof-set' };
   if (proof.type !== 'DataIntegrityProof') return { verified: false, reason: 'unsupported-proof-type' };
   const algorithm = VERIFY_ALGORITHMS[proof.cryptosuite];
   if (!algorithm) return { verified: false, reason: 'unsupported-cryptosuite' };
   if (proof.proofPurpose !== 'assertionMethod') return { verified: false, reason: 'unsupported-proof-purpose' };
+  if (typeof proof.verificationMethod !== 'string' || !proof.verificationMethod) return { verified: false, reason: 'no-verification-method' };
   if (!publicKey) return { verified: false, reason: 'no-key' };
 
   const { proofValue, '@context': _pc, ...proofOptions } = proof;
@@ -110,7 +113,13 @@ export async function verifyProof(securedDocument, options = {}) {
   const data = await hashData(unsecured, proofConfig, options);
 
   const verifyAlgorithm = algorithm === 'ECDSA' ? { name: 'ECDSA', hash: 'SHA-256' } : 'Ed25519';
-  const verified = await crypto.subtle.verify(verifyAlgorithm, publicKey, signature, data);
+  let verified = false;
+  try {
+    verified = await crypto.subtle.verify(verifyAlgorithm, publicKey, signature, data);
+  }
+  catch {
+    return { verified: false, reason: 'key-mismatch', cryptosuite: proof.cryptosuite, verificationMethod: proof.verificationMethod };
+  }
   return {
     verified,
     reason: verified ? undefined : 'signature-mismatch',

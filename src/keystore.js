@@ -459,7 +459,7 @@ export async function publishDataIntegrityKey() {
   const insert = `<${webid}> <${Config.ns.sec.assertionMethod.value}> <${keyIRI}> .
 <${keyIRI}> a <https://w3id.org/security#Multikey> ;
   <${Config.ns.sec.controller.value}> <${webid}> ;
-  <${Config.ns.sec.publicKeyMultibase.value}> "${multibase}" .`;
+  <${Config.ns.sec.publicKeyMultibase.value}> "${multibase}"^^<${Config.ns.sec.multibase.value}> .`;
   const result = await patchResourceWithAcceptPatch(profileDoc, [{ insert }]);
   await refreshUserProfileGraph();
   return result;
@@ -471,8 +471,8 @@ export async function getAgentAssertionKey(agentIRI, verificationMethod) {
     const { graph } = await getResourceGraph(stripFragmentFromString(agentIRI));
     if (!graph?.node) return null;
     let keyIRIs = graph.node(rdf.namedNode(agentIRI)).out(Config.ns.sec.assertionMethod).values;
-    // With several assertion methods (e.g. RSA nanopub + Ed25519 DI), pick the one the proof names
-    if (verificationMethod && keyIRIs.includes(verificationMethod)) keyIRIs = [verificationMethod];
+    // The proof names its key; only a key the profile lists for assertion may verify it
+    if (verificationMethod) keyIRIs = keyIRIs.includes(verificationMethod) ? [verificationMethod] : [];
     for (const keyIRI of keyIRIs) {
       const node = graph.node(rdf.namedNode(keyIRI));
       const jwkValue = node.out(Config.ns.sec.publicKeyJwk).values[0];

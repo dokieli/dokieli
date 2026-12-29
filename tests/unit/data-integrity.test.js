@@ -105,6 +105,37 @@ describe('data-integrity', () => {
     expect(result.reason).toBe('unsupported-proof-purpose');
   });
 
+  test('rejects a proof set rather than overstate what was checked', async () => {
+    const signed = await createProof(notification(), { privateKey: kp.privateKey, verificationMethod: VM, created: CREATED });
+    signed.proof = [signed.proof];
+    const result = await verifyProof(signed, { publicKey: kp.publicKey });
+    expect(result.verified).toBe(false);
+    expect(result.reason).toBe('unsupported-proof-set');
+  });
+
+  test('rejects a proof that names no verification method', async () => {
+    const signed = await createProof(notification(), { privateKey: kp.privateKey, verificationMethod: VM, created: CREATED });
+    delete signed.proof.verificationMethod;
+    const result = await verifyProof(signed, { publicKey: kp.publicKey });
+    expect(result.verified).toBe(false);
+    expect(result.reason).toBe('no-verification-method');
+  });
+
+  // Ed25519 is deterministic: same bytes signed, same proofValue
+  test('signs over the document without any embedded proof', async () => {
+    const base = await createProof(notification(), { privateKey: kp.privateKey, verificationMethod: VM, created: CREATED });
+    const resigned = await createProof(base, { privateKey: kp.privateKey, verificationMethod: VM, created: CREATED });
+    expect(resigned.proof.proofValue).toBe(base.proof.proofValue);
+  });
+
+  test('returns verified false, not an exception, when the key cannot run the algorithm', async () => {
+    const signed = await createProof(notification(), { privateKey: kp.privateKey, verificationMethod: VM, created: CREATED });
+    const rsa = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+    const result = await verifyProof(signed, { publicKey: rsa.publicKey });
+    expect(result.verified).toBe(false);
+    expect(result.reason).toBe('key-mismatch');
+  });
+
   test('verifies an ecdsa-rdfc-2019 (P-256) proof', async () => {
     const ec = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
     const signed = await createProof(notification(), { privateKey: ec.privateKey, verificationMethod: 'https://alice.example/card#p256', created: CREATED });
