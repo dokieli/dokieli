@@ -76,6 +76,19 @@ export function tokenizeHTML(root) {
   return tokens;
 }
 
+// XXX: Remove new lines which were added after DOM ready
+// .replace(/\n+$/, '')
+//FIXME: This section needs a lot of testing. If/when domToString is replaced with XML serializer and DOM sanitizer, this section can be removed.
+export function serializeTextNodeValue(value, escapeAngleBrackets = true) {
+  let nl = value?.replace(/&/g, '&amp;');
+  nl = nl.replace(/\u00A0/g, ' ');
+  if (escapeAngleBrackets) {
+    nl = nl.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  //Clean double escaped entities, e.g., &amp;amp; -> &amp;, &amp;lt; -> &lt;
+  return fixDoubleEscapedEntities(nl);
+}
+
 export function formatHTML(node, options, noEsc = [false], indentLevel = 0, nextNodeShouldStartOnNewLine = false) {
   // console.trace();
   // console.log(node.outerHTML)
@@ -151,31 +164,12 @@ export function formatHTML(node, options, noEsc = [false], indentLevel = 0, next
       out += (ename == 'html') ? '\n' : ''
     }
   } else if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
-    let nl = node.nodeValue;
+    //Skip style blocks and allowed data blocks. But do we really want this?
+    const skipAngleEscape = noEsc.includes(true) &&
+      ((node.parentNode && node.parentNode.nodeName.toLowerCase() === 'style') ||
+        (node.parentNode && node.parentNode.nodeName.toLowerCase() === 'script' && node.parentNode.getAttribute('type') && options.allowedDataBlockTypes.includes(node.parentNode.getAttribute('type').trim())));
 
-    // XXX: Remove new lines which were added after DOM ready
-    // .replace(/\n+$/, '')
-
-    //FIXME: This section needs a lot of testing. If/when domToString is replaced with XML serializer and DOM sanitizer, this section can be removed.
-
-    nl = nl?.replace(/&/g, '&amp;');
-    //This space between / / is un-HTML encoded non-breaking space (&nbsp;)
-    nl = nl.replace(/ /g, ' ');
-
-    if (noEsc.includes(true)) {
-      //Skip style blocks. But do we really want this?
-      if (!(node.parentNode && node.parentNode.nodeName.toLowerCase() === 'style') &&
-        //Skip data blocks
-        !(node.parentNode && node.parentNode.nodeName.toLowerCase() === 'script' && node.parentNode.getAttribute('type') && options.allowedDataBlockTypes.includes(node.parentNode.getAttribute('type').trim()))) {
-        nl = nl.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      }
-    }
-    else { //node is not a child text node of style, script, pre, code, or samp, e.g. catches `<p> < > </p>`.
-      nl = nl.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    }
-    //Clean double escaped entities, e.g., &amp;amp; -> &amp;, &amp;lt; -> &lt;
-    nl = fixDoubleEscapedEntities(nl);
-    out += nl;
+    out += serializeTextNodeValue(node.nodeValue, !skipAngleEscape);
   }
   else {
     console.warn('Warning; Cannot handle serialising nodes of type: ' + node.nodeType);

@@ -26,7 +26,7 @@ import { activityTypeToken, createNotification, discoverInbox, getAcceptPost, ge
 import { storageFetch } from './storage/backend.js';
 import Config from './config.js';
 import { domSanitize, sanitizeInsertAdjacentHTML, htmlEncode } from './utils/sanitization.js';
-import { formatHTMLString } from './utils/normalization.js';
+import { formatHTMLString, normalizeTextContent } from './utils/normalization.js';
 import { generateAttributeId, uniqueArray, findPreviousDateTime, notifyIndexChanged, turtleString } from './util.js';
 import { fragmentFromString, getDocumentContentNode, selectArticleNode } from "./utils/html.js";
 import { getTextContentExcludingSups } from './editor/utils/annotation.js';
@@ -844,12 +844,14 @@ export async function postSignedMessage({ inbox, to, text }) {
   const outbox = await ensureOutboxContainer();
   if (!outbox) throw new Error('No outbox available to store the message');
   const url = forceTrailingSlash(outbox) + generateAttributeId();
+  // The same text normalisation every payload gets, applied before signing so the literal is identical in every representation
+  const content = normalizeTextContent(text);
   const doc = {
     '@context': ['https://www.w3.org/ns/activitystreams', { 'dcterms': 'http://purl.org/dc/terms/', 'rdf': 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', 'content': { '@id': 'https://www.w3.org/ns/activitystreams#content', '@type': 'rdf:HTML' } }, DATA_INTEGRITY_CONTEXT],
     'id': url,
     'type': 'Create',
     'actor': Config.User.IRI,
-    'object': { 'id': `${url}#note`, 'type': 'Note', 'content': text },
+    'object': { 'id': `${url}#note`, 'type': 'Note', 'content': content },
     'to': to,
     'published': new Date().toISOString()
   };

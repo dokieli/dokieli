@@ -21,7 +21,7 @@ import jsonld from 'jsonld';
 import { RdfaParser } from 'rdfa-streaming-parser';
 import { createProof } from '../../src/data-integrity.js';
 import { signedActivityToHTML } from '../../src/activity.js';
-import { formatHTMLString } from '../../src/utils/normalization.js';
+import { formatHTMLString, normalizeTextContent } from '../../src/utils/normalization.js';
 import { generateEd25519Keypair, multibaseBase58Decode } from '../../src/crypto.js';
 
 const SEC = 'https://w3id.org/security#';
@@ -173,5 +173,39 @@ describe('signedActivityToHTML', () => {
     ]);
     const verified = await crypto.subtle.verify('Ed25519', kp.publicKey, multibaseBase58Decode(proofValue), hashData);
     expect(verified).toBe(true);
+  });
+
+  // The postSignedMessage pipeline: normalise, sign, render, format. Both representations must carry the identical literal and verify.
+  const CORPUS = [
+    ['plain text', 'Hello world', 'Hello world'],
+    ['non breaking space', 'a\u00A0b', 'a b'],
+    ['literal entity text', 'x &amp; y', 'x & y'],
+    ['markup characters', '<b>x</b> & "quotes"', '<b>x</b> & "quotes"'],
+    ['multiple lines', 'line1\nline2', 'line1\nline2'],
+    ['unicode', 'café ✓ Ünïcode', 'café ✓ Ünïcode']
+  ];
+
+  test.each(CORPUS)('signed content ships identically in JSON-LD and HTML+RDFa: %s', async (_label, raw, expected) => {
+    const content = normalizeTextContent(raw);
+    expect(content).toBe(expected);
+    expect(normalizeTextContent(content)).toBe(content);
+
+    const signed = await createProof(unsignedDoc(content), { privateKey: kp.privateKey, verificationMethod: VM, created: CREATED, id: `${BASE}#proof` });
+    const quads = await parse(formatHTMLString(signedActivityToHTML(signed)));
+
+    expect(quads.find(q => q.subject.value === `${BASE}#note` && q.predicate.value === `${AS}content`).object.value).toBe(content);
+
+    const proofId = `${BASE}#proof`;
+    const proofValue = quads.find(q => q.subject.value === proofId && q.predicate.value === `${SEC}proofValue`).object.value;
+    const docQuads = quads.filter(q => q.subject.value !== proofId && !(q.subject.value === BASE && q.predicate.value === `${SEC}proof`));
+    const proofQuads = quads.filter(q => q.subject.value === proofId && q.predicate.value !== `${SEC}proofValue`);
+
+    expect(await canonFromNQuads(toNQuads(docQuads))).toBe(await canonFromDoc(unsignedDoc(content)));
+
+    const hashData = new Uint8Array([
+      ...await sha256(await canonFromNQuads(toNQuads(proofQuads))),
+      ...await sha256(await canonFromNQuads(toNQuads(docQuads)))
+    ]);
+    expect(await crypto.subtle.verify('Ed25519', kp.publicKey, multibaseBase58Decode(proofValue), hashData)).toBe(true);
   });
 });

@@ -18,7 +18,7 @@ limitations under the License.
 import { DOMParser, DOMSerializer } from 'prosemirror-model';
 import Config from '../config.js';
 import { schema } from '../editor/schema/base.js';
-import { removeNodesWithSelector, removeClassValues, formatHTML, getFragmentOfNodesChildren, getDocumentNodeFromString } from './html.js';
+import { removeNodesWithSelector, removeClassValues, formatHTML, getFragmentOfNodesChildren, getDocumentNodeFromString, fragmentFromString, serializeTextNodeValue } from './html.js';
 import { generateAttributeId } from '../util.js';
 import { THREAT_SELECT_RELS, RISK_ACCEPTANCE } from '../threatModel.js';
 import { slugFromText, getTableAttributeNames, getColumnAttributeNames } from '../table.js';
@@ -444,6 +444,11 @@ export function formatHTMLString(htmlString) {
   const node = getDocumentNodeFromString(htmlString);
   normalizeWhitespace(node.documentElement);
   return '<!DOCTYPE html>\n' + formatHTML(node.documentElement);
+}
+
+// A plain text literal as it survives dokieli's HTML serialisation; content to be signed must equal what ships in every representation
+export function normalizeTextContent(text) {
+  return fragmentFromString(`<span>${serializeTextNodeValue(text ?? '')}</span>`).firstChild?.textContent ?? '';
 }
 
 export function normalizeWhitespace(root = document.documentElement) {
