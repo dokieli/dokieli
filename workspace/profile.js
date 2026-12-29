@@ -20,7 +20,7 @@ import { getAgentCV, getAgentEmails, getAgentHonorificPrefixes, getAgentKeys, ge
 import { i18n } from '../src/i18n.js';
 import { getViewParams, getViewURL } from './index.js';
 import { addUserAccount, addUserKnows, addUserListValue, getUserValueLabel, isUserPhotoPrivate, makeUserPhotoPublic, removeUserAccount, removeUserKnows, removeUserListValue, removeUserPhoto, saveProfileWithMessage, saveUserNameWithMessage, sendUserMessage, saveUserPhoto, saveUserPronouns, saveUserProperty } from '../src/profile.js';
-import { getDataIntegritySigningKey, unlockKeystore } from '../src/keystore.js';
+import { getDataIntegritySigningKey, unlockKeystore, hasKeystore, DATA_INTEGRITY } from '../src/keystore.js';
 import { handleSuggestionKeys } from '../src/contacts.js';
 import { showResolvedImage } from '../src/editor/utils/imageAssets.js';
 import { searchWikidataEntities } from '../src/services.js';
@@ -208,7 +208,7 @@ async function showOtherProfile(node, iri) {
         <textarea id="profile-message-text" name="message" required="" rows="4"></textarea>
         <div id="profile-message-footer">
           <span id="profile-message-sign">
-            <input checked="" data-i18n="profile.message.sign.input" id="profile-message-sign-input" title="${attribute(i18n.t('profile.message.sign.input.title'))}" type="checkbox" />
+            <input data-i18n="profile.message.sign.input" id="profile-message-sign-input" title="${attribute(i18n.t('profile.message.sign.input.title'))}" type="checkbox" />
             <label data-i18n="profile.message.sign.label" for="profile-message-sign-input">${t('profile.message.sign.label')}</label>
           </span>
           <button data-i18n="profile.message.send.button" type="submit">${t('profile.message.send.button')}</button>
@@ -234,6 +234,12 @@ async function showOtherProfile(node, iri) {
     </section>`);
 
   node.querySelectorAll('#profile-person img').forEach(showResolvedImage);
+  // Sign defaults to on only when a Data Integrity key exists on this device; a choice the user already made wins
+  const signInput = node.querySelector('#profile-message-sign-input');
+  if (signInput) {
+    signInput.addEventListener('change', () => { signInput.dataset.userSet = 'true'; }, { once: true });
+    hasKeystore(DATA_INTEGRITY).then(exists => { if (!signInput.dataset.userSet) signInput.checked = exists; }).catch(() => {});
+  }
   showContactAction();
 }
 

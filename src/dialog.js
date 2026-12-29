@@ -526,7 +526,9 @@ function showKeysSettings(node) {
 
   refreshKeyButton(KEY_AGREEMENT, '#document-keys-encryption', 'button.setup-encryption-keys')
     .catch(e => console.warn('dokieli: could not read encryption key state', e));
-  refreshKeyButton(ASSERTION, '#document-keys-signing', 'button.setup-signing-keys')
+  // The nanopub key alone is not a complete signing setup; keep the button active until the Data Integrity key exists
+  hasKeystore(DATA_INTEGRITY)
+    .then(exists => exists ? refreshKeyButton(ASSERTION, '#document-keys-signing', 'button.setup-signing-keys') : null)
     .catch(e => console.warn('dokieli: could not read signing key state', e));
 
   keysSection.querySelector('button.setup-encryption-keys').addEventListener('click', async () => {
@@ -551,9 +553,16 @@ function showKeysSettings(node) {
   keysSection.querySelector('button.setup-signing-keys').addEventListener('click', async () => {
     const message = keysSection.querySelector('#document-keys-signing .response-message');
 
+    // An earlier setup can predate the Data Integrity key; setup creates only what is missing
+    if (!(await hasKeystore(DATA_INTEGRITY))) {
+      showSigningSetup();
+      return;
+    }
+
     if (isUnlocked(ASSERTION)) {
       try {
         await publishPublicKeyToProfile(ASSERTION);
+        await publishDataIntegrityKey();
       }
       catch (err) {
         console.warn('dokieli: signing key profile publication failed; signing still works locally', err);
@@ -6922,20 +6931,24 @@ export async function showSigningSetup(onSuccess) {
         return;
       }
 
-      await createKeystore(pass, ASSERTION);
-      await createKeystore(pass, DATA_INTEGRITY);
+      // Create only what is missing so an existing key is never replaced
+      const createdKids = [];
+      if (!(await hasKeystore(ASSERTION))) { await createKeystore(pass, ASSERTION); createdKids.push(getSessionKid(ASSERTION)); }
+      if (!(await hasKeystore(DATA_INTEGRITY))) { await createKeystore(pass, DATA_INTEGRITY); createdKids.push(getSessionKid(DATA_INTEGRITY)); }
       showKeysList();
-      Config.User.Keys.Signing.Enabled = true;
-      Config.User.Keys.Signing.KeyId = getSessionKid(ASSERTION);
-      Config.User.Keys.DataIntegrity.Enabled = true;
-      Config.User.Keys.DataIntegrity.KeyId = getSessionKid(DATA_INTEGRITY);
+      if (getSessionKid(ASSERTION)) {
+        Config.User.Keys.Signing = { ...Config.User.Keys.Signing, Enabled: true, KeyId: getSessionKid(ASSERTION) };
+      }
+      if (getSessionKid(DATA_INTEGRITY)) {
+        Config.User.Keys.DataIntegrity = { ...Config.User.Keys.DataIntegrity, Enabled: true, KeyId: getSessionKid(DATA_INTEGRITY) };
+      }
 
       form.remove();
       aside.querySelector('p[data-i18n^="signing-setup.passphrase-"]')?.remove();
       setKeyStatus(info, i18n.t('signing-setup.success.textContent'), 'success');
       appendKeyLocation(info, Config.User.Keys.Signing);
 
-      if (Config.User.Keys.Signing.StorageSyncFailed) {
+      if (Config.User.Keys.Signing.StorageSyncFailed || Config.User.Keys.DataIntegrity?.StorageSyncFailed) {
         sanitizeInsertAdjacentHTML(info, 'beforeend', `<p class="warning" data-i18n="encryption-setup.storage-sync-failed">${i18n.t('encryption-setup.storage-sync-failed.textContent')}</p>`);
       }
       else {
@@ -6955,7 +6968,8 @@ export async function showSigningSetup(onSuccess) {
         `<p data-i18n="encryption-setup.download-description">${i18n.t('encryption-setup.download-description.textContent')}</p>
          <p><button class="download-signing-key" data-i18n="encryption-setup.download-button" type="button">${i18n.t('encryption-setup.download-button.textContent')}</button></p>`);
 
-      const newKid = getSessionKid(ASSERTION);
+      // One new key backs up just itself; several back up every key document
+      const newKid = createdKids.length === 1 ? createdKids[0] : null;
       const downloadButton = info.querySelector('button.download-signing-key');
       downloadButton.addEventListener('click', () => runKeyDownload(info, downloadButton, newKid));
 

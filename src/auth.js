@@ -198,7 +198,8 @@ export async function signOut() {
     IRI: null,
     Keys: {
       Encryption: { Enabled: false, KeyId: null, KeystoreURL: null, StorageSyncFailed: false },
-      Signing: { Enabled: false, KeyId: null, KeystoreURL: null, StorageSyncFailed: false }
+      Signing: { Enabled: false, KeyId: null, KeystoreURL: null, StorageSyncFailed: false },
+      DataIntegrity: { Enabled: false, KeyId: null, KeystoreURL: null, StorageSyncFailed: false }
     },
     UI: Config.User.UI
   }

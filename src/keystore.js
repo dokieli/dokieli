@@ -78,8 +78,11 @@ function purposeOf(doc) {
 
 function keyConfig(purpose) {
   const keys = Config.User?.Keys;
-  const map = { [ASSERTION]: keys?.Signing, [DATA_INTEGRITY]: keys?.DataIntegrity, [KEY_AGREEMENT]: keys?.Encryption };
-  return map[purpose] || keys?.Encryption || {};
+  if (!keys) return {};
+  const name = { [ASSERTION]: 'Signing', [DATA_INTEGRITY]: 'DataIntegrity', [KEY_AGREEMENT]: 'Encryption' }[purpose] || 'Encryption';
+  // A restored profile may predate a purpose; never let one purpose write into another's slot
+  keys[name] = keys[name] || { Enabled: false, KeyId: null, KeystoreURL: null, StorageSyncFailed: false };
+  return keys[name];
 }
 
 // CID 1.0 JsonWebKey document (section 2.2.3); secretKeyJwk holds the passphrase-wrapped private JWK as a flattened JWE, not a plaintext JWK
@@ -533,7 +536,7 @@ export async function syncDocumentRecipientsFromACL(documentURL) {
 }
 
 export function lockKeystore() {
-  sessions = { [KEY_AGREEMENT]: newSession(), [ASSERTION]: newSession() };
+  sessions = { [KEY_AGREEMENT]: newSession(), [ASSERTION]: newSession(), [DATA_INTEGRITY]: newSession() };
   documentRecipients = new Map();
 }
 

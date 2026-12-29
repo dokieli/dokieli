@@ -1,0 +1,117 @@
+/*!
+Copyright 2012-2026 Sarven Capadisli <https://csarven.ca/>
+Copyright 2023-2026 Virginia Balseiro <https://virginiabalseiro.com/>
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+// Key state matrix: an existing user gains the Data Integrity key later without
+// disturbing the nanopub key, and locking clears every purpose.
+import { describe, test, expect, vi, beforeEach } from 'vitest';
+import {
+  createKeystore,
+  unlockKeystore,
+  lockKeystore,
+  isUnlocked,
+  hasKeystore,
+  getSessionKid,
+  getDataIntegritySigningKey,
+  ASSERTION,
+  DATA_INTEGRITY,
+  KEY_AGREEMENT
+} from 'src/keystore.js';
+import Config from 'src/config.js';
+
+const mocks = vi.hoisted(() => ({ store: new Map() }));
+
+vi.mock('src/storage.js', () => ({
+  getEncryptedKeystore: vi.fn(async (purpose = 'keyAgreement') => mocks.store.get(purpose) ?? null),
+  setEncryptedKeystore: vi.fn(async (doc, purpose = 'keyAgreement') => { mocks.store.set(purpose, doc); }),
+  removeEncryptedKeystore: vi.fn(async (purpose = 'keyAgreement') => { mocks.store.delete(purpose); }),
+  updateDeviceStorageProfile: vi.fn(),
+}));
+
+vi.mock('src/fetcher.js', () => ({
+  getResource: vi.fn(),
+  getResourceHead: vi.fn(),
+  putResource: vi.fn(),
+  postResource: vi.fn(),
+  patchResourceWithAcceptPatch: vi.fn(),
+}));
+
+vi.mock('src/graph.js', () => ({
+  getResourceGraph: vi.fn(),
+  getLinkRelationFromHead: vi.fn(),
+}));
+
+vi.mock('src/wac.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  getACLContext: vi.fn(),
+  cachedACLContext: vi.fn(),
+}));
+
+const PASSPHRASE = 'correct horse battery staple';
+
+describe('keystore purposes', () => {
+  beforeEach(() => {
+    mocks.store.clear();
+    lockKeystore();
+    Config.User.IRI = 'https://alice.example/profile/card#me';
+  });
+
+  test('creating one purpose leaves the others absent', async () => {
+    await createKeystore(PASSPHRASE, ASSERTION);
+    expect(await hasKeystore(ASSERTION)).toBe(true);
+    expect(await hasKeystore(DATA_INTEGRITY)).toBe(false);
+    expect(await hasKeystore(KEY_AGREEMENT)).toBe(false);
+  });
+
+  test('the Data Integrity key can be added later without replacing the nanopub key', async () => {
+    await createKeystore(PASSPHRASE, ASSERTION);
+    const nanopubKid = getSessionKid(ASSERTION);
+
+    await createKeystore(PASSPHRASE, DATA_INTEGRITY);
+    expect(getSessionKid(ASSERTION)).toBe(nanopubKid);
+    expect(await hasKeystore(ASSERTION)).toBe(true);
+    expect(await hasKeystore(DATA_INTEGRITY)).toBe(true);
+    expect(mocks.store.get('assertion').publicKeyJwk.kid).toBe(nanopubKid);
+  });
+
+  // Four PBKDF2 passes at 600k iterations; slow under a loaded full-suite run
+  test('one unlock covers both signing purposes', async () => {
+    await createKeystore(PASSPHRASE, ASSERTION);
+    await createKeystore(PASSPHRASE, DATA_INTEGRITY);
+    lockKeystore();
+    expect(isUnlocked(ASSERTION)).toBe(false);
+    expect(isUnlocked(DATA_INTEGRITY)).toBe(false);
+
+    await unlockKeystore(PASSPHRASE);
+    expect(isUnlocked(ASSERTION)).toBe(true);
+    expect(isUnlocked(DATA_INTEGRITY)).toBe(true);
+  }, 30000);
+
+  test('locking clears the Data Integrity session and leaves it usable', async () => {
+    await createKeystore(PASSPHRASE, DATA_INTEGRITY);
+    expect(getDataIntegritySigningKey()).not.toBe(null);
+
+    lockKeystore();
+    expect(isUnlocked(DATA_INTEGRITY)).toBe(false);
+    expect(getDataIntegritySigningKey()).toBe(null);
+  });
+
+  test('the signing key names its verification method under the WebID profile document', async () => {
+    await createKeystore(PASSPHRASE, DATA_INTEGRITY);
+    const material = getDataIntegritySigningKey();
+    expect(material.verificationMethod).toBe(`https://alice.example/profile/card#key-${getSessionKid(DATA_INTEGRITY)}`);
+  });
+});
