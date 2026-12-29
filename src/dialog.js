@@ -6869,6 +6869,19 @@ function initPassphraseToggles(container) {
   });
 }
 
+// Submit stays disabled until the passphrase and its confirmation match
+function initPassphraseMatchState(passInput, confirmInput, submitButton) {
+  const updateMatchState = () => {
+    confirmInput.classList.remove('passphrase-match', 'passphrase-mismatch');
+    const match = confirmInput.value.length && passInput.value === confirmInput.value;
+    submitButton.disabled = !match;
+    if (!confirmInput.value.length) return;
+    confirmInput.classList.add(match ? 'passphrase-match' : 'passphrase-mismatch');
+  };
+  passInput.addEventListener('input', updateMatchState);
+  confirmInput.addEventListener('input', updateMatchState);
+}
+
 // New passphrase for the first key on the device, the existing one otherwise
 export async function showSigningSetup(onSuccess) {
   if (document.getElementById('signing-setup') || signingSetupOpening) return;
@@ -6902,7 +6915,7 @@ export async function showSigningSetup(onSuccess) {
             <input id="signing-passphrase" type="password" autocomplete="${reusePassphrase ? 'current-password' : 'new-password'}" minlength="12" required />${getPassphraseToggleHTML()}
           </li>${confirmField}
         </ul>
-        <button type="submit" data-i18n="signing-setup.submit-button">${i18n.t('signing-setup.submit-button.textContent')}</button>
+        <button type="submit" data-i18n="signing-setup.submit-button"${reusePassphrase ? '' : ' disabled=""'}>${i18n.t('signing-setup.submit-button.textContent')}</button>
       </form>
     </aside>`;
 
@@ -6914,6 +6927,9 @@ export async function showSigningSetup(onSuccess) {
   const passInput = form.querySelector('#signing-passphrase');
 
   initPassphraseToggles(form);
+  if (!reusePassphrase) {
+    initPassphraseMatchState(passInput, form.querySelector('#signing-passphrase-confirm'), form.querySelector('button[type="submit"]'));
+  }
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
@@ -7025,18 +7041,7 @@ export function showEncryptionSetup(onSuccess) {
 
   initPassphraseToggles(form);
 
-  const passInput = form.querySelector('#encryption-passphrase');
-  const confirmInput = form.querySelector('#encryption-passphrase-confirm');
-  const submitButton = form.querySelector('button[type="submit"]');
-  const updateMatchState = () => {
-    confirmInput.classList.remove('passphrase-match', 'passphrase-mismatch');
-    const match = confirmInput.value.length && passInput.value === confirmInput.value;
-    submitButton.disabled = !match;
-    if (!confirmInput.value.length) return;
-    confirmInput.classList.add(match ? 'passphrase-match' : 'passphrase-mismatch');
-  };
-  passInput.addEventListener('input', updateMatchState);
-  confirmInput.addEventListener('input', updateMatchState);
+  initPassphraseMatchState(form.querySelector('#encryption-passphrase'), form.querySelector('#encryption-passphrase-confirm'), form.querySelector('button[type="submit"]'));
 
   form.addEventListener('submit', async e => {
     e.preventDefault();

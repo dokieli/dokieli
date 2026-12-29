@@ -298,12 +298,26 @@ function promptPassphrase({ heading = 'profile.message.unlock.h2', description =
         ${confirm ? `
         <label data-i18n="signing-setup.passphrase-confirm-label" for="${id}-confirm">${i18n.t('signing-setup.passphrase-confirm-label.textContent')}</label>
         <input autocomplete="new-password" id="${id}-confirm" minlength="12" required="" type="password" />` : ''}
-        <button class="submit" data-i18n="${submitLabel}" type="submit">${i18n.t(`${submitLabel}.textContent`)}</button>
+        <button class="submit" data-i18n="${submitLabel}" type="submit"${confirm ? ' disabled=""' : ''}>${i18n.t(`${submitLabel}.textContent`)}</button>
         <button class="cancel" data-i18n="profile.message.cancel.button" type="button">${i18n.t('profile.message.cancel.button.textContent')}</button>
       </form>
     </aside>`);
   const el = document.getElementById(id);
   el.querySelector('input').focus();
+  if (confirm) {
+    const passInput = el.querySelector(`#${id}-pass`);
+    const confirmInput = el.querySelector(`#${id}-confirm`);
+    const submitButton = el.querySelector('button.submit');
+    const updateMatchState = () => {
+      confirmInput.classList.remove('passphrase-match', 'passphrase-mismatch');
+      const match = confirmInput.value.length && passInput.value === confirmInput.value;
+      submitButton.disabled = !match;
+      if (!confirmInput.value.length) return;
+      confirmInput.classList.add(match ? 'passphrase-match' : 'passphrase-mismatch');
+    };
+    passInput.addEventListener('input', updateMatchState);
+    confirmInput.addEventListener('input', updateMatchState);
+  }
   return new Promise(resolve => {
     el.addEventListener('click', e => {
       if (e.target.closest('button.cancel')) { el.remove(); resolve(null); }
