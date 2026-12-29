@@ -20,7 +20,7 @@ import { getAgentCV, getAgentEmails, getAgentHonorificPrefixes, getAgentKeys, ge
 import { i18n } from '../src/i18n.js';
 import { getViewParams, getViewURL } from './index.js';
 import { addUserAccount, addUserKnows, addUserListValue, getUserValueLabel, isUserPhotoPrivate, makeUserPhotoPublic, removeUserAccount, removeUserKnows, removeUserListValue, removeUserPhoto, saveProfileWithMessage, saveUserNameWithMessage, sendUserMessage, saveUserPhoto, saveUserPronouns, saveUserProperty } from '../src/profile.js';
-import { getDataIntegritySigningKey, unlockKeystore, hasKeystore, hasAnyKeys, verifyPassphrase, createKeystore, publishDataIntegrityKey, DATA_INTEGRITY } from '../src/keystore.js';
+import { getDataIntegritySigningKey, unlockKeystore, hasKeystore, hasAnyKeys, verifyPassphrase, createKeystore, publishDataIntegrityKey, publishPublicKeyToProfile, ASSERTION, DATA_INTEGRITY } from '../src/keystore.js';
 import { handleSuggestionKeys } from '../src/contacts.js';
 import { showResolvedImage } from '../src/editor/utils/imageAssets.js';
 import { searchWikidataEntities } from '../src/services.js';
@@ -72,7 +72,8 @@ function showProfile() {
   }
 
   const user = Config.User;
-  const state = `${user.IRI} ${!!user.Graph}`;
+  // Dataset size catches a refreshed profile graph, e.g. a key published mid-session
+  const state = `${user.IRI} ${user.Graph?.dataset?.size ?? 0}`;
   if (user.IRI && node.dataset.shown === state) {
     Object.keys(Lists).forEach(showList);
     showAccounts();
@@ -363,8 +364,13 @@ async function sendMessage(form) {
           showActionMessage(document.body, { content: i18n.t('signing-setup.passphrase-mismatch-existing.textContent'), type: 'error', timer: null });
           return;
         }
+        // Same as the editor's signing setup: create only what is missing, nanopub key included
+        if (!(await hasKeystore(ASSERTION))) await createKeystore(entry.pass, ASSERTION);
         await createKeystore(entry.pass, DATA_INTEGRITY);
-        try { await publishDataIntegrityKey(); }
+        try {
+          await publishPublicKeyToProfile(ASSERTION);
+          await publishDataIntegrityKey();
+        }
         catch (e) { console.warn('dokieli: signing key profile publication failed; signing still works locally', e); }
       }
     }
