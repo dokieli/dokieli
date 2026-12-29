@@ -20,7 +20,7 @@ import { getAgentCV, getAgentEmails, getAgentHonorificPrefixes, getAgentKeys, ge
 import { i18n } from '../src/i18n.js';
 import { getViewParams, getViewURL } from './index.js';
 import { addUserAccount, addUserKnows, addUserListValue, getUserValueLabel, isUserPhotoPrivate, makeUserPhotoPublic, removeUserAccount, removeUserKnows, removeUserListValue, removeUserPhoto, saveProfileWithMessage, saveUserNameWithMessage, sendUserMessage, saveUserPhoto, saveUserPronouns, saveUserProperty } from '../src/profile.js';
-import { getDataIntegritySigningKey, unlockKeystore, hasKeystore, DATA_INTEGRITY } from '../src/keystore.js';
+import { getDataIntegritySigningKey, unlockKeystore, hasKeystore, hasAnyKeys, verifyPassphrase, createKeystore, publishDataIntegrityKey, DATA_INTEGRITY } from '../src/keystore.js';
 import { handleSuggestionKeys } from '../src/contacts.js';
 import { showResolvedImage } from '../src/editor/utils/imageAssets.js';
 import { searchWikidataEntities } from '../src/services.js';
@@ -284,16 +284,20 @@ function showMutuals() {
   });
 }
 
-function promptPassphrase() {
+function promptPassphrase({ heading = 'profile.message.unlock.h2', description = null, submitLabel = 'profile.message.unlock.submit.button', confirm = false } = {}) {
   const id = 'profile-message-unlock';
   document.getElementById(id)?.remove();
   sanitizeInsertAdjacentHTML(document.body, 'beforeend', `
     <aside class="do on" id="${id}">
-      <h2 data-i18n="profile.message.unlock.h2">${i18n.t('profile.message.unlock.h2.textContent')}</h2>
+      <h2 data-i18n="${heading}">${i18n.t(`${heading}.textContent`)}</h2>
+      ${description ? `<p data-i18n="${description}">${i18n.t(`${description}.textContent`)}</p>` : ''}
       <form>
         <label data-i18n="profile.message.unlock.label" for="${id}-pass">${i18n.t('profile.message.unlock.label.textContent')}</label>
-        <input autocomplete="current-password" id="${id}-pass" type="password" />
-        <button class="submit" data-i18n="profile.message.unlock.submit.button" type="submit">${i18n.t('profile.message.unlock.submit.button.textContent')}</button>
+        <input autocomplete="${confirm ? 'new-password' : 'current-password'}" id="${id}-pass" minlength="12" required="" type="password" />
+        ${confirm ? `
+        <label data-i18n="signing-setup.passphrase-confirm-label" for="${id}-confirm">${i18n.t('signing-setup.passphrase-confirm-label.textContent')}</label>
+        <input autocomplete="new-password" id="${id}-confirm" minlength="12" required="" type="password" />` : ''}
+        <button class="submit" data-i18n="${submitLabel}" type="submit">${i18n.t(`${submitLabel}.textContent`)}</button>
         <button class="cancel" data-i18n="profile.message.cancel.button" type="button">${i18n.t('profile.message.cancel.button.textContent')}</button>
       </form>
     </aside>`);
@@ -305,9 +309,10 @@ function promptPassphrase() {
     });
     el.querySelector('form').addEventListener('submit', e => {
       e.preventDefault();
-      const pass = el.querySelector('input').value;
+      const pass = el.querySelector(`#${id}-pass`).value;
+      const confirmPass = confirm ? el.querySelector(`#${id}-confirm`).value : null;
       el.remove();
-      resolve(pass);
+      resolve({ pass, confirmPass });
     });
   });
 }
@@ -322,17 +327,45 @@ async function sendMessage(form) {
   submit.disabled = true;
   try {
     if (sign && !getDataIntegritySigningKey()) {
-      const pass = await promptPassphrase();
-      if (pass === null) return;
-      try {
-        await unlockKeystore(pass);
-      } catch {
-        showActionMessage(document.body, { content: i18n.t('message.profile-message.unlock-failed.textContent'), type: 'error', timer: null });
-        return;
+      if (await hasKeystore(DATA_INTEGRITY)) {
+        const entry = await promptPassphrase();
+        if (!entry) return;
+        try {
+          await unlockKeystore(entry.pass);
+        } catch {
+          showActionMessage(document.body, { content: i18n.t('message.profile-message.unlock-failed.textContent'), type: 'error', timer: null });
+          return;
+        }
+        if (!getDataIntegritySigningKey()) {
+          showActionMessage(document.body, { content: i18n.t('message.profile-message.no-signing-key.textContent'), type: 'error', timer: null });
+          return;
+        }
       }
-      if (!getDataIntegritySigningKey()) {
-        showActionMessage(document.body, { content: i18n.t('message.profile-message.no-signing-key.textContent'), type: 'error', timer: null });
-        return;
+      else {
+        // Nothing to unlock; offer to create the signing key, confirmed with the passphrase
+        const reuse = await hasAnyKeys();
+        const entry = await promptPassphrase({
+          heading: 'signing-setup.heading',
+          description: reuse ? 'signing-setup.passphrase-existing' : 'signing-setup.passphrase-new',
+          submitLabel: 'signing-setup.submit-button',
+          confirm: !reuse
+        });
+        if (!entry) return;
+        if (entry.pass.length < 12) {
+          showActionMessage(document.body, { content: i18n.t('encryption-setup.passphrase-too-short.textContent'), type: 'error', timer: null });
+          return;
+        }
+        if (!reuse && entry.pass !== entry.confirmPass) {
+          showActionMessage(document.body, { content: i18n.t('encryption-setup.passphrases-mismatch.textContent'), type: 'error', timer: null });
+          return;
+        }
+        if (reuse && !(await verifyPassphrase(entry.pass))) {
+          showActionMessage(document.body, { content: i18n.t('signing-setup.passphrase-mismatch-existing.textContent'), type: 'error', timer: null });
+          return;
+        }
+        await createKeystore(entry.pass, DATA_INTEGRITY);
+        try { await publishDataIntegrityKey(); }
+        catch (e) { console.warn('dokieli: signing key profile publication failed; signing still works locally', e); }
       }
     }
     await sendUserMessage(shownInbox, to, text, { sign });
