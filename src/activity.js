@@ -446,24 +446,6 @@ function preferredContentTypeFor(acceptPost) {
 
 const DATA_INTEGRITY_CONTEXT = 'https://w3id.org/security/data-integrity/v2';
 
-// Adds a Data Integrity proof to a JSON-LD notification when an Ed25519 key is unlocked; returns it unsigned otherwise. Fail-open.
-async function signNotificationJSONLD(jsonld) {
-  const material = getDataIntegritySigningKey();
-  if (!material) return jsonld;
-  try {
-    const context = (Array.isArray(jsonld['@context']) ? [...jsonld['@context']] : [jsonld['@context']]).filter(Boolean);
-    if (!context.includes(DATA_INTEGRITY_CONTEXT)) context.push(DATA_INTEGRITY_CONTEXT);
-    return await createProof({ ...jsonld, '@context': context }, {
-      privateKey: material.privateKey,
-      verificationMethod: material.verificationMethod,
-      documentLoader: jsonldDocumentLoader
-    });
-  } catch (e) {
-    console.warn('dokieli: could not sign notification; sending unsigned', e);
-    return jsonld;
-  }
-}
-
 // Verifies a notification's Data Integrity proof against the sender's published assertion key. For the future inbox badge.
 export async function verifyNotification(jsonld) {
   const proof = Array.isArray(jsonld?.proof) ? jsonld.proof[0] : jsonld?.proof;
@@ -524,16 +506,12 @@ export function notifyInbox(o) {
     'profile': 'https://www.w3.org/ns/activitystreams'
   };
 
-  // Model-built JSON-LD for content-negotiated inboxes (avoids RDFa-derived langStrings); signed when a Data Integrity key is available
-  const prepareJSONLD = (o.note || getDataIntegritySigningKey())
-    ? Promise.resolve()
-        .then(() => signNotificationJSONLD(createActivityJSONLD(o)))
-        .then(jsonld => { options.activityJSONLD = jsonld; })
-        .catch(e => console.warn('dokieli: notification JSON-LD preparation failed; proceeding', e))
-    : Promise.resolve();
+  // A note activity embeds its body as JSON-LD; a statements-only activity keeps the RDFa-to-JSON-LD path so its body is not dropped
+  if (o.note) {
+    options.activityJSONLD = createActivityJSONLD(o);
+  }
 
-  return prepareJSONLD
-    .then(() => getAcceptPost(inboxURL, { fetch: storageFetch }).catch(() => null))
+  return getAcceptPost(inboxURL, { fetch: storageFetch }).catch(() => null)
     .then(acceptPost => {
       options['preferredContentType'] = preferredContentTypeFor(acceptPost);
       return serializeDataToPreferredContentType(data, options);
