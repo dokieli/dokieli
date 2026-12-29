@@ -109,6 +109,20 @@ describe('keystore purposes', () => {
     expect(getDataIntegritySigningKey()).toBe(null);
   });
 
+  test('creating a key announces dokieli:keys so open views can refresh', async () => {
+    const events = [];
+    const listener = e => events.push(e.detail);
+    document.addEventListener('dokieli:keys', listener);
+    try {
+      await createKeystore(PASSPHRASE, DATA_INTEGRITY);
+    } finally {
+      document.removeEventListener('dokieli:keys', listener);
+    }
+    expect(events).toHaveLength(1);
+    expect(events[0].purpose).toBe(DATA_INTEGRITY);
+    expect(events[0].kid).toBe(getSessionKid(DATA_INTEGRITY));
+  });
+
   test('the signing key names its verification method under the WebID profile document', async () => {
     await createKeystore(PASSPHRASE, DATA_INTEGRITY);
     const material = getDataIntegritySigningKey();

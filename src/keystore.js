@@ -333,6 +333,8 @@ export async function createKeystore(passphrase, purpose = KEY_AGREEMENT) {
   session.publicKeyJWK = publicKeyJWK;
   session.kid = kid;
 
+  document.dispatchEvent(new CustomEvent('dokieli:keys', { detail: { purpose, kid } }));
+
   return publicKeyJWK;
 }
 

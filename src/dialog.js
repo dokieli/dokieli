@@ -531,6 +531,15 @@ function showKeysSettings(node) {
     .then(exists => exists ? refreshKeyButton(ASSERTION, '#document-keys-signing', 'button.setup-signing-keys') : null)
     .catch(e => console.warn('dokieli: could not read signing key state', e));
 
+  // Keys created elsewhere on the page, e.g. while sending a signed message, land in this list
+  document.addEventListener('dokieli:keys', () => {
+    showKeysList();
+    refreshKeyButton(KEY_AGREEMENT, '#document-keys-encryption', 'button.setup-encryption-keys').catch(() => {});
+    hasKeystore(DATA_INTEGRITY)
+      .then(exists => exists ? refreshKeyButton(ASSERTION, '#document-keys-signing', 'button.setup-signing-keys') : null)
+      .catch(() => {});
+  });
+
   keysSection.querySelector('button.setup-encryption-keys').addEventListener('click', async () => {
     const message = keysSection.querySelector('#document-keys-encryption .response-message');
 
