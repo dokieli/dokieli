@@ -136,11 +136,13 @@ describe('data-integrity', () => {
     expect(result.reason).toBe('key-mismatch');
   });
 
-  test('verifies an ecdsa-rdfc-2019 (P-256) proof', async () => {
+  // Profile keys import for ECDH, not ECDSA, so accepting the suite would overstate what can be checked
+  test('rejects an ecdsa-rdfc-2019 (P-256) proof as unsupported', async () => {
     const ec = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
     const signed = await createProof(notification(), { privateKey: ec.privateKey, verificationMethod: 'https://alice.example/card#p256', created: CREATED });
     expect(signed.proof.cryptosuite).toBe('ecdsa-rdfc-2019');
     const result = await verifyProof(signed, { publicKey: ec.publicKey });
-    expect(result.verified).toBe(true);
+    expect(result.verified).toBe(false);
+    expect(result.reason).toBe('unsupported-cryptosuite');
   });
 });

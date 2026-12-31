@@ -18,8 +18,8 @@ limitations under the License.
 import jsonld from 'jsonld';
 import { multibaseBase58Encode, multibaseBase58Decode } from './crypto.js';
 
-// W3C Data Integrity proofs. Sign is Ed25519 (eddsa-rdfc-2022); verify also accepts ECDSA P-256 (ecdsa-rdfc-2019).
-const VERIFY_ALGORITHMS = { 'eddsa-rdfc-2022': 'Ed25519', 'ecdsa-rdfc-2019': 'ECDSA' };
+// W3C Data Integrity proofs, eddsa-rdfc-2022 (Ed25519). Verifying ecdsa-rdfc-2019 waits on importing assertion keys for ECDSA rather than ECDH.
+const VERIFY_ALGORITHMS = { 'eddsa-rdfc-2022': 'Ed25519' };
 
 function cryptosuiteForKey(privateKey) {
   return privateKey?.algorithm?.name === 'ECDSA' ? 'ecdsa-rdfc-2019' : 'eddsa-rdfc-2022';
@@ -112,10 +112,9 @@ export async function verifyProof(securedDocument, options = {}) {
   const { proof: _omit, ...unsecured } = securedDocument;
   const data = await hashData(unsecured, proofConfig, options);
 
-  const verifyAlgorithm = algorithm === 'ECDSA' ? { name: 'ECDSA', hash: 'SHA-256' } : 'Ed25519';
   let verified = false;
   try {
-    verified = await crypto.subtle.verify(verifyAlgorithm, publicKey, signature, data);
+    verified = await crypto.subtle.verify(algorithm, publicKey, signature, data);
   }
   catch {
     return { verified: false, reason: 'key-mismatch', cryptosuite: proof.cryptosuite, verificationMethod: proof.verificationMethod };
