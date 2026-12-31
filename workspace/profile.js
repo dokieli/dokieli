@@ -340,6 +340,7 @@ async function sendMessage(form) {
 
   const submit = form.querySelector('button[type="submit"]');
   submit.disabled = true;
+  let keyUnpublished = false;
   try {
     if (sign && !getDataIntegritySigningKey()) {
       if (await hasKeystore(DATA_INTEGRITY)) {
@@ -383,15 +384,24 @@ async function sendMessage(form) {
         await createKeystore(entry.pass, DATA_INTEGRITY);
         try {
           await publishPublicKeyToProfile(ASSERTION);
-          await publishDataIntegrityKey();
+          // The key was just created so it cannot be listed already; null means it could not be published
+          keyUnpublished = !(await publishDataIntegrityKey());
         }
-        catch (e) { console.warn('dokieli: signing key profile publication failed; signing still works locally', e); }
+        catch (e) {
+          keyUnpublished = true;
+          console.warn('dokieli: signing key profile publication failed; signing still works locally', e);
+        }
       }
     }
     await sendUserMessage(shownInbox, to, text, { sign });
     form.reset();
     form.hidden = true;
-    showActionMessage(document.body, { content: i18n.t('message.profile-message.success.textContent'), type: 'success', timer: 3000 });
+    if (keyUnpublished) {
+      showActionMessage(document.body, { content: i18n.t('message.profile-message.sent-key-unpublished.textContent'), type: 'warning', timer: null });
+    }
+    else {
+      showActionMessage(document.body, { content: i18n.t('message.profile-message.success.textContent'), type: 'success', timer: 3000 });
+    }
   } catch (e) {
     console.error('Could not send message:', e);
     showActionMessage(document.body, { content: i18n.t('message.profile-message.error.textContent'), type: 'error', timer: null });

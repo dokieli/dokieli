@@ -1306,6 +1306,7 @@
   "message.profile-message.error.textContent": "Could not send the message.",
   "message.profile-message.unlock-failed.textContent": "Could not unlock the signing key. Check your passphrase.",
   "message.profile-message.no-signing-key.textContent": "No Data Integrity signing key found. Set one up first.",
+  "message.profile-message.sent-key-unpublished.textContent": "Message sent and signed. Your signing key could not be published to your profile, so the signature cannot be verified yet.",
   "message.connect-storage.success.textContent": "Connected {{name}}.",
   "message.connect-storage.error.textContent": "Could not connect: {{error}}",
   "message.user-name.success.textContent": "Name saved to your profile.",

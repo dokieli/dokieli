@@ -1290,6 +1290,7 @@
   "message.profile-message.error.textContent": "No se pudo enviar el mensaje.",
   "message.profile-message.unlock-failed.textContent": "No se pudo desbloquear la clave de firma. Verifica tu frase de contraseña.",
   "message.profile-message.no-signing-key.textContent": "No se encontró una clave de firma de integridad de datos. Configura una primero.",
+  "message.profile-message.sent-key-unpublished.textContent": "Mensaje enviado y firmado. Tu clave de firma no se pudo publicar en tu perfil, por lo que la firma aún no se puede verificar.",
   "message.connect-storage.success.textContent": "Conectado {{name}}.",
   "message.connect-storage.error.textContent": "No se pudo conectar: {{error}}",
   "message.user-name.success.textContent": "Nombre guardado en tu perfil.",
