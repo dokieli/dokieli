@@ -861,8 +861,9 @@ export async function postSignedMessage({ inbox, to, text }) {
   const outbox = await ensureOutboxContainer();
   if (!outbox) throw new Error('No outbox available to store the message');
   const url = forceTrailingSlash(outbox) + generateAttributeId();
-  // The same text normalisation every payload gets, applied before signing so the literal is identical in every representation
-  const content = normalizeTextContent(text);
+  // The same text normalisation every payload gets, iterated to a fixed point (each pass collapses one level of entity text) so the signed literal is identical in every representation
+  let content = normalizeTextContent(text);
+  for (let prev; content !== prev;) { prev = content; content = normalizeTextContent(prev); }
   const doc = {
     '@context': ['https://www.w3.org/ns/activitystreams', { 'dcterms': 'http://purl.org/dc/terms/', 'rdf': 'http://www.w3.org/1999/02/22-rdf-syntax-ns#', 'content': { '@id': 'https://www.w3.org/ns/activitystreams#content', '@type': 'rdf:HTML' } }, DATA_INTEGRITY_CONTEXT],
     'id': url,

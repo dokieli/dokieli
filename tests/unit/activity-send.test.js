@@ -133,6 +133,13 @@ describe('postSignedMessage', () => {
     expect(result.verified).toBe(true);
   });
 
+  // Delivery collapses one level of entity text per pass; only the fixed point survives unchanged
+  test('normalises entity text to a fixed point before signing', async () => {
+    await postSignedMessage({ inbox: INBOX, to: TO, text: 'x &amp;amp; y' });
+    const signed = JSON.parse(captured.calls[0].data);
+    expect(signed.object.content).toBe('x & y');
+  });
+
   test('rolls the outbox copy back when the inbox refuses, without touching the ACL', async () => {
     captured.inboxStatus = 403;
     await expect(postSignedMessage({ inbox: INBOX, to: TO, text: 'Hello' })).rejects.toThrow();
