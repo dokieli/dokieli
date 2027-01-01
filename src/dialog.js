@@ -65,6 +65,7 @@ import { isPageMenuEvent } from './events.js';
 import { restoreYjsContent, addYjsVersion, getYjsVersions, getYjsVersionsFromIDB, getCurrentVersionKey, onYjsVersionsChanged } from "./editor/editor.js";
 import { rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, hasUploadTarget, resolveAuthenticatedImages, offerToSave } from "./editor/utils/imageAssets.js";
 import { createKeystore, unlockKeystore, isUnlocked, getSessionKid, getSessionPublicKey, hasKeystore, publishPublicKeyToProfile, getAgentEncryptionKey, exportKeyDocument, exportKeyDocuments, exportKeyPair, importKeyDocuments, importPrivateKeyPEM, verifyPassphrase, hasAnyKeys, listKeys, listKeyDetails, removeKey, KEY_AGREEMENT, ASSERTION, DATA_INTEGRITY, publishDataIntegrityKey } from './keystore.js';
+import { getPassphraseToggleHTML, initPassphraseToggles } from './ui/passphrase.js';
 
 const versionItemCache = new Map();
 let editHistoryAside = null;
@@ -6845,32 +6846,6 @@ export async function spawnDokieli(documentNode, data, contentTypes, iris, optio
   return tmpl.documentElement.cloneNode(true);
 
   // console.log('//TODO: Handle server returning wrong or unknown Response/Content-Type for the Request/Accept');
-}
-
-function getPassphraseToggleHTML() {
-  const label = i18n.t('encryption.show-passphrase.title');
-  const icon = Icon['.fas.fa-eye'].replace('<svg ', '<svg aria-hidden="true" ');
-  return `<button type="button" class="toggle-passphrase" data-i18n="encryption.show-passphrase" aria-pressed="false" aria-label="${label}" title="${label}">${icon}</button>`;
-}
-
-function initPassphraseToggles(container) {
-  container.querySelectorAll('button.toggle-passphrase').forEach(button => {
-    button.addEventListener('click', () => {
-      const input = button.previousElementSibling;
-      if (input?.nodeName !== 'INPUT') return;
-      const show = input.type === 'password';
-      input.type = show ? 'text' : 'password';
-      button.setAttribute('aria-pressed', String(show));
-      const baseKey = show ? 'encryption.hide-passphrase' : 'encryption.show-passphrase';
-      button.setAttribute('data-i18n', baseKey);
-      const label = i18n.t(`${baseKey}.title`);
-      button.setAttribute('aria-label', label);
-      button.setAttribute('title', label);
-      const icon = Icon[show ? '.fas.fa-eye-slash' : '.fas.fa-eye'].replace('<svg ', '<svg aria-hidden="true" ');
-      button.setHTMLUnsafe(domSanitize(icon));
-      input.focus();
-    });
-  });
 }
 
 // Submit stays disabled until the passphrase and its confirmation match

@@ -21,6 +21,7 @@ import { i18n } from '../src/i18n.js';
 import { getViewParams, getViewURL } from './index.js';
 import { addUserAccount, addUserKnows, addUserListValue, getUserValueLabel, isUserPhotoPrivate, makeUserPhotoPublic, removeUserAccount, removeUserKnows, removeUserListValue, removeUserPhoto, saveProfileWithMessage, saveUserNameWithMessage, sendUserMessage, saveUserPhoto, saveUserPronouns, saveUserProperty } from '../src/profile.js';
 import { getDataIntegritySigningKey, unlockKeystore, hasKeystore, hasAnyKeys, verifyPassphrase, createKeystore, publishDataIntegrityKey, publishPublicKeyToProfile, isDataIntegrityKeyPublished, ASSERTION, DATA_INTEGRITY } from '../src/keystore.js';
+import { getPassphraseToggleHTML, initPassphraseToggles } from '../src/ui/passphrase.js';
 import { handleSuggestionKeys } from '../src/contacts.js';
 import { showResolvedImage } from '../src/editor/utils/imageAssets.js';
 import { searchWikidataEntities } from '../src/services.js';
@@ -294,15 +295,16 @@ function promptPassphrase({ heading = 'profile.message.unlock.h2', description =
       ${description ? `<p data-i18n="${description}">${i18n.t(`${description}.textContent`)}</p>` : ''}
       <form>
         <label data-i18n="profile.message.unlock.label" for="${id}-pass">${i18n.t('profile.message.unlock.label.textContent')}</label>
-        <input autocomplete="${confirm ? 'new-password' : 'current-password'}" id="${id}-pass" minlength="12" required="" type="password" />
+        <input autocomplete="${confirm ? 'new-password' : 'current-password'}" id="${id}-pass" minlength="12" required="" type="password" />${getPassphraseToggleHTML()}
         ${confirm ? `
         <label data-i18n="signing-setup.passphrase-confirm-label" for="${id}-confirm">${i18n.t('signing-setup.passphrase-confirm-label.textContent')}</label>
-        <input autocomplete="new-password" id="${id}-confirm" minlength="12" required="" type="password" />` : ''}
+        <input autocomplete="new-password" id="${id}-confirm" minlength="12" required="" type="password" />${getPassphraseToggleHTML()}` : ''}
         <button class="submit" data-i18n="${submitLabel}" type="submit"${confirm ? ' disabled=""' : ''}>${i18n.t(`${submitLabel}.textContent`)}</button>
         <button class="cancel" data-i18n="profile.message.cancel.button" type="button">${i18n.t('profile.message.cancel.button.textContent')}</button>
       </form>
     </aside>`);
   const el = document.getElementById(id);
+  initPassphraseToggles(el);
   el.querySelector('input').focus();
   if (confirm) {
     const passInput = el.querySelector(`#${id}-pass`);
