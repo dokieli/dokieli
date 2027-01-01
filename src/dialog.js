@@ -7341,7 +7341,6 @@ export function showEncryptionUnlock(onSuccess) {
             <button type="submit" data-i18n="encryption-unlock.submit-button">${i18n.t('encryption-unlock.submit-button.textContent')}</button>
           </li>
         </ul>
-        <p><button class="setup-encryption" data-i18n="encryption-unlock.setup-link" type="button">${i18n.t('encryption-unlock.setup-link.textContent')}</button></p>
       </form>
     </aside>`;
 
@@ -7352,11 +7351,6 @@ export function showEncryptionUnlock(onSuccess) {
   const form = aside.querySelector('#encryption-unlock-form');
 
   initPassphraseToggles(form);
-
-  aside.querySelector('button.setup-encryption').addEventListener('click', () => {
-    aside.remove();
-    showEncryptionSetup(onSuccess);
-  });
 
   form.addEventListener('submit', async e => {
     e.preventDefault();
