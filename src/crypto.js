@@ -21,6 +21,8 @@ const CURVE = 'P-256';
 const ENC = 'A256GCM';
 const PBES2_ALG = 'PBES2-HS512+A256KW';
 const PBES2_ITERATIONS = 600000;
+// Applies when a new passphrase is chosen; existing shorter ones still unlock
+export const PASSPHRASE_MIN_LENGTH = 16;
 
 // Extractable so the private JWK can be exported during keystore creation. kid is the RFC 7638 JWK thumbprint.
 export async function generateEncryptionKeypair() {

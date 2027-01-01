@@ -27,7 +27,7 @@ import { addMessageToLog, buildResourceView, copyRelativeResources, createFeedXM
 import { removeNodesWithIds, createHTML, getDoctype, getFormValues } from './utils/html.js';
 import { createAnnotation } from '@dokieli/web-annotation';
 import { accessModeAllowed, accessModePossiblyAllowed, isPublicRead } from './access.js';
-import { encryptContent } from './crypto.js';
+import { encryptContent, PASSPHRASE_MIN_LENGTH } from './crypto.js';
 import { resourceVisibilityHTML, syncNotifyInboxDefault } from './editor/toolbar/toolbar.js';
 import { requestOriginConsent } from './consent.js';
 import { domSanitize, sanitizeInsertAdjacentHTML, sanitizeIRI, sanitizeObject, htmlEncode, sanitizeIRIs } from './utils/sanitization.js';
@@ -6891,7 +6891,7 @@ export async function showSigningSetup(onSuccess) {
   const confirmField = reusePassphrase ? '' : `
           <li>
             <label for="signing-passphrase-confirm" data-i18n="signing-setup.passphrase-confirm-label">${i18n.t('signing-setup.passphrase-confirm-label.textContent')}</label>
-            <input id="signing-passphrase-confirm" type="password" autocomplete="new-password" minlength="12" required />${getPassphraseToggleHTML()}
+            <input id="signing-passphrase-confirm" type="password" autocomplete="new-password" minlength="${PASSPHRASE_MIN_LENGTH}" required />${getPassphraseToggleHTML()}
           </li>`;
 
   const html = `
@@ -6904,7 +6904,7 @@ export async function showSigningSetup(onSuccess) {
         <ul>
           <li>
             <label for="signing-passphrase" data-i18n="signing-setup.passphrase-label">${i18n.t('signing-setup.passphrase-label.textContent')}</label>
-            <input id="signing-passphrase" type="password" autocomplete="${reusePassphrase ? 'current-password' : 'new-password'}" minlength="12" required />${getPassphraseToggleHTML()}
+            <input id="signing-passphrase" type="password" autocomplete="${reusePassphrase ? 'current-password' : 'new-password'}" minlength="${PASSPHRASE_MIN_LENGTH}" required />${getPassphraseToggleHTML()}
           </li>${confirmField}
         </ul>
         <button type="submit" data-i18n="signing-setup.submit-button"${reusePassphrase ? '' : ' disabled=""'}>${i18n.t('signing-setup.submit-button.textContent')}</button>
@@ -6932,7 +6932,7 @@ export async function showSigningSetup(onSuccess) {
       setKeyStatus(info, i18n.t('encryption-setup.passphrases-mismatch.textContent'), 'error');
       return;
     }
-    if (pass.length < 12) {
+    if (pass.length < PASSPHRASE_MIN_LENGTH) {
       setKeyStatus(info, i18n.t('encryption-setup.passphrase-too-short.textContent'), 'error');
       return;
     }
@@ -7014,11 +7014,11 @@ export function showEncryptionSetup(onSuccess) {
         <ul>
           <li>
             <label for="encryption-passphrase" data-i18n="encryption-setup.passphrase-label">${i18n.t('encryption-setup.passphrase-label.textContent')}</label>
-            <input id="encryption-passphrase" type="password" autocomplete="new-password" minlength="12" required />${getPassphraseToggleHTML()}
+            <input id="encryption-passphrase" type="password" autocomplete="new-password" minlength="${PASSPHRASE_MIN_LENGTH}" required />${getPassphraseToggleHTML()}
           </li>
           <li>
             <label for="encryption-passphrase-confirm" data-i18n="encryption-setup.passphrase-confirm-label">${i18n.t('encryption-setup.passphrase-confirm-label.textContent')}</label>
-            <input id="encryption-passphrase-confirm" type="password" autocomplete="new-password" minlength="12" required />${getPassphraseToggleHTML()}
+            <input id="encryption-passphrase-confirm" type="password" autocomplete="new-password" minlength="${PASSPHRASE_MIN_LENGTH}" required />${getPassphraseToggleHTML()}
           </li>
         </ul>
         <button type="submit" data-i18n="encryption-setup.submit-button" disabled="">${i18n.t('encryption-setup.submit-button.textContent')}</button>
@@ -7044,7 +7044,7 @@ export function showEncryptionSetup(onSuccess) {
       info.textContent = i18n.t('encryption-setup.passphrases-mismatch.textContent');
       return;
     }
-    if (pass.length < 12) {
+    if (pass.length < PASSPHRASE_MIN_LENGTH) {
       info.textContent = i18n.t('encryption-setup.passphrase-too-short.textContent');
       return;
     }
@@ -7248,7 +7248,7 @@ export function showKeyImport() {
         <p class="key-import-passphrase-row" hidden="">
           <span data-i18n="key-import.passphrase-description">${i18n.t('key-import.passphrase-description.textContent')}</span>
           <label for="key-import-passphrase" data-i18n="key-import.passphrase-label">${i18n.t('key-import.passphrase-label.textContent')}</label>
-          <input id="key-import-passphrase" type="password" autocomplete="new-password" minlength="12" />${getPassphraseToggleHTML()}
+          <input id="key-import-passphrase" type="password" autocomplete="new-password" minlength="${PASSPHRASE_MIN_LENGTH}" />${getPassphraseToggleHTML()}
         </p>
         <button type="submit" data-i18n="key-import.submit-button">${i18n.t('key-import.submit-button.textContent')}</button>
       </form>
