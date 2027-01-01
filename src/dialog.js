@@ -487,7 +487,6 @@ function showKeysSettings(node) {
   const keysSection = node.querySelector('#document-keys');
 
   showKeysList();
-  document.addEventListener('dokieli:auth-ready', showKeysList);
   keysSection.querySelector('#document-keys-list').addEventListener('click', async e => {
     const button = e.target.closest('button.remove-key');
     if (!button) return;
@@ -538,12 +537,14 @@ function showKeysSettings(node) {
   refreshKeyButton(ASSERTION, '#document-keys-signing', 'button.setup-signing-keys')
     .catch(e => console.warn('dokieli: could not read signing key state', e));
 
-  // Keys created, unlocked, or removed elsewhere on the page land in this list and these buttons
-  document.addEventListener('dokieli:keys', () => {
+  // Keys created, unlocked, published, or removed elsewhere, and the session arriving, land in this list and these buttons
+  const refreshKeysView = () => {
     showKeysList();
     refreshKeyButton(KEY_AGREEMENT, '#document-keys-encryption', 'button.setup-encryption-keys').catch(() => {});
     refreshKeyButton(ASSERTION, '#document-keys-signing', 'button.setup-signing-keys').catch(() => {});
-  });
+  };
+  document.addEventListener('dokieli:keys', refreshKeysView);
+  document.addEventListener('dokieli:auth-ready', refreshKeysView);
 
   keysSection.querySelector('button.setup-encryption-keys').addEventListener('click', async () => {
     const message = keysSection.querySelector('#document-keys-encryption .response-message');

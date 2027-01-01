@@ -420,6 +420,7 @@ export async function publishPublicKeyToProfile(purpose = KEY_AGREEMENT) {
 
   const result = await patchResourceWithAcceptPatch(profileDoc, [{ insert }]);
   await refreshUserProfileGraph();
+  if (result) document.dispatchEvent(new CustomEvent('dokieli:keys', { detail: { published: keyIRI } }));
   return result;
 }
 
@@ -466,6 +467,7 @@ export async function publishDataIntegrityKey() {
   <${Config.ns.sec.publicKeyMultibase.value}> "${multibase}"^^<${Config.ns.sec.multibase.value}> .`;
   const result = await patchResourceWithAcceptPatch(profileDoc, [{ insert }]);
   await refreshUserProfileGraph();
+  if (result) document.dispatchEvent(new CustomEvent('dokieli:keys', { detail: { published: keyIRI } }));
   return result;
 }
 

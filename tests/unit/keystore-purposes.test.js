@@ -28,12 +28,15 @@ import {
   getDataIntegritySigningKey,
   isDataIntegrityKeyPublished,
   isKeyPublished,
+  publishDataIntegrityKey,
   removeKey,
   ASSERTION,
   DATA_INTEGRITY,
   KEY_AGREEMENT
 } from 'src/keystore.js';
 import Config from 'src/config.js';
+import { patchResourceWithAcceptPatch } from 'src/fetcher.js';
+import { getResourceGraph } from 'src/graph.js';
 
 const mocks = vi.hoisted(() => ({ store: new Map() }));
 
@@ -149,6 +152,25 @@ describe('keystore purposes', () => {
     } finally {
       delete Config.User.Graph;
     }
+  });
+
+  test('publishing the Data Integrity key announces dokieli:keys so the buttons catch up', async () => {
+    await createKeystore(PASSPHRASE, DATA_INTEGRITY);
+    const previousSession = Config.Session;
+    Config.Session = { isActive: true };
+    patchResourceWithAcceptPatch.mockResolvedValue({ status: 200 });
+    getResourceGraph.mockResolvedValue({ graph: null });
+    const events = [];
+    const listener = e => events.push(e.detail);
+    document.addEventListener('dokieli:keys', listener);
+    try {
+      await publishDataIntegrityKey();
+    } finally {
+      document.removeEventListener('dokieli:keys', listener);
+      Config.Session = previousSession;
+    }
+    expect(events).toHaveLength(1);
+    expect(events[0].published).toBe(`https://alice.example/profile/card#key-${getSessionKid(DATA_INTEGRITY)}`);
   });
 
   test('removing a key announces dokieli:keys so the buttons can fall back', async () => {
