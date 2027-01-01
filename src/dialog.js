@@ -64,7 +64,7 @@ import { csvStringToJson, jsonToHtmlTableString } from './csv.js';
 import { isPageMenuEvent } from './events.js';
 import { restoreYjsContent, addYjsVersion, getYjsVersions, getYjsVersionsFromIDB, getCurrentVersionKey, onYjsVersionsChanged } from "./editor/editor.js";
 import { rewriteBlobImagesToRelative, uploadBlobAssets, keepUploadedBlobAssets, hasUploadTarget, resolveAuthenticatedImages, offerToSave } from "./editor/utils/imageAssets.js";
-import { createKeystore, unlockKeystore, isUnlocked, getSessionKid, getSessionPublicKey, hasKeystore, publishPublicKeyToProfile, getAgentEncryptionKey, exportKeyDocument, exportKeyDocuments, exportKeyPair, importKeyDocuments, importPrivateKeyPEM, verifyPassphrase, hasAnyKeys, listKeys, listKeyDetails, removeKey, KEY_AGREEMENT, ASSERTION, DATA_INTEGRITY, publishDataIntegrityKey } from './keystore.js';
+import { createKeystore, unlockKeystore, isUnlocked, getSessionKid, getSessionPublicKey, hasKeystore, publishPublicKeyToProfile, getAgentEncryptionKey, exportKeyDocument, exportKeyDocuments, exportKeyPair, importKeyDocuments, importPrivateKeyPEM, verifyPassphrase, hasAnyKeys, listKeys, listKeyDetails, removeKey, KEY_AGREEMENT, ASSERTION, DATA_INTEGRITY, publishDataIntegrityKey, isKeyPublished } from './keystore.js';
 import { getPassphraseToggleHTML, initPassphraseToggles } from './ui/passphrase.js';
 
 const versionItemCache = new Map();
@@ -508,7 +508,7 @@ function showKeysSettings(node) {
   keysSection.querySelector('button.download-keys').addEventListener('click', () => showKeyExport());
   keysSection.querySelector('button.import-keys').addEventListener('click', () => showKeyImport());
 
-  // The button says what is actually available: set up, unlock, or nothing left to do
+  // The button says what is actually available: set up, unlock, publish, or nothing left to do
   const refreshKeyButton = async (purpose, sectionId, buttonClass) => {
     const section = keysSection.querySelector(sectionId);
     const button = section.querySelector(buttonClass);
@@ -516,8 +516,16 @@ function showKeysSettings(node) {
     if (!label) return;
 
     if (isUnlocked(purpose)) {
-      label.textContent = i18n.t(purpose === ASSERTION ? 'menu.signing.ready-button.textContent' : 'menu.encryption.ready-button.textContent');
-      button.disabled = true;
+      const signing = purpose === ASSERTION;
+      const published = signing ? (isKeyPublished(ASSERTION) && isKeyPublished(DATA_INTEGRITY)) : isKeyPublished(KEY_AGREEMENT);
+      if (published) {
+        label.textContent = i18n.t(signing ? 'menu.signing.ready-button.textContent' : 'menu.encryption.ready-button.textContent');
+        button.disabled = true;
+      }
+      else {
+        label.textContent = i18n.t(signing ? 'menu.signing.publish-button.textContent' : 'menu.encryption.publish-button.textContent');
+        button.disabled = false;
+      }
       return;
     }
     if (await hasKeystore(purpose)) {
@@ -545,14 +553,20 @@ function showKeysSettings(node) {
     const message = keysSection.querySelector('#document-keys-encryption .response-message');
 
     if (isUnlocked()) {
+      let published = true;
       try {
         await publishPublicKeyToProfile();
       }
       catch (err) {
+        published = false;
         console.warn('dokieli: public key profile publication failed; encryption still works locally', err);
       }
-      const key = Config.Session?.isActive ? 'menu.encryption.ready.textContent' : 'menu.encryption.ready-signin.textContent';
-      message.setHTMLUnsafe(domSanitize(Icon[".fas.fa-check-circle.fa-fw"] + ' ' + i18n.t(key)));
+      const key = !published ? 'menu.encryption.publish-failed.textContent'
+        : Config.Session?.isActive ? 'menu.encryption.ready.textContent' : 'menu.encryption.ready-signin.textContent';
+      const icon = published ? Icon[".fas.fa-check-circle.fa-fw"] : Icon[".fas.fa-times-circle.fa-fw"];
+      message.setHTMLUnsafe(domSanitize(icon + ' ' + i18n.t(key)));
+      showKeysList();
+      refreshKeyButton(KEY_AGREEMENT, '#document-keys-encryption', 'button.setup-encryption-keys').catch(() => {});
       return;
     }
 
@@ -583,6 +597,8 @@ function showKeysSettings(node) {
         : Config.Session?.isActive ? 'menu.signing.ready.textContent' : 'menu.signing.ready-signin.textContent';
       const icon = published ? Icon[".fas.fa-check-circle.fa-fw"] : Icon[".fas.fa-times-circle.fa-fw"];
       message.setHTMLUnsafe(domSanitize(icon + ' ' + i18n.t(key)));
+      showKeysList();
+      refreshKeyButton(ASSERTION, '#document-keys-signing', 'button.setup-signing-keys').catch(() => {});
       return;
     }
 

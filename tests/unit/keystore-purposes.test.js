@@ -27,6 +27,7 @@ import {
   getSessionKid,
   getDataIntegritySigningKey,
   isDataIntegrityKeyPublished,
+  isKeyPublished,
   ASSERTION,
   DATA_INTEGRITY,
   KEY_AGREEMENT
@@ -144,6 +145,25 @@ describe('keystore purposes', () => {
 
       lockKeystore();
       expect(isDataIntegrityKeyPublished()).toBe(false);
+    } finally {
+      delete Config.User.Graph;
+    }
+  });
+
+  test('each purpose is published only under its own profile relation', async () => {
+    await createKeystore(PASSPHRASE, ASSERTION);
+    await createKeystore(PASSPHRASE, KEY_AGREEMENT);
+    const assertionIRI = `https://alice.example/profile/card#key-${getSessionKid(ASSERTION)}`;
+    const agreementIRI = `https://alice.example/profile/card#key-${getSessionKid(KEY_AGREEMENT)}`;
+    try {
+      Config.User.Graph = { out: rel => ({ values: rel.value === Config.ns.sec.assertionMethod.value ? [assertionIRI] : [agreementIRI] }) };
+      expect(isKeyPublished(ASSERTION)).toBe(true);
+      expect(isKeyPublished(KEY_AGREEMENT)).toBe(true);
+
+      // The agreement key listed for assertion, and the other way round, count as unpublished
+      Config.User.Graph = { out: rel => ({ values: rel.value === Config.ns.sec.assertionMethod.value ? [agreementIRI] : [assertionIRI] }) };
+      expect(isKeyPublished(ASSERTION)).toBe(false);
+      expect(isKeyPublished(KEY_AGREEMENT)).toBe(false);
     } finally {
       delete Config.User.Graph;
     }

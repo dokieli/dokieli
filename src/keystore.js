@@ -387,6 +387,8 @@ export async function unlockKeystore(passphrase) {
       })
       .catch(e => console.warn('dokieli: keystore storage sync failed', e));
   }
+
+  document.dispatchEvent(new CustomEvent('dokieli:keys', { detail: { unlocked: true } }));
 }
 
 // Refetch the WebID profile into Config.User.Graph so published key state is current, not stale
@@ -467,12 +469,17 @@ export async function publishDataIntegrityKey() {
   return result;
 }
 
-// True when the profile lists the session's Data Integrity key for assertion, so recipients can resolve it
-export function isDataIntegrityKeyPublished() {
-  const session = sessions[DATA_INTEGRITY];
+// True when the profile lists the session key under its purpose's relation, so others can resolve it
+export function isKeyPublished(purpose = DATA_INTEGRITY) {
+  const session = sessions[purpose];
   if (!session.kid || !Config.User?.IRI) return false;
+  const relation = purpose === KEY_AGREEMENT ? Config.ns.sec.keyAgreementMethod : Config.ns.sec.assertionMethod;
   const keyIRI = `${stripFragmentFromString(Config.User.IRI)}#key-${session.kid}`;
-  return (Config.User.Graph?.out(Config.ns.sec.assertionMethod).values || []).includes(keyIRI);
+  return (Config.User.Graph?.out(relation).values || []).includes(keyIRI);
+}
+
+export function isDataIntegrityKeyPublished() {
+  return isKeyPublished(DATA_INTEGRITY);
 }
 
 // Resolves an agent's Ed25519 assertion key (Multikey or JWK) for verifying their Data Integrity proofs
