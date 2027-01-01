@@ -26,6 +26,7 @@ import {
   hasKeystore,
   getSessionKid,
   getDataIntegritySigningKey,
+  isDataIntegrityKeyPublished,
   ASSERTION,
   DATA_INTEGRITY,
   KEY_AGREEMENT
@@ -127,5 +128,24 @@ describe('keystore purposes', () => {
     await createKeystore(PASSPHRASE, DATA_INTEGRITY);
     const material = getDataIntegritySigningKey();
     expect(material.verificationMethod).toBe(`https://alice.example/profile/card#key-${getSessionKid(DATA_INTEGRITY)}`);
+  });
+
+  test('publication state follows what the profile graph lists for assertion', async () => {
+    expect(isDataIntegrityKeyPublished()).toBe(false);
+
+    await createKeystore(PASSPHRASE, DATA_INTEGRITY);
+    const keyIRI = `https://alice.example/profile/card#key-${getSessionKid(DATA_INTEGRITY)}`;
+    try {
+      Config.User.Graph = { out: () => ({ values: [] }) };
+      expect(isDataIntegrityKeyPublished()).toBe(false);
+
+      Config.User.Graph = { out: () => ({ values: ['https://alice.example/profile/card#key-other', keyIRI] }) };
+      expect(isDataIntegrityKeyPublished()).toBe(true);
+
+      lockKeystore();
+      expect(isDataIntegrityKeyPublished()).toBe(false);
+    } finally {
+      delete Config.User.Graph;
+    }
   });
 });

@@ -20,7 +20,7 @@ import { getAgentCV, getAgentEmails, getAgentHonorificPrefixes, getAgentKeys, ge
 import { i18n } from '../src/i18n.js';
 import { getViewParams, getViewURL } from './index.js';
 import { addUserAccount, addUserKnows, addUserListValue, getUserValueLabel, isUserPhotoPrivate, makeUserPhotoPublic, removeUserAccount, removeUserKnows, removeUserListValue, removeUserPhoto, saveProfileWithMessage, saveUserNameWithMessage, sendUserMessage, saveUserPhoto, saveUserPronouns, saveUserProperty } from '../src/profile.js';
-import { getDataIntegritySigningKey, unlockKeystore, hasKeystore, hasAnyKeys, verifyPassphrase, createKeystore, publishDataIntegrityKey, publishPublicKeyToProfile, ASSERTION, DATA_INTEGRITY } from '../src/keystore.js';
+import { getDataIntegritySigningKey, unlockKeystore, hasKeystore, hasAnyKeys, verifyPassphrase, createKeystore, publishDataIntegrityKey, publishPublicKeyToProfile, isDataIntegrityKeyPublished, ASSERTION, DATA_INTEGRITY } from '../src/keystore.js';
 import { handleSuggestionKeys } from '../src/contacts.js';
 import { showResolvedImage } from '../src/editor/utils/imageAssets.js';
 import { searchWikidataEntities } from '../src/services.js';
@@ -332,6 +332,33 @@ function promptPassphrase({ heading = 'profile.message.unlock.h2', description =
   });
 }
 
+// The signature cannot be verified until the key is published; the user decides before anything is sent
+function confirmUnverifiableSend() {
+  const id = 'profile-message-unverifiable';
+  document.getElementById(id)?.remove();
+  sanitizeInsertAdjacentHTML(document.body, 'beforeend', `
+    <aside class="do on" id="${id}">
+      <h2 data-i18n="profile.message.unverifiable.h2">${i18n.t('profile.message.unverifiable.h2.textContent')}</h2>
+      <p data-i18n="profile.message.unverifiable.p">${i18n.t('profile.message.unverifiable.p.textContent')}</p>
+      <form>
+        <button class="submit" data-i18n="profile.message.unverifiable.send.button" type="submit">${i18n.t('profile.message.unverifiable.send.button.textContent')}</button>
+        <button class="cancel" data-i18n="profile.message.cancel.button" type="button">${i18n.t('profile.message.cancel.button.textContent')}</button>
+      </form>
+    </aside>`);
+  const el = document.getElementById(id);
+  el.querySelector('button.cancel').focus();
+  return new Promise(resolve => {
+    el.addEventListener('click', e => {
+      if (e.target.closest('button.cancel')) { el.remove(); resolve(false); }
+    });
+    el.querySelector('form').addEventListener('submit', e => {
+      e.preventDefault();
+      el.remove();
+      resolve(true);
+    });
+  });
+}
+
 async function sendMessage(form) {
   const text = form.elements.message.value.trim();
   const to = getShownWebID();
@@ -340,7 +367,6 @@ async function sendMessage(form) {
 
   const submit = form.querySelector('button[type="submit"]');
   submit.disabled = true;
-  let keyUnpublished = false;
   try {
     if (sign && !getDataIntegritySigningKey()) {
       if (await hasKeystore(DATA_INTEGRITY)) {
@@ -382,26 +408,20 @@ async function sendMessage(form) {
         // Same as the editor's signing setup: create only what is missing, nanopub key included
         if (!(await hasKeystore(ASSERTION))) await createKeystore(entry.pass, ASSERTION);
         await createKeystore(entry.pass, DATA_INTEGRITY);
-        try {
-          await publishPublicKeyToProfile(ASSERTION);
-          // The key was just created so it cannot be listed already; null means it could not be published
-          keyUnpublished = !(await publishDataIntegrityKey());
-        }
-        catch (e) {
-          keyUnpublished = true;
-          console.warn('dokieli: signing key profile publication failed; signing still works locally', e);
-        }
+        try { await publishPublicKeyToProfile(ASSERTION); }
+        catch (e) { console.warn('dokieli: nanopub key profile publication failed; signing still works locally', e); }
       }
+    }
+    // The key must be resolvable for recipients to verify; try again on every signed send until it is published
+    if (sign && !isDataIntegrityKeyPublished()) {
+      try { await publishDataIntegrityKey(); }
+      catch (e) { console.warn('dokieli: signing key profile publication failed; signing still works locally', e); }
+      if (!isDataIntegrityKeyPublished() && !(await confirmUnverifiableSend())) return;
     }
     await sendUserMessage(shownInbox, to, text, { sign });
     form.reset();
     form.hidden = true;
-    if (keyUnpublished) {
-      showActionMessage(document.body, { content: i18n.t('message.profile-message.sent-key-unpublished.textContent'), type: 'warning', timer: null });
-    }
-    else {
-      showActionMessage(document.body, { content: i18n.t('message.profile-message.success.textContent'), type: 'success', timer: 3000 });
-    }
+    showActionMessage(document.body, { content: i18n.t('message.profile-message.success.textContent'), type: 'success', timer: 3000 });
   } catch (e) {
     console.error('Could not send message:', e);
     showActionMessage(document.body, { content: i18n.t('message.profile-message.error.textContent'), type: 'error', timer: null });

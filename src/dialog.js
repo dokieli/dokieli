@@ -569,15 +569,19 @@ function showKeysSettings(node) {
     }
 
     if (isUnlocked(ASSERTION)) {
+      let published = true;
       try {
         await publishPublicKeyToProfile(ASSERTION);
         await publishDataIntegrityKey();
       }
       catch (err) {
+        published = false;
         console.warn('dokieli: signing key profile publication failed; signing still works locally', err);
       }
-      const key = Config.Session?.isActive ? 'menu.signing.ready.textContent' : 'menu.signing.ready-signin.textContent';
-      message.setHTMLUnsafe(domSanitize(Icon[".fas.fa-check-circle.fa-fw"] + ' ' + i18n.t(key)));
+      const key = !published ? 'menu.signing.publish-failed.textContent'
+        : Config.Session?.isActive ? 'menu.signing.ready.textContent' : 'menu.signing.ready-signin.textContent';
+      const icon = published ? Icon[".fas.fa-check-circle.fa-fw"] : Icon[".fas.fa-times-circle.fa-fw"];
+      message.setHTMLUnsafe(domSanitize(icon + ' ' + i18n.t(key)));
       return;
     }
 

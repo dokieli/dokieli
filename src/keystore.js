@@ -467,6 +467,14 @@ export async function publishDataIntegrityKey() {
   return result;
 }
 
+// True when the profile lists the session's Data Integrity key for assertion, so recipients can resolve it
+export function isDataIntegrityKeyPublished() {
+  const session = sessions[DATA_INTEGRITY];
+  if (!session.kid || !Config.User?.IRI) return false;
+  const keyIRI = `${stripFragmentFromString(Config.User.IRI)}#key-${session.kid}`;
+  return (Config.User.Graph?.out(Config.ns.sec.assertionMethod).values || []).includes(keyIRI);
+}
+
 // Resolves an agent's Ed25519 assertion key (Multikey or JWK) for verifying their Data Integrity proofs
 export async function getAgentAssertionKey(agentIRI, verificationMethod) {
   try {
