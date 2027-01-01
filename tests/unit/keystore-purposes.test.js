@@ -28,6 +28,7 @@ import {
   getDataIntegritySigningKey,
   isDataIntegrityKeyPublished,
   isKeyPublished,
+  removeKey,
   ASSERTION,
   DATA_INTEGRITY,
   KEY_AGREEMENT
@@ -148,6 +149,19 @@ describe('keystore purposes', () => {
     } finally {
       delete Config.User.Graph;
     }
+  });
+
+  test('removing a key announces dokieli:keys so the buttons can fall back', async () => {
+    const events = [];
+    const listener = e => events.push(e.detail);
+    document.addEventListener('dokieli:keys', listener);
+    try {
+      await removeKey({ kid: 'k1', iri: null, stored: false });
+    } finally {
+      document.removeEventListener('dokieli:keys', listener);
+    }
+    expect(events).toHaveLength(1);
+    expect(events[0].removed).toBe('k1');
   });
 
   test('each purpose is published only under its own profile relation', async () => {

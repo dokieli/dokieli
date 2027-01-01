@@ -721,25 +721,26 @@ async function unpublishKey(iri) {
 
 export async function removeKey({ kid, iri, stored }) {
   if (iri && Config.Session?.isActive && Config.User?.IRI) await unpublishKey(iri);
-  if (!stored || !kid) return;
-
-  const container = findKeyContainer() || keyContainerURL();
-  if (container && Config.Session?.isActive) {
-    const resourceURL = container + encodeURIComponent(kid) + '.json';
-    if (Config.User?.IRI) {
-      // Deletion needs Write on both the container (containment update) and the resource; grant via the owner's Control
-      await grantOwnerWrite(container).catch(e => console.warn('dokieli: could not add Write to the key container ACL before delete', e));
-      await grantOwnerWrite(resourceURL).catch(e => console.warn('dokieli: could not add Write to the key ACL before delete', e));
+  if (stored && kid) {
+    const container = findKeyContainer() || keyContainerURL();
+    if (container && Config.Session?.isActive) {
+      const resourceURL = container + encodeURIComponent(kid) + '.json';
+      if (Config.User?.IRI) {
+        // Deletion needs Write on both the container (containment update) and the resource; grant via the owner's Control
+        await grantOwnerWrite(container).catch(e => console.warn('dokieli: could not add Write to the key container ACL before delete', e));
+        await grantOwnerWrite(resourceURL).catch(e => console.warn('dokieli: could not add Write to the key ACL before delete', e));
+      }
+      await Config.Storage.delete(resourceURL).catch(e => {
+        if (e?.status !== 404) throw e;
+      });
     }
-    await Config.Storage.delete(resourceURL).catch(e => {
-      if (e?.status !== 404) throw e;
-    });
+    for (const purpose of PURPOSES) {
+      const local = await getEncryptedKeystore(purpose);
+      if (local?.publicKeyJwk?.kid === kid) await removeEncryptedKeystore(purpose);
+      if (sessions[purpose].kid === kid || sessions[purpose].privateKeys.has(kid)) sessions[purpose] = newSession();
+    }
   }
-  for (const purpose of PURPOSES) {
-    const local = await getEncryptedKeystore(purpose);
-    if (local?.publicKeyJwk?.kid === kid) await removeEncryptedKeystore(purpose);
-    if (sessions[purpose].kid === kid || sessions[purpose].privateKeys.has(kid)) sessions[purpose] = newSession();
-  }
+  document.dispatchEvent(new CustomEvent('dokieli:keys', { detail: { removed: kid || iri } }));
 }
 
 // A kid identifies the key on its own; purpose only narrows the search without one

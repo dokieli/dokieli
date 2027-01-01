@@ -508,45 +508,41 @@ function showKeysSettings(node) {
   keysSection.querySelector('button.download-keys').addEventListener('click', () => showKeyExport());
   keysSection.querySelector('button.import-keys').addEventListener('click', () => showKeyImport());
 
-  // The button says what is actually available: set up, unlock, publish, or nothing left to do
+  // The button says what is actually available: set up, unlock, publish, or nothing left to do; removal falls back to set up
   const refreshKeyButton = async (purpose, sectionId, buttonClass) => {
     const section = keysSection.querySelector(sectionId);
     const button = section.querySelector(buttonClass);
     const label = button.querySelector('span');
     if (!label) return;
 
-    if (isUnlocked(purpose)) {
-      const signing = purpose === ASSERTION;
+    const signing = purpose === ASSERTION;
+    // The nanopub key alone is not a complete signing setup; offer set up until the Data Integrity key exists
+    const complete = signing ? await hasKeystore(DATA_INTEGRITY) : true;
+
+    if (complete && isUnlocked(purpose)) {
       const published = signing ? (isKeyPublished(ASSERTION) && isKeyPublished(DATA_INTEGRITY)) : isKeyPublished(KEY_AGREEMENT);
-      if (published) {
-        label.textContent = i18n.t(signing ? 'menu.signing.ready-button.textContent' : 'menu.encryption.ready-button.textContent');
-        button.disabled = true;
-      }
-      else {
-        label.textContent = i18n.t(signing ? 'menu.signing.publish-button.textContent' : 'menu.encryption.publish-button.textContent');
-        button.disabled = false;
-      }
+      label.textContent = i18n.t(published
+        ? (signing ? 'menu.signing.ready-button.textContent' : 'menu.encryption.ready-button.textContent')
+        : (signing ? 'menu.signing.publish-button.textContent' : 'menu.encryption.publish-button.textContent'));
+      button.disabled = published;
       return;
     }
-    if (await hasKeystore(purpose)) {
-      label.textContent = i18n.t('menu.keys.unlock-button.textContent');
-    }
+    button.disabled = false;
+    label.textContent = i18n.t(complete && await hasKeystore(purpose)
+      ? 'menu.keys.unlock-button.textContent'
+      : (signing ? 'menu.signing.setup-button.textContent' : 'menu.encryption.setup-button.textContent'));
   };
 
   refreshKeyButton(KEY_AGREEMENT, '#document-keys-encryption', 'button.setup-encryption-keys')
     .catch(e => console.warn('dokieli: could not read encryption key state', e));
-  // The nanopub key alone is not a complete signing setup; keep the button active until the Data Integrity key exists
-  hasKeystore(DATA_INTEGRITY)
-    .then(exists => exists ? refreshKeyButton(ASSERTION, '#document-keys-signing', 'button.setup-signing-keys') : null)
+  refreshKeyButton(ASSERTION, '#document-keys-signing', 'button.setup-signing-keys')
     .catch(e => console.warn('dokieli: could not read signing key state', e));
 
-  // Keys created elsewhere on the page, e.g. while sending a signed message, land in this list
+  // Keys created, unlocked, or removed elsewhere on the page land in this list and these buttons
   document.addEventListener('dokieli:keys', () => {
     showKeysList();
     refreshKeyButton(KEY_AGREEMENT, '#document-keys-encryption', 'button.setup-encryption-keys').catch(() => {});
-    hasKeystore(DATA_INTEGRITY)
-      .then(exists => exists ? refreshKeyButton(ASSERTION, '#document-keys-signing', 'button.setup-signing-keys') : null)
-      .catch(() => {});
+    refreshKeyButton(ASSERTION, '#document-keys-signing', 'button.setup-signing-keys').catch(() => {});
   });
 
   keysSection.querySelector('button.setup-encryption-keys').addEventListener('click', async () => {
